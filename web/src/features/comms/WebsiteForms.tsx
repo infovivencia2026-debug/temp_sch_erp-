@@ -342,6 +342,9 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
   const q = useQuery({
     queryKey: ['website-form-responses', form.id],
     queryFn: () => api.get<{ form: Form; items: Resp[] }>(`/api/v1/comms/website-forms/${form.id}/responses`),
+    /* Live while open (owner, 2026-11-30: Quest statuses and scores arrive as
+       students start and submit); paused in a hidden tab. */
+    refetchInterval: 30_000,
   })
   const [rsp, setRsp] = useSearchParams()
   const rloc = useLocation()
@@ -370,7 +373,19 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
   const shortcuts = sq.data?.items ?? []
   const saveShortcuts = useMutation({
     mutationFn: (list: Shortcut[]) => api.put<{ items: Shortcut[] }>(`/api/v1/comms/website-forms/${form.id}/shortcuts`, { items: list }),
+    /* Shown at once (owner, 2026-11-30: a deleted shortcut stayed until a
+       reload): the cache takes the new list on press, the server's answer
+       replaces it, and a refusal puts the old list back. */
+    onMutate: async (list) => {
+      const key = ['website-form-shortcuts', form.id]
+      await qc.cancelQueries({ queryKey: key })
+      const prev = qc.getQueryData<{ items: Shortcut[] }>(key)
+      qc.setQueryData(key, { items: list })
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => { if (ctx?.prev) qc.setQueryData(['website-form-shortcuts', form.id], ctx.prev) },
     onSuccess: (r) => qc.setQueryData(['website-form-shortcuts', form.id], r),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['website-form-shortcuts', form.id] }),
   })
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [view, setView] = useState<string | null>(null)
@@ -403,7 +418,7 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
     if (!view) return
     saveShortcuts.mutate(shortcuts.map((x) => (x.id === view ? { ...x, ids: x.ids.filter((i) => !picked.has(i)) } : x)), { onSuccess: () => setPicked(new Set()) })
   }
-  const deleteShortcut = (sid: string) => saveShortcuts.mutate(shortcuts.filter((s) => s.id !== sid), { onSuccess: () => setView(null) })
+  const deleteShortcut = (sid: string) => { if (view === sid) setView(null); saveShortcuts.mutate(shortcuts.filter((s) => s.id !== sid)) }
 
   /* An application brought over from the old careers page keeps the date it was first sent (its "Submitted" answer). */
   const items = [...(q.data?.items ?? [])].map((r) => ({ ...r, created_at: sentAt(r) })).sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -461,20 +476,29 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
     started: { label: 'Started, not submitted', tone: 'warning' }, pending: { label: 'Not taken yet', tone: 'neutral' },
   }
   const done = items.filter((r) => num(r, 'score') != null)
-  const grades = [...new Set(items.map((r) => r.data.applying_for_grade).filter(Boolean))].sort((a, b) => Number(a) - Number(b))
-  const rankOf = (r: Resp) => {
-    const sc = num(r, 'score')
-    if (sc == null) return 0
-    return 1 + done.filter((x) => x.data.applying_for_grade === r.data.applying_for_grade && (num(x, 'score') ?? -1) > sc).length
-  }
+  /* Every grade the form offers plus any a response carries (owner,
+     2026-11-30: 9 and 10 were missing because no one had answered yet). */
+  const gradeField = form.fields.find((f) => f.key === 'applying_for_grade')
+  const grades = [...new Set([...(gradeField?.options ?? []), ...items.map((r) => r.data.applying_for_grade)].map((g) => String(g ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => (parseFloat(a.replace(/\D+/g, ' ')) || 0) - (parseFloat(b.replace(/\D+/g, ' ')) || 0) || a.localeCompare(b))
+  const gradeLabel = (g: string) => /^\d+$/.test(g) ? `Grade ${g}` : g
   const q2 = fSearch.trim().toLowerCase()
   const board = items
     .filter(inView)
     .filter((r) => !fGrade || r.data.applying_for_grade === fGrade)
     .filter((r) => !fStatus || stateOf(r) === fStatus)
-    .filter((r) => !fScore || (num(r, 'pct') ?? -1) >= 50)
+    .filter((r) => fScore !== '50' || (num(r, 'pct') ?? -1) >= 50)
     .filter((r) => !q2 || [r.data.student_name, r.data.mobile_number, r.data.test_code, r.data.father_s_name].some((v) => (v || '').toLowerCase().includes(q2)))
-    .sort((a, b) => Number(a.data.applying_for_grade || 0) - Number(b.data.applying_for_grade || 0) || (num(b, 'score') ?? -1) - (num(a, 'score') ?? -1))
+    .sort((a, b) => {
+      const sa = num(a, 'score'), sb = num(b, 'score')
+      /* Score sort (owner, 2026-11-30): high to low or low to high across all
+         grades; students without a score always go last. */
+      if (fScore === 'desc' || fScore === 'asc') {
+        if (sa == null || sb == null) return sa == null && sb == null ? 0 : sa == null ? 1 : -1
+        return fScore === 'desc' ? sb - sa : sa - sb
+      }
+      return Number(a.data.applying_for_grade || 0) - Number(b.data.applying_for_grade || 0) || (sb ?? -1) - (sa ?? -1)
+    })
   const pcts = done.map((r) => num(r, 'pct') ?? 0)
   const top = done.reduce((m, r) => Math.max(m, num(r, 'score') ?? 0), 0)
   const boardRows = () => [['Student', 'Father name', 'Test code', 'Grade', 'Mobile', 'Score', '%', 'Maths', 'English', 'Science', 'Social', 'Minutes', 'Status'],
@@ -582,28 +606,26 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
       {scored ? (
         <>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <Select value={fGrade} onChange={setFGrade} placeholder="All grades" options={[{ value: '', label: 'All grades' }, ...grades.map((g) => ({ value: g, label: `Grade ${g}` }))]} />
+            <Select value={fGrade} onChange={setFGrade} placeholder="All grades" options={[{ value: '', label: 'All grades' }, ...grades.map((g) => ({ value: g, label: gradeLabel(g) }))]} />
             <Select value={fStatus} onChange={setFStatus} placeholder="Any status" options={[{ value: '', label: 'Any status' }, ...Object.entries(STATE).map(([k, v]) => ({ value: k, label: v.label }))]} />
-            <Select value={fScore} onChange={setFScore} placeholder="All scores" options={[{ value: '', label: 'All scores' }, { value: '50', label: 'Above 50% only' }]} />
+            <Select value={fScore} onChange={setFScore} placeholder="Sort by score" options={[{ value: '', label: 'Grade, then score' }, { value: 'desc', label: 'Score: high to low' }, { value: 'asc', label: 'Score: low to high' }, { value: '50', label: 'Above 50% only' }]} />
             <Input value={fSearch} onChange={setFSearch} placeholder="Search name, mobile, code" />
           </div>
-          <Table head={['', '#', 'Student', 'Grade', 'Mobile', 'Score', 'Maths', 'English', 'Science', 'Social', 'Time', 'Status']}>
+          <Table head={['', 'Student', 'Father name', 'Grade', 'Mobile', 'Status', 'Score', 'Maths', 'English', 'Science', 'Social', 'Time']}>
             {board.map((r) => {
-              const rk = rankOf(r), st = STATE[stateOf(r)], sc = num(r, 'score')
+              const st = STATE[stateOf(r)], sc = num(r, 'score')
               return (
                 <tr key={r.id} className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => setOpenId(r.id)}>
                   <Td className="w-10"><span onClick={(e) => e.stopPropagation()}><Checkbox label="" srLabel="Select this student" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} /></span></Td>
-                  <Td className="w-12">{rk >= 1 && rk <= 3
-                    ? <Badge tone={rk === 1 ? 'warning' : rk === 2 ? 'info' : 'neutral'}>{rk}</Badge>
-                    : <span className="text-muted-foreground">{rk || '-'}</span>}</Td>
                   <Td className="min-w-[160px]"><div className="font-semibold">{r.data.student_name}{!r.is_read && <Badge tone="primary" className="ml-2">New</Badge>}</div>
-                    <div className="text-[12.5px] text-muted-foreground">{[r.data.father_s_name, r.data.test_code].filter(Boolean).join(' · ')}</div></Td>
+                    <div className="text-[12.5px] text-muted-foreground tabular-nums">{r.data.test_code}</div></Td>
+                  <Td className="min-w-[140px]">{r.data.father_s_name || '-'}</Td>
                   <Td className="tabular-nums">{r.data.applying_for_grade}</Td>
                   <Td className="whitespace-nowrap tabular-nums">{r.data.mobile_number}</Td>
+                  <Td><Badge tone={st.tone}>{st.label}</Badge></Td>
                   <Td className="whitespace-nowrap tabular-nums">{sc != null ? <><b>{sc}</b> <span className="text-muted-foreground">({num(r, 'pct') ?? '-'}%)</span></> : '-'}</Td>
                   {['maths', 'english', 'science', 'social'].map((k) => <Td key={k} className="tabular-nums">{r.data[k] || '-'}</Td>)}
                   <Td className="whitespace-nowrap tabular-nums">{r.data.minutes ? `${r.data.minutes}m` : '-'}</Td>
-                  <Td><Badge tone={st.tone}>{st.label}</Badge></Td>
                 </tr>
               )
             })}
