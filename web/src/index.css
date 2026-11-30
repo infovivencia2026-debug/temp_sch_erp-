@@ -6112,6 +6112,12 @@ html, html[data-typeface='system'], html[data-typeface='grotesk'], html[data-typ
   :where(.table-frame:not([data-layout=scroll])) .responsive-table > tbody > tr {
     display: block; padding: 6px 0; border-bottom: 1px solid hsl(var(--border));
   }
+  /* Full screen holds every row: cards off screen skip layout and paint until
+     scrolled near. `auto` keeps each card's real height once drawn, so the
+     scrollbar settles instead of jumping. */
+  :where(.table-frame[data-full]:not([data-layout=scroll])) .responsive-table > tbody > tr {
+    content-visibility: auto; contain-intrinsic-size: auto var(--row-est, 180px);
+  }
   :where(.table-frame:not([data-layout=scroll])) .responsive-table > tbody > tr > td {
     display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 2px 12px; align-items: baseline;
     position: static !important; max-width: none !important; width: auto !important; min-width: 0 !important;

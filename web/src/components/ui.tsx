@@ -10,9 +10,9 @@ import { useBundleTitle } from '@/lib/bundle-title'
 import { DatePopover, toDMY, fromDMY } from '@/components/DatePopover'
 import { printDocument } from '@/lib/print'
 import {
-  Children, cloneElement, createContext, useContext, Fragment, isValidElement, useEffect, useRef, useState,
-  type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode, type RefObject, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
+  Children, cloneElement, createContext, useContext, Fragment, isValidElement, useEffect, useMemo, useRef, useState,
+  type CSSProperties, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode, type RefObject, useSyncExternalStore } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { useAnchoredPosition } from './anchored'
 import { currentViewport, placePanel } from './place'
 import { Anchored } from './AnchoredPanel'
@@ -985,6 +985,9 @@ function ColumnChooser({ labels, hidden, onChange, names, onRename }: {
 /* Ten. Enough that a page is worth turning, few enough that the tenth row is
    still on screen with the header above it on a laptop. */
 const PAGE_SIZE = 10
+/* Full screen: rows drawn at once, then added per slice (see Table). */
+const FULL_FIRST = 40
+const FULL_STEP = 80
 
 /* Eight columns.
 
@@ -1343,6 +1346,8 @@ export function Table({
      folder of them is still legible in a week and yesterday's is still there. */
   const takeAway = () => {
     const stem = (labels[0] || 'table').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    // Every row in the page before the export reads it (full screen may still be adding them).
+    if (full && upto < rows.length) flushSync(() => setUpto(rows.length))
     const blob = new Blob(['﻿' + rowsToCSV(labels, rows, tableEl.current)], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -1402,6 +1407,37 @@ export function Table({
      page size only ever existed to fit the card. */
   const start = at * size
   const shown = rows.length > size ? rows.slice(start, start + size) : rows
+
+  /* FULL SCREEN DRAWS THE TOP FIRST, THEN THE REST.
+
+     A roll of 800 opened full screen was one 2-second freeze on a slow phone
+     (React building every row, then laying every card out). The rows are
+     already here, so there is nothing to wait for and nothing to show a
+     spinner about: the first screenful is drawn at once and the rest are
+     added in small slices straight after, below the fold, while a spacer of
+     the estimated height holds the scrollbar where the whole list will put
+     it. A second or so later every row is in the page, so Ctrl+F, print,
+     export and screen readers see the whole list exactly as before. */
+  const labelled = useMemo(() => (full ? (Children.toArray(labelCells(rows, labels)) as ReactNode[]) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [full, children, labels.join('\u0001')])
+  const [upto, setUpto] = useState(FULL_FIRST)
+  const [rowEst, setRowEst] = useState(0)
+  const growing = full && !printingAll && !!labelled && labelled.length > upto
+  useEffect(() => { if (!full) { setUpto(FULL_FIRST); setRowEst(0) } }, [full])
+  useEffect(() => {
+    if (!growing) return
+    const t = setTimeout(() => {
+      const tb = tableEl.current?.tBodies[0]
+      // From the first few cards, which are on screen and so really laid out.
+      if (tb && tb.rows.length && !rowEst) {
+        const few = [...tb.rows].slice(0, 8)
+        setRowEst(few.reduce((a, r) => a + r.getBoundingClientRect().height, 0) / few.length)
+      }
+      setUpto((n) => n + FULL_STEP)
+    }, 16)
+    return () => clearTimeout(t)
+  }, [growing, upto])
 
   /* Watch the bottom marker, inside whatever is scrolling it.
 
@@ -1485,7 +1521,8 @@ export function Table({
        and Next off the screen with it, and the only way back to them was to
        scroll left again. The controls that move you through the rows must not
        be reachable only from one horizontal position. */
-    <div className="table-frame" data-layout={layout === 'scroll' ? 'scroll' : undefined}>
+    <div className="table-frame" data-layout={layout === 'scroll' ? 'scroll' : undefined} data-full={full ? '' : undefined}
+         style={full && rowEst ? ({ '--row-est': `${Math.round(rowEst)}px` } as CSSProperties) : undefined}>
       {/* The columns this person has turned off are hidden by their position
           rather than by not rendering them: the rows belong to the screen
           that drew them, and this component cannot reach inside somebody
@@ -1578,7 +1615,7 @@ export function Table({
             </tr>
           ) : (
             <>
-              {labelCells(shown, labels)}
+              {labelled ? (growing ? labelled.slice(0, upto) : labelled) : labelCells(shown, labels)}
               {/* NEVER A BLANK WHERE ROWS ARE COMING.
 
                   The rows already on screen stay exactly where they are and
@@ -1596,6 +1633,7 @@ export function Table({
           request. A zero-height marker after the last row, watched inside the
           scroller it lives in: when it comes into view the next page is
           already being fetched by the time the reader gets there. */}
+      {growing && rowEst > 0 && <div aria-hidden="true" style={{ height: Math.round(rowEst * (labelled!.length - upto)) }} />}
       {full && canGrow && <div ref={sentinel} aria-hidden="true" className="h-px w-px" />}
       </div>
 
