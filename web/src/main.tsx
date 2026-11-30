@@ -131,15 +131,19 @@ try {
     try { return new URL(import.meta.url).pathname.split('/').pop() ?? '' } catch { return '' }
   })()
   if (!mine) return
-  /* SILENT UPDATE (owner, 2026-11-30: "update without showing Update now").
-     No bar and no question. A new build is applied only at a moment when
-     reloading costs nothing:
-       - the next time the person moves to another screen (the tap that
-         leaves this one becomes a full load of where they were going), or
-       - when they come back to the app after it sat in the background for
-         a while, provided nothing is being typed.
-     Never under a half-filled form: an input with focus, or one that has
-     been changed and not saved, holds the update until the next safe moment.
+  /* SILENT, WHOLE-APP UPDATE (owner, 2026-11-30: "update without showing
+     Update now ... make it better ... all should be reloaded").
+
+     No bar and no question. When the server has a newer build:
+       1. its entry files are downloaded quietly, so the reload is quick;
+       2. at the next safe moment the WHOLE app reloads through ?fresh (old
+          service worker and saved copies cleared, nothing old left):
+            - any move to another screen (links, menu buttons, tiles, back),
+            - coming back to the app after it sat in the background,
+            - a screen whose code from the old build no longer exists
+              (the "failed to load" that used to leave a blank screen).
+     Never under a half-filled form: while an input has focus, or a form has
+     been changed and not saved, the update waits for the next safe moment.
      The sign-in cookie and the offline outbox are untouched, as with ?fresh. */
   let pending = ''
   let hiddenAt = 0
@@ -150,52 +154,92 @@ try {
   }, true)
   document.addEventListener('submit', () => { dirty = false }, true)
   const typing = () => {
-    const a = document.activeElement as HTMLElement | null
-    return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+    const el = document.activeElement as HTMLElement | null
+    return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
   }
-  const fresh = (path: string) => {
+  /* One reload per 20s at most, so a broken deploy can never loop. */
+  const fresh = (path: string, go: 'assign' | 'replace' = 'replace') => {
+    try {
+      const last = Number(sessionStorage.getItem('erp.upd.at') ?? 0)
+      if (Date.now() - last < 20_000) return false
+      sessionStorage.setItem('erp.upd.at', String(Date.now()))
+    } catch { /* private mode: still one reload */ }
     const u = new URL(path, location.href)
+    if (u.origin !== location.origin) return false
     u.searchParams.set('fresh', '')
-    location.replace(u.pathname + u.search + u.hash)
+    /* A move to another screen keeps the screen they left in history, so
+       Back still works; a reload in place replaces it. */
+    location[go](u.pathname + u.search + u.hash)
+    return true
   }
-  const show = (theirs: string) => {
+  const here = () => location.pathname + location.search + location.hash
+  const warm = (html: string) => {
+    for (const m of html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)) {
+      void fetch(m[1], { credentials: 'same-origin' }).catch(() => {})
+    }
+  }
+  const show = (theirs: string, html: string) => {
     if (pending) return
     pending = theirs
     document.documentElement.dataset.pendingBuild = theirs
+    warm(html)
   }
-  /* Leaving this screen: go where they were going, on the new build. */
-  document.addEventListener('click', (e) => {
-    if (!pending || dirty || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
-    const u = new URL(a.href, location.href)
-    if (u.origin !== location.origin || u.pathname === '/logout' || u.pathname.startsWith('/api/')) return
-    if (u.pathname === location.pathname && u.search === location.search) return
-    e.preventDefault()
-    e.stopImmediatePropagation()
-    fresh(u.pathname + u.search + u.hash)
-  }, true)
-  /* Back from the background after a while, with nothing being typed. */
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hiddenAt = Date.now(); return }
-    if (pending && !dirty && !typing() && hiddenAt && Date.now() - hiddenAt > 60_000) {
-      fresh(location.pathname + location.search + location.hash)
+  const safe = () => !!pending && !dirty && !typing()
+
+  /* Any move to another screen, however it was made. The router calls
+     history.pushState / replaceState; the move becomes a full load of where
+     they were going, on the new build. */
+  const wrap = (name: 'pushState' | 'replaceState') => {
+    const orig = history[name].bind(history)
+    history[name] = (data: unknown, unused: string, url?: string | URL | null) => {
+      if (url != null && safe()) {
+        const u = new URL(String(url), location.href)
+        const leaving = u.pathname !== location.pathname
+        if (leaving && u.pathname !== '/logout' && fresh(u.pathname + u.search + u.hash, name === 'pushState' ? 'assign' : 'replace')) return
+      }
+      if (url != null) dirty = false
+      return orig(data, unused, url)
     }
+  }
+  wrap('pushState')
+  wrap('replaceState')
+  window.addEventListener('popstate', () => {
+    dirty = false
+    if (safe()) fresh(here())
   })
+
+  /* A screen of the old build asks for code the new deploy removed: load the
+     whole app again instead of showing a blank or broken screen. */
+  window.addEventListener('vite:preloadError', (e) => {
+    e.preventDefault()
+    fresh(here())
+  })
+  window.addEventListener('unhandledrejection', (e) => {
+    const msg = String((e.reason as Error | undefined)?.message ?? e.reason ?? '')
+    if (/dynamically imported module|Importing a module script failed|error loading dynamically imported|Unable to preload CSS/i.test(msg)) fresh(here())
+  })
+
   const check = async () => {
     try {
       const res = await fetch('/index.html?probe=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
       if (!res.ok) return
       const html = await res.text()
       const m = html.match(/assets\/(index-[A-Za-z0-9_-]+\.js)/)
-      if (m && m[1] !== mine) show(m[1])
+      if (m && m[1] !== mine) show(m[1], html)
     } catch {
-      /* offline or the probe failed: nothing to say */
+      /* offline or the probe failed: try again later */
     }
   }
+  /* Back from the background: look at once, and reload if it sat away for
+     more than a minute and nothing is being typed. */
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { hiddenAt = Date.now(); return }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0
+    await check()
+    if (away > 60_000 && safe()) fresh(here())
+  })
   window.setTimeout(check, 15_000)
-  window.setInterval(check, 5 * 60_000)
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void check() })
+  window.setInterval(check, 2 * 60_000)
 })()
 
 /* THE SIGN-OUT ALERT IS BACK, AND IT IS THE ONLY STEP (owner, 2026-10-10:
