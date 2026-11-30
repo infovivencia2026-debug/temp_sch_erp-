@@ -128,39 +128,42 @@ const (
 	MessagesReadAll = "comms.messages.read.all"
 
 	// institution / admin / access / platform / self
-	InstitutionRead    = "institution.read"
-	InstitutionWrite   = "institution.write"
-	CampusesWrite      = "institution.campuses.write"
-	SettingsWrite      = "institution.settings.write"
-	IntegrationsWrite  = "institution.integrations.write"
-	UsersRead          = "access.users.read"
-	UsersWrite         = "access.users.write"
-	RolesRead          = "access.roles.read"
-	RolesWrite         = "access.roles.write"
-	SessionsRevoke     = "access.sessions.revoke"
-	AuditRead          = "admin.audit.read"
-	JobsRead           = "admin.jobs.read"
-	JobsEnqueue        = "admin.jobs.enqueue"
-	PlatformTenantsRW  = "platform.tenants.write"
-	PlatformPlansRW    = "platform.plans.write"
-	ReportsRead        = "admin.reports.read"
-	SelfProfileRead    = "self.profile.read"
-	SelfProfileWrite   = "self.profile.write"
-	SelfChildrenRead   = "self.children.read"
-	SelfAttendanceRead = "self.attendance.read"
-	SelfFeesRead       = "self.fees.read"
-	SelfWalletRead     = "self.wallet.read"
-	StatusPost         = "status.post"               // feature:communication.class_status
-	StatusManage       = "status.manage"             // feature:communication.class_status
-	StatusPostSchool   = "status.post_school"        // feature:communication.class_status
-	HelpDeskRead       = "help.desk.read"            // feature:help.helpdesk
-	HelpDeskWrite      = "help.desk.write"           // feature:help.helpdesk
-	CommsMailRead      = "comms.mail.read"           // feature:communication.inbox
-	CommsMailWrite     = "comms.mail.write"          // feature:communication.inbox
-	CommsMailManage    = "comms.mail.manage"         // feature:communication.mail_addresses
-	CommsConnectRead   = "comms.connect.read"        // feature:communication.yajur_connect
-	CommsConnectWrite  = "comms.connect.write"       // feature:communication.yajur_connect
-	CommsWebFormsWrite = "comms.website_forms.write" // feature:communication.website_forms
+	InstitutionRead      = "institution.read"
+	InstitutionWrite     = "institution.write"
+	CampusesWrite        = "institution.campuses.write"
+	SettingsWrite        = "institution.settings.write"
+	IntegrationsWrite    = "institution.integrations.write"
+	UsersRead            = "access.users.read"
+	UsersWrite           = "access.users.write"
+	RolesRead            = "access.roles.read"
+	RolesWrite           = "access.roles.write"
+	SessionsRevoke       = "access.sessions.revoke"
+	AuditRead            = "admin.audit.read"
+	JobsRead             = "admin.jobs.read"
+	JobsEnqueue          = "admin.jobs.enqueue"
+	PlatformTenantsRW    = "platform.tenants.write"
+	PlatformPlansRW      = "platform.plans.write"
+	ReportsRead          = "admin.reports.read"
+	SelfProfileRead      = "self.profile.read"
+	SelfProfileWrite     = "self.profile.write"
+	SelfChildrenRead     = "self.children.read"
+	SelfAttendanceRead   = "self.attendance.read"
+	SelfFeesRead         = "self.fees.read"
+	SelfWalletRead       = "self.wallet.read"
+	StatusPost           = "status.post"                 // feature:communication.class_status
+	StatusManage         = "status.manage"               // feature:communication.class_status
+	StatusPostSchool     = "status.post_school"          // feature:communication.class_status
+	HelpDeskRead         = "help.desk.read"              // feature:help.helpdesk
+	HelpDeskWrite        = "help.desk.write"             // feature:help.helpdesk
+	CommsMailRead        = "comms.mail.read"             // feature:communication.inbox
+	CommsMailWrite       = "comms.mail.write"            // feature:communication.inbox
+	CommsMailManage      = "comms.mail.manage"           // feature:communication.mail_addresses
+	CommsConnectRead     = "comms.connect.read"          // feature:communication.yajur_connect
+	CommsConnectWrite    = "comms.connect.write"         // feature:communication.yajur_connect
+	CommsWebFormsWrite   = "comms.website_forms.write"   // feature:communication.website_forms
+	CommsWebFormsPublish = "comms.website_forms.publish" // feature:communication.website_forms
+	CommsWebFormsDelete  = "comms.website_forms.delete"  // feature:communication.website_forms
+	CommsWebFormsToggle  = "comms.website_forms.toggle"  // feature:communication.website_forms
 )
 
 // Permission is a seedable row.
@@ -276,6 +279,9 @@ var All = []Permission{
 	{CommsConnectRead, "comms", "View Yajur Connect"},                                                           // feature:communication.yajur_connect
 	{CommsConnectWrite, "comms", "Manage Yajur Connect"},                                                        // feature:communication.yajur_connect
 	{CommsWebFormsWrite, "comms", "Create and change website forms"},                                            // feature:communication.website_forms
+	{CommsWebFormsPublish, "comms", "See the Put on website code for website forms"},                            // feature:communication.website_forms
+	{CommsWebFormsDelete, "comms", "Delete website forms and their questions"},                                  // feature:communication.website_forms
+	{CommsWebFormsToggle, "comms", "Open or close a website form (Taking responses)"},                           // feature:communication.website_forms
 }
 
 // Role is a seeded system role and the keys it grants.

@@ -175,6 +175,18 @@ const WRITE_BY_SLUG: Record<string, { editKey: string; label: string }> = {
    NO Edit switch at all, rather than a wrong one. The interaction log is an
    audit view (admin.audit.read, no write); teacher remarks' write key is
    ambiguous between marks and conduct, so it is left off until confirmed. */
+/* Extra actions a screen can hide per login, each its own permission checked
+   by its route (owner, 2026-11-30: Website forms' Put on website, delete and
+   Taking responses). Shown once the screen is on; on by default when granted. */
+const EXTRA_ACTIONS: Record<string, { key: string; label: string }[]> = {
+  website_forms: [
+    { key: 'comms.website_forms.publish', label: 'Put on website' },
+    { key: 'comms.website_forms.delete', label: 'Delete forms & questions' },
+    { key: 'comms.website_forms.toggle', label: 'Taking responses on/off' },
+  ],
+}
+const extrasFor = (key: string) => EXTRA_ACTIONS[key.split('.').pop() ?? ''] ?? []
+
 const NO_EDIT_SLUGS = new Set(['interaction_log', 'teacher_remarks'])
 
 /* The edit action for a feature: its own slug wins, else its section. The key
@@ -302,7 +314,7 @@ export function FeatureAccess({ items, roleGrants, direct, busy, onChange, heade
                          the write key — which is shared across a domain — so it
                          does not strip edit from another feature they still
                          hold. The View/Edit switch below still drops it. */
-                      onChange={(on) => onChange(on && edit ? [...e.keys, edit.editKey] : e.keys, on)}
+                      onChange={(on) => onChange(on ? [...e.keys, ...(edit ? [edit.editKey] : []), ...extrasFor(e.keys[0] ?? e.id).map((x) => x.key)] : e.keys, on)}
                     />
                   </div>
                   {/* View vs Edit for a screen that carries an action. View =
@@ -330,6 +342,20 @@ export function FeatureAccess({ items, roleGrants, direct, busy, onChange, heade
                       )}
                     </div>
                   )}
+                  {s !== 'none' && extrasFor(e.keys[0] ?? e.id).map((x) => {
+                    const fromRole = roleGrants.get(x.key) ?? []
+                    const on = fromRole.length > 0 || direct.has(x.key)
+                    return (
+                      <div key={x.key} className="mt-2 flex flex-wrap items-center gap-2 pl-0.5">
+                        <span className="text-[12px] text-muted-foreground">{x.label}:</span>
+                        <div className={SEG_BAR} role="group" aria-label={`${e.name}: ${x.label}`}>
+                          <button type="button" aria-pressed={!on} disabled={busy || fromRole.length > 0} onClick={() => onChange([x.key], false)} className={cn(segClass(!on), 'whitespace-nowrap')}>Hide</button>
+                          <button type="button" aria-pressed={on} disabled={busy || fromRole.length > 0} onClick={() => onChange([x.key], true)} className={cn(segClass(on), 'whitespace-nowrap')}>Allow</button>
+                        </div>
+                        {fromRole.length > 0 && <span className="text-[11.5px] text-muted-foreground">From {fromRole.join(', ')} — change their roles to remove</span>}
+                      </div>
+                    )
+                  })}
                 </li>
               )
             })}

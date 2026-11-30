@@ -38,6 +38,13 @@ const WRITE = 'auth'
 function mayEditForms(c: { id: Identity }) {
   if (!can(c.id, 'comms.website_forms.write') && !can(c.id, 'institution.settings.write')) throw forbidden()
 }
+/* Three actions an admin can hide per login (owner, 2026-11-30, Logins &
+   access): deleting a form or its questions, and Taking responses on/off.
+   (Put on website is a read-only code view, hidden in the screen by
+   comms.website_forms.publish.) Each is on top of edit, never instead of it. */
+function mayDo(c: { id: Identity }, key: 'comms.website_forms.delete' | 'comms.website_forms.toggle', what: string) {
+  if (!can(c.id, key)) throw forbidden(`you cannot ${what}; ask an administrator in Logins & access`)
+}
 const MAX_FILE = 8 * 1024 * 1024
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'form'
@@ -118,6 +125,11 @@ export function registerWebsiteForms(r: Router): void {
     const title = b.title === undefined ? f.title : String(b.title).trim().slice(0, 120)
     if (!title) throw badRequest('give the form a name')
     const fields = b.fields === undefined ? f.fields : JSON.stringify(cleanFields(b.fields))
+    if (b.is_open !== undefined && (b.is_open ? 1 : 0) !== f.is_open) mayDo(c, 'comms.website_forms.toggle', 'open or close this form')
+    if (b.fields !== undefined) {
+      const kept = new Set((JSON.parse(fields) as FormField[]).map((x) => x.key))
+      if ((JSON.parse(f.fields) as FormField[]).some((x) => !kept.has(x.key))) mayDo(c, 'comms.website_forms.delete', 'delete questions')
+    }
     const txt = (k: string, cur: string | null, max: number) => b[k] === undefined ? cur : (String(b[k] ?? '').trim().slice(0, max) || null)
     await c.db.prepare(`UPDATE website_forms SET title = ?, description = ?, fields = ?, submit_label = ?, thanks_message = ?, is_open = ?, updated_at = ? WHERE id = ?`)
       .bind(title, txt('description', f.description, 2000), fields, txt('submit_label', f.submit_label, 40), txt('thanks_message', f.thanks_message, 500),
@@ -140,6 +152,7 @@ export function registerWebsiteForms(r: Router): void {
      marked deleted, so no link to them opens again. */
   r.del('/comms/website-forms/{id}', WRITE, async (c) => {
     mayEditForms(c)
+    mayDo(c, 'comms.website_forms.delete', 'delete this form')
     const f = await formOr404(c, c.params.id)
     await c.db.batch([
       c.db.prepare(`UPDATE files SET deleted_at = ? WHERE owner_type = 'website_form_response' AND owner_id IN (SELECT id FROM website_form_responses WHERE form_id = ?)`).bind(now(), f.id),

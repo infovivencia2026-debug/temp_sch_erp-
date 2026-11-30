@@ -483,7 +483,7 @@ var Groups = []Group{
 		Key: "communication_website_forms", Name: "Website forms", Band: BandOptional,
 		Blurb:     "Forms for the school website: create, change, open or close them, and read the responses.",
 		View:      []string{},
-		Manage:    []string{CommsWebFormsWrite},
+		Manage:    []string{CommsWebFormsWrite, CommsWebFormsPublish, CommsWebFormsDelete, CommsWebFormsToggle},
 		Scopes:    fixed("institution"),
 		ScopeNote: "The whole school.",
 	},

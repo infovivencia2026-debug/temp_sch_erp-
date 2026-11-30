@@ -7,6 +7,7 @@ import {
   Link2, Mail, Paperclip, Phone, Plus, Trash2, Type, X, FolderOpen, BellDot, CalendarClock, Pencil,
 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useCan } from '@/lib/session'
 import { useToast } from '@/components/Toast'
 import {
   PageHead, PageBody, EmptyState, ErrorState, Card, Button, Checkbox, ConfirmButton, Input, Textarea, Select, Field, FormNotice, Badge,
@@ -135,6 +136,10 @@ function NewForm({ onClose, onMade }: { onClose: () => void; onMade: (f: Form) =
 
 function FormDetail({ form, school, tab, setTab, onBack }: { form: Form; school: string; tab: Tab; setTab: (t: Tab) => void; onBack: () => void }) {
   const qc = useQueryClient()
+  /* Hidden per login from Logins & access (owner, 2026-11-30). */
+  const can = useCan()
+  const mayPublish = can('comms.website_forms.publish'), mayDelete = can('comms.website_forms.delete'), mayToggle = can('comms.website_forms.toggle')
+  useEffect(() => { if (tab === 'share' && !mayPublish) setTab('questions') }, [tab, mayPublish]) // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = useMutation({
     mutationFn: (v: boolean) => api.put(`/api/v1/comms/website-forms/${form.id}`, { is_open: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['website-forms'] }),
@@ -146,7 +151,7 @@ function FormDetail({ form, school, tab, setTab, onBack }: { form: Form; school:
   const tabs: { key: Tab; label: string }[] = [
     { key: 'questions', label: 'Questions' },
     { key: 'responses', label: `Responses${form.responses ? ` (${form.responses})` : ''}` },
-    { key: 'share', label: 'Put on website' },
+    ...(mayPublish ? [{ key: 'share' as Tab, label: 'Put on website' }] : []),
   ]
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   return (
@@ -167,13 +172,15 @@ function FormDetail({ form, school, tab, setTab, onBack }: { form: Form; school:
               Responses tab fills this slot with what it is showing. */}
           <div ref={setSlot} className="contents" />
           {/* A dropdown, not an on/off switch (owner, 2026-11-05). */}
+          {mayToggle ? (
           <div className="w-56">
             <Select value={form.is_open ? 'open' : 'closed'} onChange={(v) => toggle.mutate(v === 'open')}
               options={[{ value: 'open', label: 'Taking responses' }, { value: 'closed', label: 'Closed' }]} />
           </div>
-          <ConfirmButton tone="danger" size="md" confirmLabel="Delete form" label="Delete form"
+          ) : <Badge tone={form.is_open ? 'success' : 'neutral'}>{form.is_open ? 'Taking responses' : 'Closed'}</Badge>}
+          {mayDelete && <ConfirmButton tone="danger" size="md" confirmLabel="Delete form" label="Delete form"
             question={`Delete ${form.title} and all its responses? The form on the website stops working.`}
-            onConfirm={() => del.mutate()} disabled={del.isPending}><Trash2 className="size-4" /></ConfirmButton>
+            onConfirm={() => del.mutate()} disabled={del.isPending}><Trash2 className="size-4" /></ConfirmButton>}
           </div>
         </div>
         <FormNotice error={toggle.error ?? del.error} />
@@ -188,6 +195,7 @@ function FormDetail({ form, school, tab, setTab, onBack }: { form: Form; school:
 function Builder({ form }: { form: Form }) {
   const qc = useQueryClient()
   const toast = useToast()
+  const mayDelete = useCan()('comms.website_forms.delete')
   const [title, setTitle] = useState(form.title)
   const [description, setDescription] = useState(form.description)
   const [fields, setFields] = useState<FormField[]>(form.fields)
@@ -263,7 +271,7 @@ function Builder({ form }: { form: Form }) {
                   <Button size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0}><ArrowUp className="size-4" /><span className="sr-only">Move up</span></Button>
                   <Button size="sm" variant="ghost" onClick={() => move(i, 1)} disabled={i === fields.length - 1}><ArrowDown className="size-4" /><span className="sr-only">Move down</span></Button>
                   <Button size="sm" variant="ghost" onClick={() => { setFields((l) => [...l.slice(0, i + 1), { ...f, key: '' }, ...l.slice(i + 1)]); setActive(i + 1) }}><Copy className="size-4" /><span className="sr-only">Copy question</span></Button>
-                  <Button size="sm" variant="ghost" onClick={() => setFields((l) => l.filter((_, j) => j !== i))}><Trash2 className="size-4" /><span className="sr-only">Remove question</span></Button>
+                  {(mayDelete || !form.fields.some((x) => x.key && x.key === f.key)) && <Button size="sm" variant="ghost" onClick={() => setFields((l) => l.filter((_, j) => j !== i))}><Trash2 className="size-4" /><span className="sr-only">Remove question</span></Button>}
                 </div>
               </div>
             </Card>
