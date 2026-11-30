@@ -131,26 +131,57 @@ try {
     try { return new URL(import.meta.url).pathname.split('/').pop() ?? '' } catch { return '' }
   })()
   if (!mine) return
-  let shown = false
-  const show = (theirs: string) => {
-    if (shown) return
-    shown = true
-    const bar = document.createElement('div')
-    bar.setAttribute('role', 'status')
-    bar.style.cssText =
-      'position:fixed;left:0;right:0;top:0;z-index:2147483000;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;' +
-      'justify-content:center;padding:10px 16px;background:#111b21;color:#fff;font:600 14px/1.3 system-ui,sans-serif;' +
-      'box-shadow:0 2px 12px rgba(0,0,0,.25)'
-    bar.innerHTML =
-      '<span>A new version is ready.</span>' +
-      '<button type="button" style="border:0;border-radius:999px;padding:6px 14px;background:#008069;color:#fff;font:inherit;cursor:pointer">Update now</button>' +
-      '<button type="button" aria-label="Later" style="border:0;background:transparent;color:#cfd8dc;font:inherit;cursor:pointer;padding:6px">Later</button>'
-    const [update, later] = Array.from(bar.querySelectorAll('button'))
-    update.addEventListener('click', () => { location.href = '/?fresh' })
-    later.addEventListener('click', () => { bar.remove() })
-    bar.dataset.newBuild = theirs
-    document.body.appendChild(bar)
+  /* SILENT UPDATE (owner, 2026-11-30: "update without showing Update now").
+     No bar and no question. A new build is applied only at a moment when
+     reloading costs nothing:
+       - the next time the person moves to another screen (the tap that
+         leaves this one becomes a full load of where they were going), or
+       - when they come back to the app after it sat in the background for
+         a while, provided nothing is being typed.
+     Never under a half-filled form: an input with focus, or one that has
+     been changed and not saved, holds the update until the next safe moment.
+     The sign-in cookie and the offline outbox are untouched, as with ?fresh. */
+  let pending = ''
+  let hiddenAt = 0
+  let dirty = false
+  document.addEventListener('input', (e) => {
+    const t = e.target as HTMLElement | null
+    if (t && t.closest('form, [role=dialog], [contenteditable=true]')) dirty = true
+  }, true)
+  document.addEventListener('submit', () => { dirty = false }, true)
+  const typing = () => {
+    const a = document.activeElement as HTMLElement | null
+    return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
   }
+  const fresh = (path: string) => {
+    const u = new URL(path, location.href)
+    u.searchParams.set('fresh', '')
+    location.replace(u.pathname + u.search + u.hash)
+  }
+  const show = (theirs: string) => {
+    if (pending) return
+    pending = theirs
+    document.documentElement.dataset.pendingBuild = theirs
+  }
+  /* Leaving this screen: go where they were going, on the new build. */
+  document.addEventListener('click', (e) => {
+    if (!pending || dirty || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
+    const u = new URL(a.href, location.href)
+    if (u.origin !== location.origin || u.pathname === '/logout' || u.pathname.startsWith('/api/')) return
+    if (u.pathname === location.pathname && u.search === location.search) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    fresh(u.pathname + u.search + u.hash)
+  }, true)
+  /* Back from the background after a while, with nothing being typed. */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return }
+    if (pending && !dirty && !typing() && hiddenAt && Date.now() - hiddenAt > 60_000) {
+      fresh(location.pathname + location.search + location.hash)
+    }
+  })
   const check = async () => {
     try {
       const res = await fetch('/index.html?probe=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
