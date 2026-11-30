@@ -6345,3 +6345,10 @@ html[data-topbar] header[data-paint="topbar"].h-\[56px\] {
 }
 /* Focus pads its own work area (BentoOutlet), so it adds nothing there. */
 html[data-layout='bento'] { --first-card-gap: 0px; }
+
+/* SMALL ICON BUTTONS ON TOUCH (2026-11-30): the table column / expand icons and
+   the drop-down arrow keep their look; an invisible 44px area round each takes
+   the finger. Mouse screens are unchanged. */
+@media (pointer: coarse) {
+  .tap-grow::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+}

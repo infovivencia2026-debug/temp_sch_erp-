@@ -870,7 +870,7 @@ function ColumnChooser({ labels, hidden, onChange, names, onRename }: {
         aria-expanded={open}
         aria-label="Choose which columns to show"
         title="Choose which columns to show"
-        className="tap-inline grid size-8 place-items-center rounded-sm border border-border bg-card
+        className="tap-inline tap-grow relative grid size-8 place-items-center rounded-sm border border-border bg-card
                    text-muted-foreground opacity-60 transition-opacity hover:text-foreground hover:opacity-100
                    focus-visible:opacity-100 group-hover/table:opacity-100"
       >
@@ -1739,7 +1739,7 @@ export function Table({
           /* `tap-inline`: a 44px target on touch without a 44px box. Grown
              to 44 by the coarse-pointer rule, the square was taller than the
              header row and sat over the first row's last cell as well. */
-          className="tap-inline grid size-8 place-items-center rounded-sm
+          className="tap-inline tap-grow relative grid size-8 place-items-center rounded-sm
                      border border-border bg-card text-muted-foreground opacity-60
                      transition-opacity hover:text-foreground hover:opacity-100
                      focus-visible:opacity-100 group-hover/table:opacity-100"
@@ -2628,7 +2628,7 @@ export function Select({
           if (open) { setOpen(false); setQuery(''); setTyped(false); return }
           setOpen(true); setActive(0); box.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true })
         }}
-        className="field-chevron field-chevron-btn tap-inline absolute right-1.5 top-1/2 grid !h-7 !min-h-0 !w-7 !min-w-0 -translate-y-1/2 place-items-center rounded-md bg-muted/70 p-0 text-muted-foreground hover:bg-accent">
+        className="field-chevron field-chevron-btn tap-inline tap-grow absolute right-1.5 top-1/2 grid !h-7 !min-h-0 !w-7 !min-w-0 -translate-y-1/2 place-items-center rounded-md bg-muted/70 p-0 text-muted-foreground hover:bg-accent">
         <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
       </button>
 
