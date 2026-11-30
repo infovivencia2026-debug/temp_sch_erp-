@@ -73,7 +73,7 @@ export function ParentChildCard({ profile, kids, activeId, onChild, year, onYear
           ) : nameLine}
         </div>
       </div>
-      <div className="relative mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2">
+      <div className="relative mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {facts.map(([k, v]) => (
           <div key={k} className={tile}>
             <span className="text-[12px] font-medium opacity-80">{k}</span>
