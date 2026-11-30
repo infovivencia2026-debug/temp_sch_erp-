@@ -643,3 +643,6 @@
 .parent-mini .cell-grid > .cell .stat { font-size: 22px !important; margin-top: 4px !important; }
 .parent-mini .cell-grid > .cell p:not(.stat) { font-size: 12px !important; }
 .parent-mini .cell-grid > .cell svg { width: 14px !important; height: 14px !important; padding: 0 !important; background: none !important; }
+/* Both tiles are buttons, which centre their content: start at the top so
+   'Fee outstanding' and 'Today' sit on one line (owner 2026-11-30). */
+.parent-mini .cell-grid > .cell { display: flex !important; flex-direction: column; justify-content: flex-start !important; }
