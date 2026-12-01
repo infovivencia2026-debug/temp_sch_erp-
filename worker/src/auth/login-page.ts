@@ -619,7 +619,9 @@ export function loginHTML(o: {
     .replace(/<p class="lede">@@LEDE@@<\/p>/, () => vendor ? `<p class="lede">${esc(m.vendorLede)}</p>` : b?.name ? '' : '<p class="lede">@@NAME@@</p>')
     .split('@@NAME@@').join(esc(b?.name ?? 'XULO'))
     .replace('@@SPLITCLASS@@', slides.length ? (o.error || id ? ' has-slides p2' : ' has-slides') : '')
-    .replace('@@STYLE@@', () => style)
+    /* The school's own icon in the browser tab and on the app's first page, so
+       the vendor's mark never flashes first (owner, 2026-12-01). */
+    .replace('@@STYLE@@', () => (b?.logoUrl ? `<link rel="icon" href="${esc(b.logoUrl)}"><link rel="apple-touch-icon" href="${esc(b.logoUrl)}">` : '') + style)
     .replace('@@MARK@@', () => mark)
     .replace('@@COPY@@', () => copy + (slides.length > 1 ? `\n          ${barsHTML(slides, lang)}` : ''))
     .replace('@@TABS@@', () => tabs)
