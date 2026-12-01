@@ -1,6 +1,7 @@
 import { readSchoolMark } from '@/lib/brand'
 import './workspace-loading.css'
 import { useRootFlag } from '@/lib/root-flag'
+import { SkeletonPage } from '@/components/Skeleton'
 
 /* The workspace opening (workspace-loading.css says why and how).
 
@@ -17,6 +18,18 @@ import { useRootFlag } from '@/lib/root-flag'
    its entrance. */
 let lastShownAt = 0
 
+/* A QUIET OPENING AFTER A SILENT UPDATE (owner, 2026-12-01: an update should
+   look like an ordinary screen change, no logo). main.tsx stamps
+   sessionStorage 'erp.upd.quiet' just before the update reload; for a few
+   seconds after it, the opening is the page's own loading shape instead of
+   the school's logo. Opening the app normally still shows the logo. */
+function quietUpdate(): boolean {
+  try {
+    const t = Number(sessionStorage.getItem('erp.upd.quiet') ?? 0)
+    return t > 0 && Date.now() - t < 20_000
+  } catch { return false }
+}
+
 export function WorkspaceLoading({
   leaving = false,
   label = 'Opening your workspace',
@@ -25,9 +38,11 @@ export function WorkspaceLoading({
   /** The line under the rule: what is being waited for. */
   label?: string
 }) {
+  const quiet = quietUpdate()
   const mark = readSchoolMark()
   // Hides the page under the opening (see workspace-loading.css).
-  useRootFlag('data-ws-opening', !leaving)
+  useRootFlag('data-ws-opening', !leaving && !quiet)
+  if (quiet) return leaving ? null : <SkeletonPage />
   const continued = typeof performance !== 'undefined' && performance.now() - lastShownAt < 4000 && lastShownAt > 0
   if (typeof performance !== 'undefined') lastShownAt = performance.now()
   /* White unless this person has chosen a theme that is dark. A first visit,

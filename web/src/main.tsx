@@ -157,7 +157,11 @@ try {
     const el = document.activeElement as HTMLElement | null
     return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
   }
-  /* One reload per 20s at most, so a broken deploy can never loop. */
+  /* One reload per 20s at most, so a broken deploy can never loop.
+     ONE reload, not two: the old service worker and saved copies are cleared
+     here, then the new build loads straight at the target (it used to go
+     through ?fresh, which loaded the page twice). 'erp.upd.quiet' tells the
+     opening to show the page's loading shape, not the logo. */
   const fresh = (path: string, go: 'assign' | 'replace' = 'replace') => {
     try {
       const last = Number(sessionStorage.getItem('erp.upd.at') ?? 0)
@@ -166,10 +170,23 @@ try {
     } catch { /* private mode: still one reload */ }
     const u = new URL(path, location.href)
     if (u.origin !== location.origin) return false
-    u.searchParams.set('fresh', '')
-    /* A move to another screen keeps the screen they left in history, so
-       Back still works; a reload in place replaces it. */
-    location[go](u.pathname + u.search + u.hash)
+    const target = u.pathname + u.search + u.hash
+    ;(async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations()
+          await Promise.all(regs.map((r) => r.unregister()))
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys()
+          await Promise.all(keys.map((k) => caches.delete(k)))
+        }
+      } catch { /* the load below still asks the network */ }
+      try { sessionStorage.setItem('erp.upd.quiet', String(Date.now())) } catch { /* logo then */ }
+      /* A move to another screen keeps the screen they left in history, so
+         Back still works; a reload in place replaces it. */
+      location[go](target)
+    })()
     return true
   }
   const here = () => location.pathname + location.search + location.hash
