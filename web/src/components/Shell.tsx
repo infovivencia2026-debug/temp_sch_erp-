@@ -429,6 +429,9 @@ export function Shell({
         l.href = `/api/v1/files/${faviconKey}?inline=1`
         l.removeAttribute('type')
       }
+      /* Remembered so index.html shows the school's icon from the first paint
+         next time, not the product's mark first (owner, 2026-12-01). */
+      try { localStorage.setItem('school-favicon', `/api/v1/files/${faviconKey}?inline=1`) } catch { /* private mode */ }
       restoreIcon = () => {
         links.forEach((l, i) => {
           l.href = prev[i].href

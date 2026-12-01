@@ -53,6 +53,10 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/app/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/app/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/app/icon-192.png" />
+    <script>
+      // The school's own icon from the first paint (saved by Shell on the last visit).
+      try { var f = localStorage.getItem('school-favicon'); if (f) document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function (l) { l.href = f; l.removeAttribute('type') }) } catch (e) {}
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="XULO" />
