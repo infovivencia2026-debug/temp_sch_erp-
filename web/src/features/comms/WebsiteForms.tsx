@@ -82,7 +82,7 @@ export default function WebsiteForms() {
                 {q.data.items.map((f) => (
                   <button key={f.id} type="button" onClick={() => setSp((prev) => { const n = new URLSearchParams(prev); n.set('form', f.id); n.set('tab', f.fields.length ? 'responses' : 'questions'); return n })}
                     className="group text-left">
-                    <Card className="h-full p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
+                    <Card className="h-full p-5 transition-[border-color,box-shadow] group-hover:border-primary/40 group-hover:shadow-md">
                       <div className="flex items-start justify-between gap-3">
                         <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><FileText className="size-5" />
                           {/* Unopened applications, counted like the bell (owner, 2026-11-10). */}
