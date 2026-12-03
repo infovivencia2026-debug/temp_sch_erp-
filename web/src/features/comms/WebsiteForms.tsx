@@ -473,9 +473,20 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
      subject marks the website sends back. Shortcuts work the same. */
   const scored = items.some((r) => !!r.data.test_code)
   const num = (r: Resp, k: string) => { const t = r.data[k]; if (t == null || t === '') return null; const v = Number(t); return Number.isFinite(v) ? v : null }
+  /* Stage 2 is the school's choice, not automatic (owner, 2026-12-03): finished
+     students show Finished; the school filters by grade and score, selects them
+     and moves them into the "Stage 2" shortcut. Only those show Stage 2. */
+  const stage2 = shortcuts.find((x) => /^stage\s*2$/i.test(x.name.trim()))
+  const toStage2 = (ids: string[]) => {
+    if (!ids.length) return
+    if (stage2) return moveTo(stage2.id, ids)
+    const list = [...shortcuts.map((x) => ({ ...x, ids: x.ids.filter((i) => !ids.includes(i)) })), { id: '', name: 'Stage 2', ids }]
+    saveShortcuts.mutate(list, { onSuccess: () => { setPicked(new Set()); toast.ok('Moved to Stage 2') } })
+  }
   const stateOf = (r: Resp) => {
-    const st = (r.data.status || '').toLowerCase(), pct = num(r, 'pct')
-    if (st === 'submitted' || st === 'finished') return pct != null && pct >= 50 ? 'stage2' : 'finished'
+    const st = (r.data.status || '').toLowerCase()
+    if (stage2?.ids.includes(r.id)) return 'stage2'
+    if (st === 'submitted' || st === 'finished') return 'finished'
     if (st === 'started') return 'started'
     return 'pending'
   }
@@ -578,6 +589,7 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
       {picked.size > 0 && (
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-[14px] font-medium">{picked.size} selected</span>
+          {scored && view !== stage2?.id && <Button pending={saveShortcuts.isPending} onClick={() => toStage2([...picked])}>Move to Stage 2</Button>}
           {/* Move to any other shortcut, or back to Yet to review (owner, 2026-11-27). */}
           {(view || shortcuts.length > 0) && (
             <div className="w-48"><Select value="" placeholder="Move to" onChange={(v) => { if (v === UNSORTED) removeFromView(); else if (v) moveTo(v, [...picked]) }}
@@ -619,6 +631,14 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
             <Select value={fScore} onChange={setFScore} placeholder="Sort by score" options={[{ value: '', label: 'Grade, then score' }, { value: 'desc', label: 'Score: high to low' }, { value: 'asc', label: 'Score: low to high' }, { value: '50', label: 'Above 50% only' }]} />
             <Input value={fSearch} onChange={setFSearch} placeholder="Search name, mobile, code" />
           </div>
+          {/* Select every student the filters show, then Move to Stage 2 (owner, 2026-12-03). */}
+          {board.length > 0 && (
+            <div className="flex items-center gap-3 text-[14px]">
+              <Checkbox label={board.every((r) => picked.has(r.id)) ? `Clear all ${board.length}` : `Select all ${board.length} shown`}
+                checked={board.every((r) => picked.has(r.id))}
+                onChange={() => setPicked(board.every((r) => picked.has(r.id)) ? new Set() : new Set(board.map((r) => r.id)))} />
+            </div>
+          )}
           <Table head={['', 'Student', 'Father name', 'Grade', 'Mobile', 'Status', 'Score', 'Maths', 'English', 'Science', 'Social', 'Time']}>
             {board.map((r) => {
               const st = STATE[stateOf(r)], sc = num(r, 'score')
