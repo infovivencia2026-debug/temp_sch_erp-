@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -354,6 +354,20 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
        students start and submit); paused in a hidden tab. */
     refetchInterval: 30_000,
   })
+  /* THE LIST HOLDS STILL (owner, 2026-12-04: the Quest list "bounced"). The
+     30-second refresh brought new scores, the list is sorted by score, so rows
+     jumped and the page shook. Now a background refresh is held back and a
+     note offers it; the school's own actions (open, delete) show at once. */
+  const take = useRef(true)
+  const [snap, setSnap] = useState<{ id: string; d: NonNullable<typeof q.data> } | null>(null)
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => {
+    if (!q.data) return
+    if (take.current || !snap || snap.id !== form.id) { take.current = false; setSnap({ id: form.id, d: q.data }); setFresh(false) }
+    else if (q.data !== snap.d) setFresh(true)
+  }, [q.data, form.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const data = snap && snap.id === form.id ? snap.d : q.data
+  const showFresh = () => { if (q.data) setSnap({ id: form.id, d: q.data }); setFresh(false) }
   const [rsp, setRsp] = useSearchParams()
   const rloc = useLocation()
   const openId = rsp.get('r')
@@ -365,11 +379,11 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
      card drops by one each time, as the bell's does. */
   const seen = useMutation({
     mutationFn: (rid: string) => api.post(`/api/v1/comms/website-forms/${form.id}/responses/${rid}/read`, {}),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['website-forms'] }); qc.invalidateQueries({ queryKey: ['website-form-responses', form.id] }) },
+    onSuccess: () => { take.current = true; qc.invalidateQueries({ queryKey: ['website-forms'] }); qc.invalidateQueries({ queryKey: ['website-form-responses', form.id] }) },
   })
   const del = useMutation({
     mutationFn: (rid: string) => api.del(`/api/v1/comms/website-forms/${form.id}/responses/${rid}`),
-    onSuccess: () => { setOpenId(null); qc.invalidateQueries({ queryKey: ['website-form-responses', form.id] }); qc.invalidateQueries({ queryKey: ['website-forms'] }) },
+    onSuccess: () => { take.current = true; setOpenId(null); qc.invalidateQueries({ queryKey: ['website-form-responses', form.id] }); qc.invalidateQueries({ queryKey: ['website-forms'] }) },
   })
   /* Shortcuts: tick applications, put them in a named group, and open that
      group from a round chip above the list (owner, 2026-11-16, "like Snapchat"). */
@@ -429,7 +443,7 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
   const deleteShortcut = (sid: string) => { if (view === sid) setView(null); saveShortcuts.mutate(shortcuts.filter((s) => s.id !== sid)) }
 
   /* An application brought over from the old careers page keeps the date it was first sent (its "Submitted" answer). */
-  const items = [...(q.data?.items ?? [])].map((r) => ({ ...r, created_at: sentAt(r) })).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const items = [...(data?.items ?? [])].map((r) => ({ ...r, created_at: sentAt(r) })).sort((a, b) => b.created_at.localeCompare(a.created_at))
   const unread = items.filter((r) => !r.is_read).length
   useEffect(() => { if (openId && items.find((r) => r.id === openId && !r.is_read)) seen.mutate(openId) }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -527,6 +541,13 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
   return (
     <>
       {/* The long blue title bar is gone (owner, 2026-11-27): the page head already names the form. */}
+      {/* Floats, so offering the refresh moves nothing either. */}
+      {fresh && (
+        <button type="button" onClick={showFresh}
+          className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground shadow-lg">
+          New updates · Show
+        </button>
+      )}
       {slot && createPortal(
         <div className="w-44"><Select value="" placeholder={`Export ${scored ? board.length : shown.length}`} onChange={(v) => { const rows = scored ? boardRows() : allRows(); if (v === 'xlsx') saveExcel(form.title + ' responses', rows); else if (v === 'csv') saveCsv(form.title + ' responses', rows) }}
           options={[{ value: 'xlsx', label: 'Excel' }, { value: 'csv', label: 'CSV' }]} /></div>, slot)}
