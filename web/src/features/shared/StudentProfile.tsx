@@ -700,7 +700,7 @@ export default function StudentProfile() {
                   is one. It keeps a sensible width on a wide screen and takes
                   the row to itself only on a narrow one, which is where that
                   is actually the right answer. */}
-              <div className="w-32">
+              <div className="w-40">
                 <Select value={gender} onChange={(v) => patch({ gender: v || null })}
                   options={[{ value: '', label: 'Girls & boys' }, { value: 'female', label: 'Girls' }, { value: 'male', label: 'Boys' }]} />
               </div>
