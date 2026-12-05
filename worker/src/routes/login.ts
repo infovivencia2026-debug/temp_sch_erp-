@@ -427,6 +427,23 @@ export async function login(env: Env, req: Request, school?: Institution | null,
     }
   }
 
+  /* THE TAB MUST MATCH THE ACCOUNT (owner, 2026-12-05: one id and password
+     opened the app from Parent, Staff and Student alike). A staff member who
+     is also a parent at the school may use either of those two tabs. */
+  const tab = String(form.get('tab') ?? '')
+  if (idb && TAB_NOMATCH[tab]) {
+    const [g, e] = await Promise.all([
+      idb.prepare('SELECT 1 FROM guardians WHERE user_id = ? LIMIT 1').bind(r.c.user_id).first(),
+      idb.prepare('SELECT 1 FROM employees WHERE user_id = ? LIMIT 1').bind(r.c.user_id).first(),
+    ])
+    const kinds = sidEarly ? ['student'] : [...(g ? ['parent'] : []), ...(e || !g ? ['staff'] : [])]
+    if (!kinds.includes(tab)) {
+      await record(env, req, identifier, 'wrong_tab', r.c.institution_id, r.c.user_id)
+      const where = kinds[0] === 'student' ? 'Student' : kinds[0] === 'parent' ? 'Parent' : 'Staff'
+      return page(env, { error: `This is a ${where.toLowerCase()} login. Choose ${where} above.`, next, identifier, status: 403 })
+    }
+  }
+
   /* Two-factor: a school user with an authenticator set up gets the code
      step (pages/mfa.ts) instead of a session, as internal/auth does. */
   if (r.c.institution_id && mfaRow?.mfa_secret) return askForCode(env, req, r.c.user_id, r.c.institution_id, 'password', next)
