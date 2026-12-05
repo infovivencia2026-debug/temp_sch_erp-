@@ -362,7 +362,10 @@ export function StaffHeaderContent({ signIns, dashboard, extra, menu }: { signIn
   const fullName = session.user?.full_name ?? ''
   const first = fullName.split(/\s+/)[0]
   const dateLine = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  const d = signIns.data
+  /* No staff ID on the parent side (owner, 2026-12-05): a staff member who
+     is also a parent sees only the family view there. */
+  const parentSide = location.pathname.startsWith('/parent')
+  const d = parentSide ? undefined : signIns.data
   /* No first and last sign-in times in the header (owner, 2026-11-09). */
   const times: string | null = null
   /* ON A PHONE, THE OWNER'S HEADER (Yajur, 2026-10-24,
