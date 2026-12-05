@@ -10,8 +10,9 @@ import {
   School, UserRound, X,
   Settings2,
 } from 'lucide-react'
+import { setSide } from '@/lib/side'
 import {
-  useCatalog, useActiveRole, featurePath, allRolesOn, type ApiSection,
+  useCatalog, useActiveRole, featurePath, allRolesOn, useSides, type ApiSection,
 } from '@/lib/catalog'
 import Notifications from '@/components/Notifications'
 import Outbox from '@/components/Outbox'
@@ -336,6 +337,7 @@ export function Shell({
     }
   }, [])
   const catalog = useCatalog()
+  const sides = useSides()
   const session = useSession()
   const later = useAfterFirstScreen()
   /* Fetch this person's own screens and, for a family, their everyday data
@@ -1030,7 +1032,7 @@ export function Shell({
                carries "View every role", and a principal holds exactly one
                role, so the one control that reaches every office in the
                building was behind a button that could not be pressed. */
-            disabled={catalog.roles.length < 2 && !canSeeEveryRole}
+            disabled={catalog.roles.length < 2 && !canSeeEveryRole && !sides}
             className={cn(
               /* pr-12 keeps the role name clear of the hide control sitting over
                  this button's right edge. Without it the label truncates at the
@@ -1043,7 +1045,7 @@ export function Shell({
                 ? 'flex w-full items-center gap-3.5 rounded-[10px] py-1 pl-1 pr-14 text-left'
                 : 'flex w-full flex-col items-start gap-2 rounded-sm py-2 pl-2 pr-2 text-left',
               'transition-colors duration-100',
-              catalog.roles.length > 1 && 'hover:bg-surface-hover',
+              (catalog.roles.length > 1 || sides) && 'hover:bg-surface-hover',
             )}
           >
             {/* THE SCHOOL'S MARK, WHERE IT HAS ONE.
@@ -1074,7 +1076,7 @@ export function Shell({
                   </span>
                   <span className="mt-0.5 flex items-center gap-1 text-[calc(13.5px*var(--font-scale,1))] font-semibold text-muted-foreground">
                     <span className="truncate">{role?.name ?? ''}</span>
-                    {catalog.roles.length > 1 && (
+                    {(catalog.roles.length > 1 || sides) && (
                       <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 transition-transform', switcherOpen && 'rotate-180')} />
                     )}
                   </span>
@@ -1104,7 +1106,7 @@ export function Shell({
                 <span className="whitespace-normal break-words text-[calc(14px*var(--font-scale,1))] font-semibold leading-tight">
                   {role?.name ?? 'Workspace'}
                 </span>
-                {catalog.roles.length > 1 && (
+                {(catalog.roles.length > 1 || sides) && (
                   <ChevronDown
                     className={cn(
                       'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
@@ -1162,6 +1164,16 @@ export function Shell({
                     <Check className="role-pop__check ml-auto h-4 w-4 shrink-0" strokeWidth={2.5} />
                   </button>
                 ))}
+                {sides && (
+                  <button
+                    role="menuitem"
+                    onClick={() => { setSwitcherOpen(false); setNav(false); setSide(sides.other); window.location.assign('/') }}
+                    className="role-pop__item flex w-full items-center gap-3.5 rounded-xl px-3.5 py-3 text-left text-[calc(14px*var(--font-scale,1))] font-medium text-secondary-foreground max-sm:min-h-12"
+                  >
+                    <span className="role-pop__icon grid shrink-0 place-items-center"><RoleGlyph roleKey={sides.other === 'parent' ? 'parent' : 'faculty'} /></span>
+                    <span className="truncate">{sides.other === 'parent' ? 'Switch to parent' : 'Switch to staff'}</span>
+                  </button>
+                )}
                 </ScrollBox>
               </Anchored>
             </>

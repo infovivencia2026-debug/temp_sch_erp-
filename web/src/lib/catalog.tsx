@@ -4,6 +4,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import { api } from './api'
 import { WorkspaceLoading } from '@/components/WorkspaceLoading'
 import { useSessionIfAny } from './session'
+import { sidesOf, sliceForSide, type Side } from './side'
 import { catalogSnapshotKey, readCatalogSnapshot, writeCatalogSnapshot } from './catalog-snapshot'
 import type {
   CatalogFeature as ApiFeature, CatalogSection as ApiSection, CatalogRole as ApiRole, CatalogResponse,
@@ -20,6 +21,12 @@ export type {
 } from '@shared/api'
 
 const CatalogContext = createContext<CatalogResponse | null>(null)
+const SideContext = createContext<{ side: Side; other: Side } | null>(null)
+
+/** Parent or staff side for an account that holds both, else null (lib/side.ts). */
+export function useSides() {
+  return useContext(SideContext)
+}
 
 /* Whether the head is looking at the whole school or at their own desk.
 
@@ -91,6 +98,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
        catalogue every time, which was making Ctrl-K slow. */
     staleTime: 60_000,
   })
+  const shown = useMemo(() => (data ? sliceForSide(data) : data), [data])
+  const sides = useMemo(() => (data ? sidesOf(data) : null), [data])
   useEffect(() => {
     if (data && dataUpdatedAt > 0) writeCatalogSnapshot(snapKey, data)
   }, [data, dataUpdatedAt, snapKey])
@@ -108,7 +117,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     if (isPending && !isError && fetchStatus === 'idle') void refetch()
   }, [isPending, isError, fetchStatus, refetch])
   if (isLoading || (isPending && !isError)) return <WorkspaceLoading />
-  if (isError || !data) {
+  if (isError || !shown) {
     return (
       <div className="grid h-full place-items-center p-8 text-center">
         <div>
@@ -126,7 +135,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     )
   }
 
-  return <CatalogContext.Provider value={data}>{children}</CatalogContext.Provider>
+  return <SideContext.Provider value={sides}><CatalogContext.Provider value={shown}>{children}</CatalogContext.Provider></SideContext.Provider>
 }
 
 export function useCatalog(): CatalogResponse {

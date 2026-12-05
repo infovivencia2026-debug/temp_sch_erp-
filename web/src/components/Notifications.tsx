@@ -19,6 +19,7 @@ import { useOpenState } from '@/lib/motion'
 import { useActiveRole } from '@/lib/catalog'
 import { Button, Dialog, GlassIconButton } from '@/components/ui'
 import { dropFromFeed, noteShown, pendingFirst, statusPostIdOf } from '@/lib/notification-shown'
+import { useSides } from '@/lib/catalog'
 import { noteDestination, type NoteHrefs } from '@/lib/notification-link'
 
 /* The bell in the header, and the panel it opens.
@@ -189,9 +190,21 @@ function StatusThumb({ post, read }: { post?: StatusItem; read: boolean }) {
 
 /** The signed-in user's own feed, shared by the bell and the home panels. */
 export function useNotificationFeed() {
+  const sides = useSides()
+  const side = sides?.side
   return useQuery({
     queryKey: ['notifications'],
     queryFn: () => api.call('GET /portal/notifications'),
+    /* Only this side's rows for an account that is staff and parent at once
+       (lib/side.ts): a child's rows carry the child's name; a staff row links
+       into a staff workspace. */
+    select: (d) => {
+      if (!side || !d.items) return d
+      const items = d.items.filter((n) => side === 'staff'
+        ? !n.student_name
+        : !!n.student_name || !n.link || n.link.startsWith('/parent') || !/^\/[a-z_]+\//.test(n.link))
+      return { ...d, items, unread: items.filter((n) => !n.read_at).length }
+    },
     refetchOnWindowFocus: true,
     /* Ten seconds, not a minute: a list a minute old still showed work already
        done (Yajur, 2026-10-24). The revision poll and every mutation

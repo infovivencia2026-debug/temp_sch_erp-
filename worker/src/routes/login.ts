@@ -451,7 +451,12 @@ export async function login(env: Env, req: Request, school?: Institution | null,
     issueSession(env, req, r.c.user_id, r.c.institution_id),
     record(env, req, identifier, 'ok', r.c.institution_id, r.c.user_id),
   ])
-  return new Response(null, { status: 303, headers: { location: next, 'set-cookie': cookie } })
+  /* The tab picked decides which side an account that is staff and parent
+     at once opens on (web/src/lib/side.ts). Display only, not a permission. */
+  const h = new Headers({ location: next })
+  h.append('set-cookie', cookie)
+  if (tab === 'parent' || tab === 'staff') h.append('set-cookie', `erp_side=${tab}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`)
+  return new Response(null, { status: 303, headers: h })
 }
 
 async function record(env: Env, req: Request, identifier: string, outcome: string, inst: string | null, user: string | null) {
