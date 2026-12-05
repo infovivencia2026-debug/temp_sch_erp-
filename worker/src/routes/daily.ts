@@ -954,7 +954,7 @@ function registerClass360(r: Router) {
           LEFT JOIN employees emp ON emp.user_id = u.id
          WHERE sst.section_id = ? ORDER BY sub.name`).bind(sectionId).all(),
       c.db.prepare(`
-        SELECT st.id AS student_id, ${fullName3('st')} AS name, st.admission_no, COALESCE(e.roll_no, 0) AS roll, ${contactsAgg} AS contacts
+        SELECT st.id AS student_id, ${fullName3('st')} AS name, st.admission_no, st.gender, COALESCE(e.roll_no, 0) AS roll, ${contactsAgg} AS contacts
           FROM enrollments e JOIN students st ON st.id = e.student_id
          WHERE e.section_id = ? AND e.status = 'active'
          ORDER BY e.roll_no IS NULL, e.roll_no, st.admission_no`).bind(sectionId).all(),
@@ -1003,7 +1003,7 @@ function registerClass360(r: Router) {
       students: students.results.map((s) => {
         let contacts: unknown[] = []
         try { contacts = JSON.parse(s.contacts as string) } catch { /* no numbers rather than no row */ }
-        return { student_id: s.student_id, name: s.name, admission_no: s.admission_no, roll: num(s.roll), contacts }
+        return { student_id: s.student_id, name: s.name, admission_no: s.admission_no, gender: s.gender ?? undefined, roll: num(s.roll), contacts }
       }),
       attendance: {
         present_pct_today: marked > 0 ? round1(num(todayRow?.present) / marked * 100) : 0,

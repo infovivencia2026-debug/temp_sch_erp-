@@ -15,6 +15,7 @@ import {
 } from '@/components/ui'
 import { formatPaise, WEEKDAYS } from '@/lib/utils'
 import { useCan } from '@/lib/session'
+import { saveExcel } from '@/lib/sheet'
 
 /* Class 360 — one section, at a glance.
  *
@@ -57,6 +58,7 @@ interface Overview {
     student_id: string
     name: string
     admission_no: string
+    gender?: string
     roll?: number | string
     contacts?: Contact[]
   }[]
@@ -277,6 +279,14 @@ function OverviewBody({
   navigate: (to: string) => void
 }) {
   const { section, attendance, marks, fees } = o
+  /* Girls or boys only, and the roster as a file (owner, 2026-12-05). */
+  const [gender, setGender] = useState('')
+  const roster = o.students.filter((s) => !gender || (s.gender ?? '').toLowerCase() === gender)
+  const exportRoster = () => saveExcel(`${section.class}-${section.section}${gender === 'female' ? ' girls' : gender === 'male' ? ' boys' : ''}`, [
+    ['Roll', 'Name', 'Admission no', 'Gender', 'Contacts'],
+    ...roster.map((s) => [s.roll ? String(s.roll) : '', s.name, s.admission_no, s.gender ?? '',
+      (s.contacts ?? []).filter((c) => c.phone).map((c) => `${relationLabel(c.relation, c.name)} ${c.phone}`).join(', ')]),
+  ])
 
   /* The action buttons the caller is entitled to. Each is hidden entirely
      where the permission is not held — the server enforces the same keys, so a
@@ -334,13 +344,22 @@ function OverviewBody({
 
       {/* Roster + contacts. Tap a guardian to ring them. */}
       <Card>
-        <CardHeader title="Roster" description="Everyone on the roll, and how to reach their family." />
+        <CardHeader title="Roster" description="Everyone on the roll, and how to reach their family."
+          action={
+            <div className="flex items-center gap-2">
+              <div className="w-36">
+                <Select value={gender} onChange={setGender}
+                  options={[{ value: '', label: 'Girls & boys' }, { value: 'female', label: 'Girls' }, { value: 'male', label: 'Boys' }]} />
+              </div>
+              <Button size="sm" variant="secondary" onClick={exportRoster} disabled={!roster.length}>Export</Button>
+            </div>
+          } />
         <Table
           head={['Name', 'Admission no', 'Roll', 'Call home']}
-          empty={!o.students.length}
-          emptyLabel="No students on the roll for this section."
+          empty={!roster.length}
+          emptyLabel={gender ? 'No students match.' : 'No students on the roll for this section.'}
         >
-          {o.students.map((s) => {
+          {roster.map((s) => {
             const withPhone = (s.contacts ?? []).filter((c) => c.phone)
             return (
               <tr key={s.student_id}>

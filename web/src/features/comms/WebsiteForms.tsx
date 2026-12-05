@@ -14,6 +14,7 @@ import {
   Table, Td, Switch, SkeletonTable, Stat, CellGrid, Dialog, TAB_BAR, tabClass,
 } from '@/components/ui'
 import { cn, formatDate } from '@/lib/utils'
+import { saveCsv, saveExcel } from '@/lib/sheet'
 
 /* WEBSITE FORMS (owner, 2026-11-05): forms like Google Forms for the school's
    website (careers, contact, events and more). Build the questions here with
@@ -937,19 +938,6 @@ function ShowIf({ field, others, onChange }: { field: FormField; others: FormFie
 }
 
 const UNSORTED = '__yet_to_review'
-/* Export (owner, 2026-11-08: "for each one let them export the details"). CSV opens in Excel. */
-const csvCell = (v: string) => '"' + String(v ?? '').replace(/"/g, '""') + '"'
-function saveCsv(name: string, rows: string[][]) {
-  const blob = new Blob(['\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w .-]+/g, '_') + '.csv'
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
-function saveExcel(name: string, rows: string[][]) {
-  const esc = (v: string) => String(v ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] as string))
-  const html = '<html><head><meta charset="utf-8"><style>td,th{mso-number-format:"\\@";vertical-align:top}th{background:#eef2ff}</style></head><body><table border="1">' + rows.map((r, i) => '<tr>' + r.map((c) => (i ? '<td>' : '<th>') + esc(c) + (i ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table></body></html>'
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'application/vnd.ms-excel' })); a.download = name.replace(/[^\w .-]+/g, '_') + '.xls'
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
 type DocSection = { t: string; items: [string, string][] }
 /* Print / save as PDF in the response card's design (owner, 2026-11-09). */
 function printResponse(formTitle: string, name: string, role: string, received: string, doc: DocSection[]) {

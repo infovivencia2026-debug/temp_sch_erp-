@@ -120,6 +120,8 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
   if (status === '') status = 'active'
   else if (status === 'all') status = ''
   const newThisYear = q.get('new_this_year') === '1'
+  /* Girls or boys only (owner, 2026-12-05). */
+  const gender = ['male', 'female'].includes(q.get('gender') ?? '') ? q.get('gender') : null
   /* Any plain id, not only a UUID: a section id in another shape was dropped
      here in silence and the filter fell away, so a teacher saw every class. */
   const plainId = (v: string | null) => (v && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null)
@@ -138,7 +140,7 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
      class saw only the children they also teach: on Yajur, 0 of 22 in a
      Grade 4 section (owner, 2026-10-21). */
   const pred = sectionId && scope.anySection ? { sql: '1', args: [] } : studentPredicate(scope, 'st')
-  const fp =await filterFingerprint(status, search, sectionId ?? '', classId ?? '', yearId ?? '', String(newThisYear), pred.sql, pred.args.join(' '))
+  const fp =await filterFingerprint(status, search, sectionId ?? '', classId ?? '', yearId ?? '', String(newThisYear), gender ?? '', pred.sql, pred.args.join(' '))
   const cur = decodeCursor(q.get('cursor') ?? '', fp)
   let withTotal = cur === null
   if (q.get('with_total') === '1') withTotal = true
@@ -152,6 +154,7 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
      AND (? IS NULL OR st.admission_no LIKE ? ESCAPE '\\' OR ${fullNameSQL('st')} LIKE ? ESCAPE '\\')
      AND (? IS NULL OR en.section_id = ?)
      AND (? IS NULL OR en.class_id = ?)
+     AND (? IS NULL OR lower(st.gender) = ?)
      AND (? IS NULL OR (st.admission_no, st.id) > (?, ?))
      AND ${pred.sql}`
   const filterArgs = (curAdm: string | null, curId: string | null) => [
@@ -160,6 +163,7 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
     newThisYear ? 1 : 0, jan1,
     nullStr(search), like(search), like(search),
     sectionId, sectionId, classId, classId,
+    gender, gender,
     curAdm, curAdm, curId,
     ...pred.args,
   ]

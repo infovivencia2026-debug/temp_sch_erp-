@@ -20,6 +20,7 @@ import { StatusPill } from '@/components/NeedsAttention'
 import { useActiveRole } from '@/lib/catalog'
 import { useSession } from '@/lib/session'
 import { ExportRows } from '@/components/rows'
+import { saveExcel } from '@/lib/sheet'
 import { setTabTitle } from '@/lib/tabs'
 import FilePicker, { type UploadedFile } from '@/components/FilePicker'
 import { PhotoViewer } from '@/components/PhotoViewer'
@@ -224,8 +225,10 @@ export default function StudentProfile() {
      sixty-three children was the one tile that could not show you them. The
      other three worked only by accident: they set a roll other than the
      default, which happened to be what the list was testing for. */
+  /* Girls or boys only (owner, 2026-12-05). */
+  const gender = params.get('gender') === 'female' || params.get('gender') === 'male' ? params.get('gender')! : ''
   const listing = params.get('list') === '1'
-  const browsing = listing || !!classID || !!sectionID || roll !== 'active'
+  const browsing = listing || !!classID || !!sectionID || !!gender || roll !== 'active'
   const needle = useDebouncedValue(search.trim())
   const searching = needle.length >= 2
   /* THE LIST NO LONGER STOPS WHERE ONE ANSWER STOPPED.
@@ -262,8 +265,9 @@ export default function StudentProfile() {
     // Served by the API, not filtered here, so the tile and the list cannot
     // disagree about what "new this year" means.
     if (roll === 'new') f.new_this_year = '1'
+    if (gender) f.gender = gender
     return f
-  }, [searching, needle, sectionID, classID, roll, staffSide])
+  }, [searching, needle, sectionID, classID, roll, staffSide, gender])
 
   const results = usePagedList<Student>('/api/v1/students', filters, {
     /* Fifty, not five hundred. It is the size of one answer, and the only
@@ -272,6 +276,24 @@ export default function StudentProfile() {
     pageSize: 50,
     enabled: searching || browsing,
   })
+
+  const exportShown = async () => {
+    const all: Student[] = []
+    let cursor = ''
+    do {
+      const qs = new URLSearchParams({ ...(Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) as Record<string, string>), limit: '200', with_total: '0' })
+      if (cursor) qs.set('cursor', cursor)
+      const page = await api.get<{ items: Student[]; next_cursor?: string }>(`/api/v1/students?${qs}`)
+      all.push(...page.items)
+      cursor = page.next_cursor ?? ''
+    } while (cursor)
+    const list = roll === 'left' ? all.filter((x) => x.status !== 'active' && x.status !== 'suspended') : all
+    const label = gender === 'female' ? ' girls' : gender === 'male' ? ' boys' : ''
+    saveExcel('Students' + label, [
+      ['Name', 'Class', 'Roll', 'Admission no', 'Gender', 'Date of birth', 'Contact', 'Status'],
+      ...list.map((x) => [x.full_name, x.class_name ? `${x.class_name}-${x.section_name}` : '', x.roll_no ? String(x.roll_no) : '', x.admission_no, x.gender ?? '', x.date_of_birth ? formatDate(x.date_of_birth) : '', x.primary_phone ?? '', x.status]),
+    ])
+  }
 
   const rows = results.rows
     /* Suspended is not left. A suspended child is still enrolled and still
@@ -666,6 +688,10 @@ export default function StudentProfile() {
                   is one. It keeps a sensible width on a wide screen and takes
                   the row to itself only on a narrow one, which is where that
                   is actually the right answer. */}
+              <div className="w-32">
+                <Select value={gender} onChange={(v) => patch({ gender: v || null })}
+                  options={[{ value: '', label: 'Girls & boys' }, { value: 'female', label: 'Girls' }, { value: 'male', label: 'Boys' }]} />
+              </div>
               <div className="w-full sm:w-56">
                 <Input value={search} onChange={setSearch} placeholder="Name or admission no." />
               </div>
@@ -755,6 +781,11 @@ export default function StudentProfile() {
                         Export
                       </summary>
                       <Anchored open={exportOpen} anchor={exportBox} align="end" width={256} className="rounded-lg border bg-popover text-popover-foreground shadow-[var(--elev-2)]">
+                        {/* The list as filtered, girls or boys included (owner, 2026-12-05). */}
+                        <button type="button" onClick={exportShown} className="block w-full px-3 py-2 text-left hover:bg-accent">
+                          <span className="block text-[13.5px] font-medium">This list</span>
+                          <span className="block text-[12px] text-muted-foreground">Exactly what is shown, as Excel</span>
+                        </button>
                         {[
                           ['students_on_roll', 'Students on the roll',
                             'The children here now'],
@@ -779,7 +810,7 @@ export default function StudentProfile() {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          patch({ class: null, section: null, q: null, roll: null, list: null })
+                          patch({ class: null, section: null, q: null, roll: null, list: null, gender: null })
                         }}
                       >
                         Clear filters
