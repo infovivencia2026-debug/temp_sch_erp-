@@ -449,6 +449,7 @@ export default function StaffRecord({ employeeID, onClose }: {
       // (or any edit) shows on the record but the list keeps the old value
       // until a manual page reload.
       qc.invalidateQueries({ queryKey: ['employees'] })
+      qc.invalidateQueries({ queryKey: ['staff-by-class'] })
     },
   })
 

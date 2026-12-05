@@ -13,6 +13,15 @@ import { invalidateKeys } from '@/lib/invalidate'
 import { letterHtml, type LetterSnapshot } from './letters-print'
 import { printHtml } from '@/features/finance/receipt-print'
 import { useSession } from '@/lib/session'
+
+/* An exit or a joining shows on the staff list and its tiles at once, not
+   after a reload (owner, 2026-12-05). */
+function refreshStaff(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['hr'] })
+  qc.invalidateQueries({ queryKey: ['employees'] })
+  qc.invalidateQueries({ queryKey: ['staff-by-class'] })
+  qc.invalidateQueries({ queryKey: ['staff'] })
+}
 import { useEmployeeRoster } from '@/lib/rosters'
 
 /* Joining and leaving.
@@ -252,7 +261,7 @@ function OnboardingTab({ rows }: { rows: Onboarding[] }) {
         originals_seen_on: originals || undefined,
         contract_signed_on: contract || undefined,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['hr'] }),
+    onSuccess: () => refreshStaff(qc),
   })
 
   const chosen = rows.find((r) => r.employee_id === employeeId)
@@ -356,7 +365,7 @@ function ExitsTab({ rows }: { rows: Exit[] }) {
       }),
     onSuccess: () => {
       setReason('')
-      qc.invalidateQueries({ queryKey: ['hr'] })
+      refreshStaff(qc)
     },
   })
 
@@ -467,7 +476,7 @@ function ExitDetail({ exit }: { exit: Exit }) {
   const done = EXIT_DONE.includes(exit.status)
   const locked = done || exit.status === 'pending_approval'
   const qc = useQueryClient()
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['hr'] })
+  const invalidate = () => refreshStaff(qc)
 
   const clearances = useQuery({
     queryKey: ['hr', 'clearances', exit.id],
@@ -575,7 +584,7 @@ function SettlementCard({ exit }: { exit: Exit }) {
       api.post(`/api/v1/hr/exits/${exit.id}/settle`, {
         settlement_paise: rupeesToPaise(settlement || 0),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['hr'] }),
+    onSuccess: () => refreshStaff(qc),
   })
   const paid = exit.settlement_status === 'paid'
   return (
@@ -853,7 +862,7 @@ function PostingsTab() {
         effective_to: to || undefined,
         reason: reason || undefined,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['hr'] }),
+    onSuccess: () => refreshStaff(qc),
   })
 
   return (

@@ -80,7 +80,7 @@ const notFoundGo = () => new HttpError(404, 'resource not found', { code: 'not_f
 
 // --- the list --------------------------------------------------------------------------
 
-interface ListCursor { a: string; i: string; f: string }
+interface ListCursor { a: string; i: string; f: string; o?: number }
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 function encodeCursor(cur: ListCursor): string {
   return b64url(new TextEncoder().encode(JSON.stringify(cur)))
@@ -122,6 +122,8 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
   const newThisYear = q.get('new_this_year') === '1'
   /* Girls or boys only (owner, 2026-12-05). */
   const gender = ['male', 'female'].includes(q.get('gender') ?? '') ? q.get('gender') : null
+  /* Class order, lowest class first (owner, 2026-12-05); pages by position. */
+  const byClass = q.get('sort') === 'class'
   /* Any plain id, not only a UUID: a section id in another shape was dropped
      here in silence and the filter fell away, so a teacher saw every class. */
   const plainId = (v: string | null) => (v && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null)
@@ -140,7 +142,7 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
      class saw only the children they also teach: on Yajur, 0 of 22 in a
      Grade 4 section (owner, 2026-10-21). */
   const pred = sectionId && scope.anySection ? { sql: '1', args: [] } : studentPredicate(scope, 'st')
-  const fp =await filterFingerprint(status, search, sectionId ?? '', classId ?? '', yearId ?? '', String(newThisYear), gender ?? '', pred.sql, pred.args.join(' '))
+  const fp =await filterFingerprint(status, search, sectionId ?? '', classId ?? '', yearId ?? '', String(newThisYear), gender ?? '', byClass ? 'class' : '', pred.sql, pred.args.join(' '))
   const cur = decodeCursor(q.get('cursor') ?? '', fp)
   let withTotal = cur === null
   if (q.get('with_total') === '1') withTotal = true
@@ -176,8 +178,8 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
            c.name AS class_name, sec.name AS section_name, en.roll_no, st.photo_file_id,
            (SELECT g.phone FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id
              WHERE sg.student_id = st.id ORDER BY sg.is_primary DESC LIMIT 1) AS primary_phone
-    ${from} ORDER BY st.admission_no, st.id LIMIT ? OFFSET ?`)
-    .bind(...filterArgs(cur?.a ?? null, cur?.i ?? null), limit + 1, cur ? 0 : offset))
+    ${from} ORDER BY ${byClass ? `c.level IS NULL, c.level, c.name, sec.name, en.roll_no IS NULL, en.roll_no, ${fullNameSQL('st')}, st.id` : 'st.admission_no, st.id'} LIMIT ? OFFSET ?`)
+    .bind(...(byClass ? filterArgs(null, null) : filterArgs(cur?.a ?? null, cur?.i ?? null)), limit + 1, byClass ? (cur?.o ?? offset) : cur ? 0 : offset))
   const res = await batch(c, stmts)
   const total = withTotal ? (res[0].results[0] as { n: number }).n : undefined
   const rows = res[withTotal ? 1 : 0].results as Record<string, unknown>[]
@@ -189,7 +191,7 @@ async function listStudents(c: Ctx): Promise<Page<Student>> {
   if (total !== undefined) out.total = total
   if (items.length > 0 && hasMore) {
     const last = items[items.length - 1]
-    out.next_cursor = encodeCursor({ a: last.admission_no, i: last.id, f: fp })
+    out.next_cursor = encodeCursor({ a: last.admission_no, i: last.id, f: fp, ...(byClass ? { o: (cur?.o ?? offset) + limit } : {}) })
   }
   return out
 }

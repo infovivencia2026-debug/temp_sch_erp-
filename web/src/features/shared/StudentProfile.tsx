@@ -266,6 +266,8 @@ export default function StudentProfile() {
     // disagree about what "new this year" means.
     if (roll === 'new') f.new_this_year = '1'
     if (gender) f.gender = gender
+    /* Lowest class first, not by admission number (owner, 2026-12-05). */
+    if (!searching) f.sort = 'class'
     return f
   }, [searching, needle, sectionID, classID, roll, staffSide, gender])
 
@@ -274,7 +276,7 @@ export default function StudentProfile() {
        thing it decides is how often the reader waits — never how far they
        can get. */
     pageSize: 50,
-    enabled: searching || browsing,
+    /* The roll shows on arrival: the On the roll tile is lit, so its list is under it (owner, 2026-12-05). */
   })
 
   const exportShown = async () => {
@@ -426,6 +428,12 @@ export default function StudentProfile() {
   const [updating, setUpdating] = useState(false)
   // The details block's own fields, as a form, without the six-tab dialog.
   const [editingDetails, setEditingDetails] = useState(false)
+  /* The roll and its tiles move at once after a removal, suspension or
+     readmission, without a reload (owner, 2026-12-05). */
+  const refreshRoll = () => {
+    qc.invalidateQueries({ queryKey: ['paged', '/api/v1/students'] })
+    qc.invalidateQueries({ queryKey: ['student-counts'] })
+  }
   const recordExit = useMutation({
     mutationFn: (v: { status: string; exit_date: string; reason: string }) =>
       api.post<{ outstanding_paise?: number }>(`/api/v1/students/${selected}/exit`, v),
@@ -435,6 +443,7 @@ export default function StudentProfile() {
       if (r?.outstanding_paise) toast.ok(`Removed. ${formatPaise(r.outstanding_paise)} fees still pending on their account`)
       qc.invalidateQueries({ queryKey: ['student-profile', selected] })
       qc.invalidateQueries({ queryKey: ['profile-search'] })
+      refreshRoll()
     },
   })
   /* Suspension leaves the enrolment open: the child is expected back, and the
@@ -445,6 +454,7 @@ export default function StudentProfile() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['student-profile', selected] })
       qc.invalidateQueries({ queryKey: ['student-counts'] })
+      refreshRoll()
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not change the status. Try again.'),
   })
@@ -469,6 +479,7 @@ export default function StudentProfile() {
       patch({ student: null })
       qc.invalidateQueries({ queryKey: ['profile-search'] })
       qc.invalidateQueries({ queryKey: ['student-counts'] })
+      refreshRoll()
     },
   })
   const readmit = useMutation({
@@ -476,6 +487,7 @@ export default function StudentProfile() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['student-profile', selected] })
       qc.invalidateQueries({ queryKey: ['profile-search'] })
+      refreshRoll()
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not readmit. Try again.'),
   })
@@ -736,11 +748,7 @@ export default function StudentProfile() {
                 onClick={() => patch({ roll: 'new', list: '1', class: null, section: null })} />
             </div>
           )}
-          {!searching && !browsing ? (
-            <EmptyState
-              title="Pick a class, or search for a student"
-              body="Pick a class, or type a name or admission no." />
-          ) : results.isLoading ? (
+          {results.isLoading ? (
             <Table loading head={['Student', 'Class / sec', 'Adm no.', 'Date of birth', 'Contact', 'Status', '']}>{null}</Table>
           ) : (
             <Card>
