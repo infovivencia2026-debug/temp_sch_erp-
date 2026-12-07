@@ -1,3 +1,4 @@
+import { hiddenCourseSubject } from '../teaching/lms_approval'
 import type { Router, Ctx } from '../../router'
 import { HttpError, badRequest, created, isUUID, notFound, now, ok, readJSON, uuid } from '../../http'
 import { can } from '../../identity'
@@ -165,7 +166,7 @@ async function listMyCourses(c: Ctx): Promise<Response> {
              WHERE es.class_subject_id = cs.id AND es.exam_date >= ?) AS next_exam_on,
            (SELECT count(*) FROM homework h
              WHERE h.class_subject_id = cs.id AND h.section_id = ?
-               AND h.is_published = 1
+               AND h.is_published = 1 AND h.approval_status IS NULL
                AND (h.due_on IS NULL OR h.due_on >= ?)
                AND NOT EXISTS (SELECT 1 FROM homework_submissions hs
                                 WHERE hs.homework_id = h.id AND hs.student_id = ?)) AS homework_pending
@@ -174,7 +175,7 @@ async function listMyCourses(c: Ctx): Promise<Response> {
       LEFT JOIN section_subject_teachers sst
              ON sst.class_subject_id = cs.id AND sst.section_id = ?
       LEFT JOIN users u ON u.id = sst.teacher_user_id
-     WHERE cs.class_id = ?
+     WHERE cs.class_id = ? AND NOT ${hiddenCourseSubject('cs')}
      ORDER BY sub.is_scholastic DESC, sub.name`)
     .bind(room.section_id, today, room.section_id, today, room.student_id, room.section_id, room.class_id)
     .all<Record<string, unknown>>()

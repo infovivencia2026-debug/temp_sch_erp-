@@ -160,7 +160,7 @@ async function getPortalSummary(c: Ctx): Promise<Response> {
   const today = todayIST()
   const owed = `FROM homework h
        JOIN enrollments e ON e.section_id = h.section_id AND e.student_id = st.id
-      WHERE h.is_published = 1 AND h.due_on >= ?1
+      WHERE h.is_published = 1 AND h.approval_status IS NULL AND h.due_on >= ?1
         AND NOT EXISTS (SELECT 1 FROM homework_submissions sub WHERE sub.homework_id = h.id AND sub.student_id = st.id)`
   const row = await c.db.prepare(`
     SELECT ${fullName('st')} AS full_name,

@@ -1,4 +1,5 @@
 import type { Router, Ctx } from '../../router'
+import { hiddenCourseSubject } from '../teaching/lms_approval'
 import { HttpError, badRequest, forbidden, isUUID, notFound, now, ok, readJSON, uuid } from '../../http'
 import { fullName, institutionId, resolveScope, todayIST } from '../teaching/common'
 import { notifyMany, parseRubric } from '../teaching/lms'
@@ -84,7 +85,7 @@ function fullyWatched(w: string): boolean {
   return !body.slice(-2).includes('0')
 }
 
-const lessonVisible = `l.is_published = 1 AND su.is_active = 1 AND (l.section_id IS NULL OR l.section_id = ?)
+const lessonVisible = `l.is_published = 1 AND l.approval_status IS NULL AND su.is_active = 1 AND (l.section_id IS NULL OR l.section_id = ?)
   AND (l.publish_at IS NULL OR l.publish_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
 
 /** Whether a lesson's day is open for this child (the video stream asks this). */
@@ -114,19 +115,19 @@ async function todo(c: Ctx, sid: string, section: string, classId: string) {
         (h.due_on IS NOT NULL AND h.due_on < ?) AS overdue
         FROM homework h LEFT JOIN class_subjects cs ON cs.id = h.class_subject_id LEFT JOIN subjects sub ON sub.id = cs.subject_id
         LEFT JOIN homework_submissions hs ON hs.homework_id = h.id AND hs.student_id = ?
-        WHERE h.section_id = ? AND h.is_published = 1 AND h.allow_submission = 1
+        WHERE h.section_id = ? AND h.is_published = 1 AND h.approval_status IS NULL AND h.allow_submission = 1
           AND (hs.id IS NULL OR hs.status IN ('pending','resubmit') OR hs.submitted_at IS NULL AND hs.status <> 'graded')
           AND (h.due_on IS NULL OR h.due_on >= date(?, '-14 days'))
         ORDER BY h.due_on IS NULL, h.due_on LIMIT 30`).bind(today, sid, section, today),
     c.db.prepare(`SELECT t.id, t.title, t.closes_at, t.duration_minutes, sub.name AS subject, t.class_subject_id
         FROM online_tests t JOIN class_subjects cs ON cs.id = t.class_subject_id JOIN subjects sub ON sub.id = cs.subject_id
-        WHERE t.section_id = ? AND t.status = 'published' AND (t.opens_at IS NULL OR t.opens_at <= ?) AND (t.closes_at IS NULL OR t.closes_at > ?)
+        WHERE t.section_id = ? AND t.status = 'published' AND t.approval_status IS NULL AND (t.opens_at IS NULL OR t.opens_at <= ?) AND (t.closes_at IS NULL OR t.closes_at > ?)
           AND (SELECT count(*) FROM online_test_attempts a WHERE a.test_id = t.id AND a.student_id = ? AND a.status <> 'in_progress') < t.max_attempts
           AND NOT EXISTS (SELECT 1 FROM online_test_attempts a WHERE a.test_id = t.id AND a.student_id = ? AND a.status <> 'in_progress')
         ORDER BY t.closes_at IS NULL, t.closes_at LIMIT 20`).bind(section, now(), now(), sid, sid),
     c.db.prepare(`SELECT l.id, l.title, l.kind, sub.name AS subject, su.class_subject_id, su.title AS unit
         FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id JOIN class_subjects cs ON cs.id = su.class_subject_id JOIN subjects sub ON sub.id = cs.subject_id
-        WHERE cs.class_id = ? AND ${lessonVisible} AND EXISTS (SELECT 1 FROM lms_courses lc WHERE lc.section_id = ? AND lc.class_subject_id = cs.id)
+        WHERE cs.class_id = ? AND ${lessonVisible} AND EXISTS (SELECT 1 FROM lms_courses lc WHERE lc.section_id = ? AND lc.class_subject_id = cs.id AND lc.approval_status IS NULL)
           AND NOT EXISTS (SELECT 1 FROM lms_lesson_progress p WHERE p.lesson_id = l.id AND p.student_id = ?)
         ORDER BY su.sequence, l.day IS NULL, l.day, l.sequence LIMIT 8`).bind(classId, section, section, sid),
     c.db.prepare(`SELECT h.id, h.title, sub.name AS subject, h.class_subject_id, CAST(hs.marks AS REAL) AS marks, CAST(h.max_marks AS REAL) AS max_marks, hs.feedback, hs.status, hs.returned_at
@@ -155,19 +156,19 @@ export function registerPortalLMS(r: Router) {
     const sid = await child(c)
     const k = await classroom(c, sid)
     const rows = await c.db.prepare(`SELECT cs.id AS class_subject_id, sub.name AS subject, sub.code,
-        EXISTS (SELECT 1 FROM lms_courses lc WHERE lc.section_id = ? AND lc.class_subject_id = cs.id) AS added,
+        EXISTS (SELECT 1 FROM lms_courses lc WHERE lc.section_id = ? AND lc.class_subject_id = cs.id AND lc.approval_status IS NULL) AS added,
         -- Who put the course up (Yajur, 2026-10-19: "also who uploaded it").
-        (SELECT u.full_name FROM lms_courses lc JOIN users u ON u.id = lc.created_by WHERE lc.section_id = ? AND lc.class_subject_id = cs.id) AS uploaded_by,
+        (SELECT u.full_name FROM lms_courses lc JOIN users u ON u.id = lc.created_by WHERE lc.section_id = ? AND lc.class_subject_id = cs.id AND lc.approval_status IS NULL) AS uploaded_by,
         (SELECT u.full_name FROM section_subject_teachers t JOIN users u ON u.id = t.teacher_user_id WHERE t.section_id = ? AND t.class_subject_id = cs.id LIMIT 1) AS teacher,
         (SELECT count(*) FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id WHERE su.class_subject_id = cs.id AND ${lessonVisible}) AS lessons,
         (SELECT count(*) FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id JOIN lms_lesson_progress p ON p.lesson_id = l.id AND p.student_id = ?
           WHERE su.class_subject_id = cs.id AND ${lessonVisible}) AS completed,
         (SELECT count(*) FROM homework h LEFT JOIN homework_submissions hs ON hs.homework_id = h.id AND hs.student_id = ?
-          WHERE h.section_id = ? AND h.class_subject_id = cs.id AND h.is_published = 1 AND h.allow_submission = 1
+          WHERE h.section_id = ? AND h.class_subject_id = cs.id AND h.is_published = 1 AND h.approval_status IS NULL AND h.allow_submission = 1
             AND (hs.id IS NULL OR hs.status IN ('pending','resubmit'))) AS to_do,
-        (SELECT count(*) FROM online_tests t WHERE t.section_id = ? AND t.class_subject_id = cs.id AND t.status = 'published'
+        (SELECT count(*) FROM online_tests t WHERE t.section_id = ? AND t.class_subject_id = cs.id AND t.status = 'published' AND t.approval_status IS NULL
             AND (t.closes_at IS NULL OR t.closes_at > ?) AND NOT EXISTS (SELECT 1 FROM online_test_attempts a WHERE a.test_id = t.id AND a.student_id = ? AND a.status <> 'in_progress')) AS quizzes_open
-        FROM class_subjects cs JOIN subjects sub ON sub.id = cs.subject_id WHERE cs.class_id = ? ORDER BY sub.name`)
+        FROM class_subjects cs JOIN subjects sub ON sub.id = cs.subject_id WHERE cs.class_id = ? AND NOT ${hiddenCourseSubject('cs')} ORDER BY sub.name`)
       .bind(k.section_id, k.section_id, k.section_id, k.section_id, sid, k.section_id, sid, k.section_id, k.section_id, now(), sid, k.class_id).all()
     return ok({ student_id: sid, class_name: k.class_name, section_name: k.section_name, items: rows.results })
   })
@@ -180,7 +181,7 @@ export function registerPortalLMS(r: Router) {
     if (!isUUID(cs)) throw notFound()
     const co = await c.db.prepare(`SELECT cs.id AS class_subject_id, sub.name AS subject,
         (SELECT u.full_name FROM section_subject_teachers t JOIN users u ON u.id = t.teacher_user_id WHERE t.section_id = ? AND t.class_subject_id = cs.id LIMIT 1) AS teacher
-        FROM class_subjects cs JOIN subjects sub ON sub.id = cs.subject_id WHERE cs.id = ? AND cs.class_id = ?`).bind(k.section_id, cs, k.class_id).first()
+        FROM class_subjects cs JOIN subjects sub ON sub.id = cs.subject_id WHERE cs.id = ? AND cs.class_id = ? AND NOT ${hiddenCourseSubject('cs')}`).bind(k.section_id, cs, k.class_id).first()
     if (!co) throw notFound()
     const [units, lessons, hw, quizzes] = await c.db.batch([
       c.db.prepare(`SELECT id, title, description, sequence, starts_on, ends_on FROM syllabus_units WHERE class_subject_id = ? AND is_active = 1 ORDER BY sequence, created_at`).bind(cs),
@@ -192,7 +193,7 @@ export function registerPortalLMS(r: Router) {
           FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id LEFT JOIN files f ON f.id = l.file_id AND f.deleted_at IS NULL
           LEFT JOIN lms_videos v ON v.id = l.video_id AND v.status = 'ready' LEFT JOIN lms_video_progress vp ON vp.lesson_id = l.id AND vp.student_id = ?
           LEFT JOIN lms_lesson_progress p ON p.lesson_id = l.id AND p.student_id = ? LEFT JOIN lms_lesson_views vw ON vw.lesson_id = l.id AND vw.student_id = ?
-          WHERE su.class_subject_id = ? AND l.is_published = 1 AND su.is_active = 1 AND (l.section_id IS NULL OR l.section_id = ?)
+          WHERE su.class_subject_id = ? AND l.is_published = 1 AND l.approval_status IS NULL AND su.is_active = 1 AND (l.section_id IS NULL OR l.section_id = ?)
           ORDER BY l.sequence, l.created_at`).bind(sid, sid, sid, cs, k.section_id),
       c.db.prepare(`SELECT h.id, h.kind, h.title, h.instructions, h.assigned_on, h.due_on, CAST(h.max_marks AS REAL) AS max_marks, h.rubric, h.allow_submission,
           h.lms_unit_id, h.lms_sequence, COALESCE(hs.status, 'pending') AS status, hs.submitted_at, hs.text_answer, hs.file_id, f.original_name AS file_name, hs.returned_at,
@@ -201,14 +202,14 @@ export function registerPortalLMS(r: Router) {
           CASE WHEN hs.returned_at IS NOT NULL THEN hs.rubric_scores END AS rubric_scores,
           COALESCE((SELECT json_group_array(json_object('file_id', af.id, 'name', af.original_name)) FROM homework_attachments ha JOIN files af ON af.id = ha.file_id AND af.deleted_at IS NULL WHERE ha.homework_id = h.id), '[]') AS files
           FROM homework h LEFT JOIN homework_submissions hs ON hs.homework_id = h.id AND hs.student_id = ? LEFT JOIN files f ON f.id = hs.file_id AND f.deleted_at IS NULL
-          WHERE h.section_id = ? AND h.class_subject_id = ? AND h.is_published = 1 ORDER BY h.due_on IS NULL, h.due_on DESC, h.assigned_on DESC`).bind(sid, k.section_id, cs),
+          WHERE h.section_id = ? AND h.class_subject_id = ? AND h.is_published = 1 AND h.approval_status IS NULL ORDER BY h.due_on IS NULL, h.due_on DESC, h.assigned_on DESC`).bind(sid, k.section_id, cs),
       c.db.prepare(`SELECT t.id, t.title, t.instructions, t.opens_at, t.closes_at, t.duration_minutes, t.max_attempts, t.lms_unit_id, t.lms_sequence,
           (SELECT count(*) FROM online_test_questions q WHERE q.test_id = t.id) AS questions,
           (SELECT sum(CAST(q.marks AS REAL)) FROM online_test_questions q WHERE q.test_id = t.id) AS max_score,
           (SELECT count(*) FROM online_test_attempts a WHERE a.test_id = t.id AND a.student_id = ? AND a.status <> 'in_progress') AS attempts,
           (SELECT max(CAST(a.score AS REAL)) FROM online_test_attempts a WHERE a.test_id = t.id AND a.student_id = ? AND a.status <> 'in_progress') AS best,
           (SELECT a.id FROM online_test_attempts a WHERE a.test_id = t.id AND a.student_id = ? AND a.status = 'in_progress' LIMIT 1) AS open_attempt
-          FROM online_tests t WHERE t.section_id = ? AND t.class_subject_id = ? AND t.status IN ('published','closed') ORDER BY t.created_at DESC`).bind(sid, sid, sid, k.section_id, cs),
+          FROM online_tests t WHERE t.section_id = ? AND t.class_subject_id = ? AND t.status IN ('published','closed') AND t.approval_status IS NULL ORDER BY t.created_at DESC`).bind(sid, sid, sid, k.section_id, cs),
     ])
     const today = todayIST(), t = now()
     /* One by one: every day's state for this child (lms_progress.ts). */
@@ -543,7 +544,7 @@ export function registerPortalLMS(r: Router) {
     const k = await classroom(c, me.id)
     const id = str(c.params.id)
     if (!isUUID(id)) throw notFound()
-    const h = await c.db.prepare(`SELECT id, title, due_on, allow_submission, created_by FROM homework WHERE id = ? AND section_id = ? AND is_published = 1`)
+    const h = await c.db.prepare(`SELECT id, title, due_on, allow_submission, created_by FROM homework WHERE id = ? AND section_id = ? AND is_published = 1 AND approval_status IS NULL`)
       .bind(id, k.section_id).first<{ id: string; title: string; due_on: string | null; allow_submission: number; created_by: string | null }>()
     if (!h) throw notFound()
     if (!h.allow_submission) throw badRequest('this work is done in class or in the notebook, not handed in here')
@@ -578,7 +579,7 @@ export function registerPortalLMS(r: Router) {
     const k = await classroom(c, me.id)
     const id = str(c.params.id)
     if (!isUUID(id)) throw notFound()
-    const q = await c.db.prepare(`SELECT id, title, instructions, opens_at, closes_at, duration_minutes, max_attempts, shuffle_questions, status FROM online_tests WHERE id = ? AND section_id = ?`)
+    const q = await c.db.prepare(`SELECT id, title, instructions, opens_at, closes_at, duration_minutes, max_attempts, shuffle_questions, status FROM online_tests WHERE id = ? AND section_id = ? AND approval_status IS NULL`)
       .bind(id, k.section_id).first<{ id: string; title: string; instructions: string | null; opens_at: string | null; closes_at: string | null; duration_minutes: number | null; max_attempts: number; shuffle_questions: number; status: string }>()
     if (!q || q.status === 'draft') throw notFound()
     await gate(c, me.id, k.section_id, 'quiz', q.id)

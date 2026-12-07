@@ -10,8 +10,8 @@ import { useOptimisticMutation } from '@/lib/optimistic'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea } from '@/components/ui'
 import { VideoPick, VideoUpload } from './VideoLibrary'
 import {
-  FilePick, KIND_LABEL, KindChip, KindIcon, LessonContent, NotesEditor, ProgressRing, SECTIONS, SECTION_LABEL, TypeCounts, dateRange, dayTitle, fmtWhen, moduleItems, sourceMeta,
-  type ItemType, type Lesson, type Placed, type RubricRow, type Section, type SourceKind, type Unit,
+  ApprovalBadge, FilePick, KIND_LABEL, KindChip, KindIcon, LessonContent, NotesEditor, ProgressRing, SECTIONS, SECTION_LABEL, TypeCounts, dateRange, dayTitle, fmtWhen, moduleItems, sourceMeta,
+  type Approvable, type ItemType, type Lesson, type Placed, type RubricRow, type Section, type SourceKind, type Unit,
 } from '../learning/lms-shared'
 import { AssignmentForm, LAYOUTS, QuizForm, type Layout } from './TeacherLMS'
 
@@ -26,11 +26,11 @@ import { AssignmentForm, LAYOUTS, QuizForm, type Layout } from './TeacherLMS'
    next day opens when this one is done; the teacher can switch a course to
    open, and can open a day early for one child from the Progress grid. */
 
-export interface TAssignment extends Placed {
+export interface TAssignment extends Placed, Approvable {
   kind: string; instructions?: string | null; assigned_on: string; due_on?: string | null; max_marks?: number | null
   rubric: RubricRow[] | null; submitted: number; to_mark: number; graded: number; returned: number
 }
-export interface TQuiz extends Placed { status: string; duration_minutes?: number | null; closes_at?: string | null; questions: number; attempted: number }
+export interface TQuiz extends Placed, Approvable { status: string; duration_minutes?: number | null; closes_at?: string | null; questions: number; attempted: number }
 export interface CourseDetail {
   course: { section_id: string; section_name: string; class_name: string; class_subject_id: string; subject: string }
   roll: number; today: string; units: Unit[]; assignments: TAssignment[]; quizzes: TQuiz[]
@@ -780,15 +780,15 @@ function ItemRow({ d, u, it, arrows, refresh, onTab }: { d: CourseDetail; u: Uni
   if (it.type === 'lesson') {
     const l = it.lesson!
     meta = <>{KIND_LABEL[l.kind]}{sourceMeta(l) ? ` · ${sourceMeta(l)}` : ''}{l.is_optional ? ' · optional' : ''}</>
-    right = <><StateBadge l={l} /><span className="hidden text-[13px] text-muted-foreground sm:inline">{l.completed ?? 0}/{d.roll} done</span></>
+    right = <><ApprovalBadge a={l} /><StateBadge l={l} /><span className="hidden text-[13px] text-muted-foreground sm:inline">{l.completed ?? 0}/{d.roll} done</span></>
   } else if (it.type === 'assignment') {
     const a = d.assignments.find((x) => x.id === it.id)!
     meta = <>Assignment{a.due_on ? ` · due ${a.due_on}` : ''}{a.lms_pass_percent ? ` · pass ${a.lms_pass_percent}%` : ''}</>
-    right = <><span className="hidden text-[13px] text-muted-foreground sm:inline">{a.submitted}/{d.roll} handed in</span>{a.to_mark > 0 && <Badge tone="warning">{a.to_mark} to mark</Badge>}</>
+    right = <><ApprovalBadge a={a} /><span className="hidden text-[13px] text-muted-foreground sm:inline">{a.submitted}/{d.roll} handed in</span>{a.to_mark > 0 && <Badge tone="warning">{a.to_mark} to mark</Badge>}</>
   } else {
     const q = d.quizzes.find((x) => x.id === it.id)!
     meta = <>Quiz · {q.questions} question{q.questions === 1 ? '' : 's'}{q.duration_minutes ? ` · ${q.duration_minutes} min` : ''}{q.lms_pass_percent ? ` · pass ${q.lms_pass_percent}%` : ''}</>
-    right = <><Badge tone={q.status === 'published' ? 'success' : 'neutral'}>{q.status === 'published' ? 'Open' : q.status === 'closed' ? 'Closed' : 'Draft'}</Badge><span className="hidden text-[13px] text-muted-foreground sm:inline">{q.attempted}/{d.roll} taken</span></>
+    right = <><ApprovalBadge a={q} /><Badge tone={q.status === 'published' ? 'success' : 'neutral'}>{q.status === 'published' ? 'Open' : q.status === 'closed' ? 'Closed' : 'Draft'}</Badge><span className="hidden text-[13px] text-muted-foreground sm:inline">{q.attempted}/{d.roll} taken</span></>
   }
   return (
     <div>

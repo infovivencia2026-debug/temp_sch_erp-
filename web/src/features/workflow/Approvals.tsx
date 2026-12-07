@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  CalendarDays, Check, CheckCheck, Clock, DoorOpen, Inbox, IndianRupee, PencilLine, UserPlus,
+  BookOpen, CalendarDays, Check, CheckCheck, Clock, DoorOpen, ExternalLink, Inbox, IndianRupee, PencilLine, UserPlus,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { refreshConcessions } from '@/lib/concession-refresh'
@@ -34,6 +34,10 @@ interface Approval {
   raised_at: string
   decide_url: string
   amount_paise?: number
+  /* kind 'lms': a teacher's lesson, assignment or quiz (worker teaching/lms_approval.ts). */
+  lms_type?: 'lesson' | 'assignment' | 'quiz'
+  preview?: string
+  open_url?: string
 }
 interface Inboxed {
   items: Approval[]
@@ -58,6 +62,9 @@ const KINDS: Record<string, { label: string; icon: typeof CalendarDays }> = {
   /* A month's payroll sent up for the principal's approval; rejecting
      (send back) needs a note, which goes back to the maker. */
   payroll: { label: 'Payroll', icon: IndianRupee },
+  /* A class or subject teacher's LMS lesson, assignment or quiz: hidden from
+     the class until approved; approving tells the class as creating would have. */
+  lms: { label: 'LMS', icon: BookOpen },
 }
 
 export default function Approvals() {
@@ -179,7 +186,7 @@ export default function Approvals() {
                 : 'Oldest first, the one at the top has waited longest.'
             }
             action={
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 <FilterChip on={!filter} onClick={() => setFilter('')}>
                   All
                 </FilterChip>
@@ -224,7 +231,22 @@ export default function Approvals() {
                         <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                         <div className="min-w-0">
                           <p className="text-[14px] font-medium">{it.title}</p>
-                          <p className="mt-0.5 text-[14px] text-muted-foreground">{it.detail}</p>
+                          <p className="mt-0.5 text-[14px] text-muted-foreground [overflow-wrap:anywhere]">{it.detail}</p>
+                          {(it.preview || it.open_url) && (
+                            <details className="mt-1.5 text-[13px]">
+                              <summary className="cursor-pointer select-none text-primary">Preview</summary>
+                              {it.preview && (
+                                <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/30 p-2.5 text-foreground [overflow-wrap:anywhere]">
+                                  {it.preview}
+                                </p>
+                              )}
+                              {it.open_url && (
+                                <a className="mt-1 inline-flex items-center gap-1 text-primary hover:underline" href={it.open_url} target="_blank" rel="noreferrer">
+                                  <ExternalLink className="h-3.5 w-3.5" /> Open the file or link
+                                </a>
+                              )}
+                            </details>
+                          )}
                           <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                             <Badge>{K.label}</Badge>
                             {it.requested_by && <span>raised by {it.requested_by}</span>}

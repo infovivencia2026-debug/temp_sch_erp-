@@ -984,7 +984,7 @@ export function deliverFamilyAlerts(c: Ctx, user: string, kids: string[]): D1Pre
         FROM (SELECT DISTINCT en.student_id, hw.id AS hw_id, hw.title, 'Due ' || ${sqlDDMon('hw.due_on')} AS body, hw.created_at
                 FROM homework hw
                 JOIN enrollments en ON en.section_id = hw.section_id
-               WHERE ${inJSON('en.student_id')} AND hw.is_published = 1
+               WHERE ${inJSON('en.student_id')} AND hw.is_published = 1 AND hw.approval_status IS NULL
                  AND hw.due_on IS NOT NULL AND hw.due_on BETWEEN ? AND ?) x
        WHERE ${notDelivered('homework', 'x.hw_id', 'x.student_id')}`)
       .bind(inst, user, k, today, weekOn, user),

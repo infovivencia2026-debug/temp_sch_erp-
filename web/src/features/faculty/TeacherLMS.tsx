@@ -7,7 +7,7 @@ import {
   Badge, Button, Card, CardHeader, Dialog, EmptyState, ErrorState, Field, FormNotice, Input, Loading, PageBody, PageHead, Select, Table, Td, Textarea,
 } from '@/components/ui'
 import VideoLibrary from './VideoLibrary'
-import { FilePick, type RubricRow } from '../learning/lms-shared'
+import { ApprovalBadge, FilePick, type RubricRow } from '../learning/lms-shared'
 import { CourseProgress, Modules, type CourseDetail, type Tab, type TAssignment, type TQuiz } from './TeacherModules'
 
 /* THE LMS, FROM THE FRONT OF THE CLASS (worker routes/teaching/lms.ts).
@@ -22,6 +22,7 @@ import { CourseProgress, Modules, type CourseDetail, type Tab, type TAssignment,
 interface Course {
   section_id: string; section_name: string; class_id: string; class_name: string; class_subject_id: string; subject: string; teacher?: string | null
   layout: Layout; units: number; lessons: number; assignments: number; to_mark: number; quizzes: number; roll: number
+  approval_status?: 'pending' | 'rejected' | null; approval_note?: string | null
 }
 
 export default function TeacherLMS() {
@@ -38,14 +39,17 @@ export const LAYOUTS: { value: Layout; label: string; hint: string }[] = [
   { value: 'day', label: 'Day by day', hint: 'Day 1, Day 2, ... with videos on each day. No topics.' },
   { value: 'topic', label: 'Topic by topic', hint: 'Topics with their videos. No days.' },
 ]
-interface Options { classes: { id: string; name: string }[]; sections: { id: string; class_id: string; name: string }[]; subjects: { id: string; class_id: string; name: string }[] }
+interface Options { whole_school?: boolean; classes: { id: string; name: string }[]; sections: { id: string; class_id: string; name: string }[]; subjects: { id: string; class_id: string; name: string }[] }
 
 function CourseList({ onOpen, onVideos }: { onOpen: (k: { section_id: string; class_subject_id: string }) => void; onVideos: () => void }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['lms-courses'], queryFn: () => api.get<{ items: Course[] }>('/api/v1/lms/courses') })
-  /* Only the LMS Admin may add courses; the options call says who that is. */
+  /* Anyone the options call answers may add a course: the LMS Admin straight away,
+     a class or subject teacher to their own sections, waiting for the principal.
+     Only a whole-school user takes courses off the list. */
   const opts = useQuery({ queryKey: ['lms-course-options'], queryFn: () => api.get<Options>('/api/v1/lms/courses/options'), retry: false })
-  const admin = !!opts.data
+  const canAdd = !!opts.data
+  const admin = !!opts.data?.whole_school
   const [cls, setCls] = useState('')
   const [sec, setSec] = useState('')
   const [adding, setAdding] = useState(false)
@@ -60,14 +64,14 @@ function CourseList({ onOpen, onVideos }: { onOpen: (k: { section_id: string; cl
   return (
     <>
       <PageHead eyebrow="LMS" title="Courses" actions={<div className="flex flex-wrap gap-2">
-        {admin && <Button onClick={() => setAdding(!adding)}>{adding ? <><X className="h-4 w-4" /> Close</> : <><Plus className="h-4 w-4" /> Add course</>}</Button>}
+        {canAdd && <Button onClick={() => setAdding(!adding)}>{adding ? <><X className="h-4 w-4" /> Close</> : <><Plus className="h-4 w-4" /> Add course</>}</Button>}
         <Button variant="secondary" onClick={onVideos}><Film className="h-4 w-4" /> Video library</Button>
       </div>} />
       <PageBody>
         <div className="space-y-4">
           {adding && opts.data && <Card><AddCourse o={opts.data} cls={cls} sec={sec} done={() => { setAdding(false); qc.invalidateQueries({ queryKey: ['lms-courses'] }) }} /></Card>}
           {q.error ? <ErrorState error={q.error} /> : q.isLoading ? <Loading /> : !all.length ? (
-            admin
+            canAdd
               ? <EmptyState title="No courses yet" body="No courses. Press Add course." />
               : <EmptyState title="No courses yet" body="No subjects allocated yet." />
           ) : (
@@ -127,6 +131,7 @@ function CourseList({ onOpen, onVideos }: { onOpen: (k: { section_id: string; cl
                             <span className="block text-[12.5px] text-muted-foreground">
                               {g.rows.length === 1 ? `Section ${secNames}` : `${g.rows.length} sections · ${secNames}`}
                             </span>
+                            {g.rows.map((r) => r.approval_status ? <ApprovalBadge key={r.section_id} className="mr-1 mt-1" a={{ ...r, approval_note: r.approval_status === 'rejected' ? `${r.approval_note ?? 'no reason given'}; add it again to resend` : r.approval_note }} /> : null)}
                           </Td>
                           {/* No teacher column: the LMS is the school's extra courses, run by the office, not a teacher's (owner, 2026-10-12). */}
                           <Td>{label}</Td>
@@ -316,7 +321,7 @@ function Assignments({ d, qkey }: { d: CourseDetail; qkey: unknown[] }) {
         <Table head={['Title', 'Module', 'Due', 'Handed in', 'To mark', 'Returned', '']} empty={!d.assignments.length} emptyLabel="Nothing set in this course yet.">
           {d.assignments.map((a) => (
             <tr key={a.id}>
-              <Td><span className="font-medium">{a.title}</span>{a.rubric && <Badge className="ml-2">Rubric</Badge>}</Td>
+              <Td><span className="font-medium">{a.title}</span>{a.rubric && <Badge className="ml-2">Rubric</Badge>}<ApprovalBadge a={a} className="ml-2" /></Td>
               <Td>{d.units.find((u) => u.id === a.lms_unit_id)?.title ?? '—'}</Td>
               <Td>{a.due_on ?? '—'}{a.due_on && a.due_on < d.today && <Badge tone="danger" className="ml-2">Past due</Badge>}</Td>
               <Td>{a.submitted} of {d.roll}</Td>
@@ -427,7 +432,7 @@ export function AssignmentForm({ d, done, unitId, day }: { d: CourseDetail; done
       <FilePick purpose="study_material" onDone={setFile} label="Attach a worksheet" />
       <div className="flex items-center gap-3">
         <Button disabled={!title.trim()} pending={save.isPending} onClick={() => save.mutate()}>Set it</Button>
-        <span className="text-[13px] text-muted-foreground">The class and their parents are told.</span>
+        <span className="text-[13px] text-muted-foreground">The class and their parents are told (a class or subject teacher's work first goes to the principal for approval).</span>
         <FormNotice error={save.error} />
       </div>
     </div>
@@ -555,7 +560,7 @@ function Quizzes({ d, qkey }: { d: CourseDetail; qkey: unknown[] }) {
               <Td>{z.questions}</Td>
               <Td>{z.duration_minutes ? `${z.duration_minutes} min` : 'None'}</Td>
               <Td>{z.attempted} of {d.roll}</Td>
-              <Td><Badge tone={z.status === 'published' ? 'success' : 'neutral'}>{z.status === 'published' ? 'Open' : z.status === 'closed' ? 'Closed' : 'Draft'}</Badge></Td>
+              <Td><span className="flex flex-wrap gap-1"><Badge tone={z.status === 'published' ? 'success' : 'neutral'}>{z.status === 'published' ? 'Open' : z.status === 'closed' ? 'Closed' : 'Draft'}</Badge><ApprovalBadge a={z} /></span></Td>
               <Td>
                 <span className="flex gap-2">
                   <Button size="sm" variant="secondary" onClick={() => setResults(results === z.id ? null : z.id)}>Results</Button>

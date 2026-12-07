@@ -16,6 +16,7 @@ import {
 } from '../students/common'
 import { school } from '../school'
 import { ACCOUNT_PROBES } from './account_alerts'
+import { lmsPendingCount } from '../teaching/lms_approval'
 
 /* The loose top-level routes of internal/api/api.go that belong to no module:
    /api-keys, /attention, /board/money, /metrics, /platform-notices, /tour,
@@ -225,6 +226,10 @@ const PROBES: Probe[] = [
     headline: (n) => plural(n, 'follow-up', 'follow-ups') + ' overdue',
     run: async (c, _sc, today) => ({ count: await count(c, `
       SELECT count(*) FROM enquiries WHERE next_follow_up IS NOT NULL AND next_follow_up <= ? AND status NOT IN ('applied','lost')`, today) }) },
+  /* Teachers' LMS posts waiting for the principal (teaching/lms_approval.ts: students.read.all and academics.homework.write). */
+  { key: 'lms.approvals_pending', needs: 'students.read.all', severity: 'warning', action: 'Approve', href: 'approvals',
+    headline: (n) => plural(n, 'LMS lesson, assignment or quiz', 'LMS lessons, assignments and quizzes') + ' awaiting approval',
+    run: async (c) => ({ count: await lmsPendingCount(c) }) },
   { key: 'leave.pending', needs: 'hr.leave.approve', severity: 'warning', action: 'Approve', href: 'approvals',
     headline: (n) => plural(n, 'leave request', 'leave requests') + ' pending',
     run: async (c) => ({ count: await count(c, `SELECT count(*) FROM leave_requests WHERE status = 'pending'`) }) },

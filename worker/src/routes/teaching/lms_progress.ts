@@ -66,11 +66,13 @@ export async function loadStructure(c: Ctx, sectionId: string, csId: string, stu
     c.db.prepare(`SELECT id, title, description, sequence, starts_on, ends_on, parent_unit_id FROM syllabus_units WHERE class_subject_id = ? AND is_active = 1 ORDER BY sequence, created_at`).bind(csId),
     c.db.prepare(`SELECT d.unit_id, d.day, d.label FROM lms_unit_days d JOIN syllabus_units su ON su.id = d.unit_id WHERE su.class_subject_id = ?`).bind(csId),
     c.db.prepare(`SELECT l.id, l.unit_id, l.day, l.section, l.sequence, l.is_optional, l.is_published, l.publish_at, l.kind, l.video_id, l.yt_video_id, l.url, l.open_now FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id
-        WHERE su.class_subject_id = ? AND (l.section_id IS NULL OR l.section_id = ?) ${studentView ? 'AND l.is_published = 1' : ''}`).bind(csId, sectionId),
+        WHERE su.class_subject_id = ? AND (l.section_id IS NULL OR l.section_id = ?) ${studentView ? 'AND l.is_published = 1 AND l.approval_status IS NULL' : ''}`).bind(csId, sectionId),
+    /* A teacher's item still waiting for the principal (approval_status
+       'pending'/'rejected') is not on the child's path at all. */
     c.db.prepare(`SELECT id, lms_unit_id AS unit_id, lms_day AS day, lms_sequence AS seq, lms_pass_percent AS pass, CAST(max_marks AS REAL) AS max_marks, allow_submission
-        FROM homework WHERE section_id = ? AND class_subject_id = ? AND lms_unit_id IS NOT NULL AND is_published = 1`).bind(sectionId, csId),
+        FROM homework WHERE section_id = ? AND class_subject_id = ? AND lms_unit_id IS NOT NULL AND is_published = 1 ${studentView ? 'AND approval_status IS NULL' : ''}`).bind(sectionId, csId),
     c.db.prepare(`SELECT id, lms_unit_id AS unit_id, lms_day AS day, lms_sequence AS seq, lms_pass_percent AS pass FROM online_tests
-        WHERE section_id = ? AND class_subject_id = ? AND lms_unit_id IS NOT NULL AND status IN ('published','closed')`).bind(sectionId, csId),
+        WHERE section_id = ? AND class_subject_id = ? AND lms_unit_id IS NOT NULL AND status IN ('published','closed') ${studentView ? 'AND approval_status IS NULL' : ''}`).bind(sectionId, csId),
   ])
   /* Always one by one (owner, 2026-10-10: "for all it should apply"): a
      course once set to 'open' is ignored, so no video can be skipped. */

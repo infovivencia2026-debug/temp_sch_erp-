@@ -99,7 +99,8 @@ export function registerFiles(r: Router): void {
         let pred: string, args: string[]
         if (sc.sectionIds.length === 0 && sc.studentIds.length > 0) {
           const q = inList(sc.studentIds)
-          pred = `hw.section_id IN (SELECT e.section_id FROM enrollments e WHERE e.student_id IN ${q.sql} AND e.status = 'active')`; args = q.args
+          /* A family never opens a teacher's attachment still waiting for approval. */
+          pred = `hw.approval_status IS NULL AND hw.section_id IN (SELECT e.section_id FROM enrollments e WHERE e.student_id IN ${q.sql} AND e.status = 'active')`; args = q.args
         } else if (sc.sectionIds.length === 0) throw gone
         else { const q = inList(sc.sectionIds); pred = `hw.section_id IN ${q.sql}`; args = q.args }
         const okRow = await c.db.prepare(`SELECT EXISTS (SELECT 1 FROM homework hw WHERE hw.id = ? AND ${pred}) AS ok`).bind(f.hw_owner, ...args).first<{ ok: number }>()

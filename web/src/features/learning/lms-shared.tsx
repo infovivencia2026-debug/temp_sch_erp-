@@ -8,6 +8,8 @@ import {
 import { VideoPlayer, fmtDur } from './VideoPlayer'
 import { YouTubeLesson, type YTPlayer } from './YouTubeLesson'
 import { KeyPoints } from './LessonNotes'
+import { Badge } from '@/components/ui'
+import { cn } from '@/lib/utils'
 
 /* Pieces both sides of the LMS use: the teacher's (faculty/TeacherLMS.tsx,
    faculty/TeacherModules.tsx) and the child's (learning/StudentCourses.tsx).
@@ -46,7 +48,25 @@ export interface Lesson {
   /* A library video (worker routes/teaching/videos.ts) instead of a link. */
   video_id?: string | null; video_title?: string | null; video_duration?: number | null; video_thumb?: number | boolean | null; video_type?: string | null
   video_position?: number | null; video_percent?: number | null; video_watched?: string | null; video_bucket?: number | null
+  approval_status?: 'pending' | 'rejected' | null; approval_note?: string | null
 }
+/* A teacher's post waiting for the principal (worker teaching/lms_approval.ts,
+   migration 0123): null when approved, as every older item is. */
+export interface Approvable { approval_status?: 'pending' | 'rejected' | null; approval_note?: string | null }
+
+/** "Waiting for approval" or "Rejected: why", on the teacher's own item; nothing once it is live. */
+export function ApprovalBadge({ a, className }: { a: Approvable; className?: string }) {
+  if (a.approval_status === 'pending') return <Badge tone="warning" className={className}>Waiting for approval</Badge>
+  if (a.approval_status === 'rejected') {
+    return (
+      <Badge tone="danger" className={cn('max-w-full sm:max-w-[18rem] whitespace-normal text-left [overflow-wrap:anywhere]', className)}>
+        Rejected{a.approval_note ? `: ${a.approval_note}` : ''} (edit to send again)
+      </Badge>
+    )
+  }
+  return null
+}
+
 export interface Unit {
   id: string; title: string; description?: string | null; sequence?: number; starts_on?: string | null; ends_on?: string | null
   is_active?: boolean; parent_unit_id?: string | null; lessons: Lesson[]
