@@ -379,7 +379,7 @@ export function CommandSearch({ wide = false, fill = false }: { wide?: boolean; 
             />
           </div>
 
-          <ScrollBox className="search-results cs-list max-h-[52dvh]">
+          <ScrollBox className={cn('search-results cs-list max-h-[52dvh]', q && 'is-typed')}>
           <ul className="px-2.5 pb-2.5 pt-1">
             {offerAsk && <AskAssistantRow q={q} active={asksQuestion || hits.length === 0} onAsked={close} />}
             {hits.length === 0 && peopleHits.length === 0 && !offerAsk && (

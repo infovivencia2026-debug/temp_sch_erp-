@@ -163,3 +163,12 @@
    menu slides over them they hold still, so the slide gets the phone to itself
    (owner, 2026-11-28: menu "opens suddenly"). They carry on when it closes. */
 :root[data-nav-open] .hx-blob,:root[data-busy] .hx-blob{animation-play-state:paused}
+/* Phones (owner, 2026-12-07: "Today at" blinking in the app). A 38px blur on
+   three 500px layers plus a soft-light grain is repainted on every scroll and
+   refetch, and Android WebView flickers doing it. The gradients are already
+   soft, so phones get them unblurred and without the grain. */
+@media (max-width:640px){
+  .hx-blob{filter:none;opacity:.7}
+  .hx-grain{display:none}
+  .hx-hero{transform:translateZ(0)}
+}

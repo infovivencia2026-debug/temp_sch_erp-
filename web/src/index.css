@@ -5603,6 +5603,8 @@ button.glass-btn:active:not(:disabled) {
   .scrim.search-sheet .search-results > ul > li:nth-child(2) { animation-delay: 120ms; }
   .scrim.search-sheet .search-results > ul > li:nth-child(3) { animation-delay: 160ms; }
   .scrim.search-sheet .search-results > ul > li:nth-child(4) { animation-delay: 200ms; }
+  /* Rows come in once, when the sheet opens; typing must not replay it (owner, 2026-12-07: blinking). */
+  .scrim.search-sheet .search-results.is-typed > ul > li { animation: none; }
   .scrim.search-sheet[data-closing],
   .scrim.search-sheet[data-ghost] { animation: scrim-out 200ms cubic-bezier(.2, .8, .2, 1) both !important; }
   .scrim.search-sheet[data-closing] > [role='dialog'],
