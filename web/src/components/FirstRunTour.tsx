@@ -46,7 +46,7 @@ function stepsFor(t: Tour): Step[] {
   const first: Step[] = [
     {
       icon: LayoutGrid,
-      title: `Welcome to ${t.school_name}`,
+      title: `${t.school_name}: how this works`,
       body:
         'This is your school on the system. Nothing is here yet, no classes, no students, ' +
         'no fees, because you decide all of it, and the next few screens walk you through ' +
@@ -90,7 +90,7 @@ function stepsFor(t: Tour): Step[] {
   const joining: Step[] = [
     {
       icon: LayoutGrid,
-      title: `Welcome to ${t.school_name}`,
+      title: `${t.school_name}: how this works`,
       body:
         'The left rail switches between the roles you hold; the column beside it lists what ' +
         'you can do in the one you are in. Everything you see is scoped to you, your ' +
@@ -116,7 +116,7 @@ function stepsFor(t: Tour): Step[] {
   const family: Step[] = [
     {
       icon: LayoutGrid,
-      title: `Welcome to ${t.school_name}`,
+      title: `${t.school_name}: how this works`,
       body:
         'Everything here is about your child: attendance, homework, timetable, results, fees ' +
         'and messages from the school. The menu lists each of them.',

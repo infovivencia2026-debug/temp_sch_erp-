@@ -533,7 +533,7 @@ function Course({ cs, back, initial }: { cs: string; back: () => void; initial: 
                   </Button>
                 )
               })() : allDays.length > 0 && daysDone === allDays.length ? (
-                <Card><div className="flex items-center gap-3 px-[var(--card-pad)] py-4"><span className="grid h-10 w-10 place-items-center rounded-full bg-success text-white"><Sparkles className="h-5 w-5" /></span><p className="text-[16px] font-semibold">You finished everything. Well done!</p></div></Card>
+                <Card><div className="flex items-center gap-3 px-[var(--card-pad)] py-4"><span className="grid h-10 w-10 place-items-center rounded-full bg-success text-white"><Sparkles className="h-5 w-5" /></span><p className="text-[16px] font-semibold">You finished everything.</p></div></Card>
               ) : null}
             </aside>
 
