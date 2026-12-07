@@ -775,7 +775,7 @@ export const ROLES: Role[] = [
           { key: 'faculty.teaching.homework_classwork', slug: 'homework_classwork', name: 'Homework / classwork', scope: 'assigned_classes', tier: 'core', summary: 'Create homework/classwork with due date, attachments and instructions.' },
           { key: 'faculty.teaching.assignments_submissions', slug: 'assignments_submissions', name: 'Assignments & submissions', scope: 'assigned_classes', tier: 'core', summary: 'Create assignments, review submissions, grade and add feedback.' },
           { key: 'faculty.teaching.lesson_plans_content', slug: 'lesson_plans_content', name: 'Lesson plans / content', scope: 'assigned_classes', tier: 'core', summary: 'Plan lessons and attach learning resources when LMS/lesson planning is enabled.' },
-          { key: 'faculty.teaching.lms_study_material_upload', slug: 'lms_study_material_upload', name: 'LMS Study Material Upload', scope: 'assigned_classes', tier: 'core', summary: 'Upload PDF notes, audio recordings, video links, and presentation slides per subject chapter.' },
+          { key: 'faculty.teaching.lms_study_material_upload', slug: 'lms_study_material_upload', name: 'My LMS courses', scope: 'assigned_classes', tier: 'core', summary: 'Upload PDF notes, audio recordings, video links, and presentation slides per subject chapter.' },
           { key: 'faculty.teaching.virtual_classes', slug: 'virtual_classes', name: 'Virtual classes', scope: 'assigned_classes', tier: 'core', summary: 'Schedule an online class for a section and share the link with its students.' },
         ],
       },
@@ -1788,7 +1788,7 @@ export const ROLES: Role[] = [
         name: 'LMS',
         workspace: 'LMS',
         features: [
-          { key: 'lms_admin.lms.courses', slug: 'courses', name: 'Courses & material', scope: 'institution', tier: 'core', summary: 'Every course in the school, one subject in one section: units and lessons by day with scheduled publishing, assignments with rubrics and marking, and timed MCQ quizzes. Open any course to add material or see who has finished it.' },
+          { key: 'lms_admin.lms.courses', slug: 'courses', name: 'LMS course', scope: 'institution', tier: 'core', summary: 'Every course in the school, one subject in one section: units and lessons by day with scheduled publishing, assignments with rubrics and marking, and timed MCQ quizzes. Open any course to add material or see who has finished it.' },
         ],
       },
       {
