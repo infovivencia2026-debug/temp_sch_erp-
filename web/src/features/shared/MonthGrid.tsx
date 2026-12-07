@@ -223,7 +223,7 @@ export function MonthGrid({
                   aria-current={isToday ? 'date' : undefined}
                   aria-label={`${formatDate(key)}${list.length ? `, ${list.length} entries` : ''}`}
                   className={cn(
-                    'flex min-h-[84px] flex-col items-start gap-1 bg-card p-1.5 text-left',
+                    'flex min-h-[84px] min-w-0 flex-col items-start gap-1 overflow-hidden bg-card p-1.5 text-left',
                     'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
                     outside && 'opacity-85',
                     closed && 'bg-muted/50',

@@ -93,7 +93,7 @@ export default function MailAddresses() {
                     <span className="block font-medium">{s.full_name}</span>
                     {s.login_email && <span className="block truncate text-[12px] text-muted-foreground">{s.login_email}</span>}
                   </Td>
-                  <Td className="break-all">{s.address ?? <span className="text-muted-foreground">None</span>}</Td>
+                  <Td className="break-words">{s.address ? <Email a={s.address} /> : <span className="text-muted-foreground">None</span>}</Td>
                   <Td>
                     {s.status === 'active' && <Badge tone="success">Active</Badge>}
                     {s.status === 'disabled' && <Badge tone="warning">Switched off</Badge>}
@@ -299,8 +299,8 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
                   {r.full_name ?? <span className="text-muted-foreground">None</span>}
                   {r.matched_by && <span className="block text-[12px] text-muted-foreground">{r.matched_by === 'code' ? 'By code' : 'By name'}</span>}
                 </Td>
-                <Td className="break-all">
-                  {r.email}
+                <Td className="break-words">
+                  <Email a={r.email} />
                   {r.current && r.current !== r.email && <span className="block text-[12px] text-muted-foreground">Now {r.current}</span>}
                 </Td>
                 <Td><Badge tone={RESULT[r.result].tone}>{RESULT[r.result].label}</Badge></Td>
@@ -311,4 +311,10 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       </div>
     </Dialog>
   )
+}
+
+/* An address wraps at the @ and the dots, never inside a name (phone check, 2026-12-07). */
+function Email({ a }: { a: string }) {
+  const parts = a.split(/(?=[@.])/)
+  return <>{parts.map((p, i) => <span key={i}>{i > 0 && <wbr />}{p}</span>)}</>
 }

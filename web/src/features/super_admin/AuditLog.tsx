@@ -169,7 +169,7 @@ export default function AuditLog() {
                         <p className="text-[14px]">
                           <span className="font-medium">{r.actor ?? 'Someone'}</span>{' '}
                           <span className="text-muted-foreground">{verb.label}</span>{' '}
-                          <Badge tone={verb.tone}><span className="break-anywhere">{r.entity_type}</span></Badge>
+                          <Badge tone={verb.tone}><span className="break-words">{r.entity_type}</span></Badge>
                         </p>
                         <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">
                           {path}
@@ -272,7 +272,7 @@ function SystemEvents({ since, until }: { since: string; until: string }) {
                 >
                   <Badge tone={LEVEL_TONE[e.level] ?? 'neutral'}>{e.level}</Badge>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14px]">{e.message}</p>
+                    <p className="text-[14px] [overflow-wrap:break-word]">{e.message}</p>
                     <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">
                       {e.source}{e.actor ? ` · ${e.actor}` : ''}{e.request_id ? ` · ${e.request_id}` : ''}
                     </p>
