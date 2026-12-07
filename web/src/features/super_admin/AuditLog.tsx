@@ -165,10 +165,10 @@ export default function AuditLog() {
                       ) : (
                         <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       )}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-[10rem] flex-1">
                         <p className="text-[14px]">
                           <span className="font-medium">{r.actor ?? 'Someone'}</span>{' '}
-                          <span className="text-muted-foreground">{verb.label}</span>{' '}
+                          <span className="text-muted-foreground">{verb.label.split(/(?<=[._])/).map((p, i) => <span key={i}>{i > 0 && <wbr />}{p}</span>)}</span>{' '}
                           <Badge tone={verb.tone}><span className="break-words">{r.entity_type}</span></Badge>
                         </p>
                         <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">
@@ -271,7 +271,7 @@ function SystemEvents({ since, until }: { since: string; until: string }) {
                   className="flex w-full flex-wrap items-start gap-x-3 gap-y-1 px-5 py-3 text-left transition-colors sm:flex-nowrap duration-150 hover:bg-accent/60"
                 >
                   <Badge tone={LEVEL_TONE[e.level] ?? 'neutral'}>{e.level}</Badge>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[10rem] flex-1">
                     <p className="text-[14px] [overflow-wrap:break-word]">{e.message}</p>
                     <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">
                       {e.source}{e.actor ? ` · ${e.actor}` : ''}{e.request_id ? ` · ${e.request_id}` : ''}
