@@ -65,7 +65,7 @@ export default function Inbox() {
   const [addr, setAddr] = useState('')
 
   const box = useQuery({ queryKey: ['mail', 'box'], queryFn: () => api.call('GET /comms/mail/box') })
-  const query = { folder: folderOf(tab), box: addr || undefined, q: q.trim() || undefined, starred: tab === 'starred' ? true : undefined, limit: 50 }
+  const query = { folder: folderOf(tab), box: addr || (box.data?.aliases?.length ? box.data.address ?? undefined : undefined), q: q.trim() || undefined, starred: tab === 'starred' ? true : undefined, limit: 50 }
   const page = useQuery({
     queryKey: ['mail', 'list', query],
     queryFn: () => api.call('GET /comms/mail', { query }),
