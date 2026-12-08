@@ -92,7 +92,7 @@ function Stars({ pct, label }: { pct: number; label: string }) {
 function ArrowBar({ children, label }: { children: ReactNode; label: string }) {
   return (
     <nav aria-label={label}
-      className="sticky bottom-[calc(var(--dock-reserve,env(safe-area-inset-bottom,0px))+8px)] z-20 -mx-1 mt-3 flex items-center justify-between gap-2 rounded-full border bg-card/95 p-1.5 shadow-lg backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
+      className="sticky bottom-[calc(var(--dock-reserve,env(safe-area-inset-bottom,0px))+8px)] z-20 -mx-1 mt-3 flex flex-nowrap items-center justify-between gap-2 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
       {children}
     </nav>
   )
@@ -115,7 +115,7 @@ const ARROW = 'h-auto min-h-[44px] w-auto max-w-full gap-2 whitespace-nowrap rou
    Next at the right. */
 function BackBtn({ onClick, sub }: { onClick: () => void; sub?: string }) {
   return (
-    <Button variant="secondary" onClick={onClick} className={cn(ARROW, 'w-[min(46vw,200px)] justify-start text-left')}>
+    <Button variant="secondary" onClick={onClick} className={cn(ARROW, 'w-[min(calc(50%-4px),200px)] justify-start text-left')}>
       <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden />
       <span className="min-w-0"><span className="block">Back</span>{sub && <span className="block truncate text-[12px] font-normal text-muted-foreground">{sub}</span>}</span>
     </Button>
@@ -123,7 +123,7 @@ function BackBtn({ onClick, sub }: { onClick: () => void; sub?: string }) {
 }
 /* Both arrows are flex children of ArrowBar, which is already a flex row. */
 const NextBtn = ({ onClick, label, sub, locked, hot, btnRef }: { onClick: () => void; label: string; sub?: string; locked?: boolean; hot?: boolean; btnRef?: Ref<HTMLSpanElement> }) => (
-  <span ref={btnRef} className="ml-auto block w-[min(46vw,200px)] min-w-0"><Button variant={hot && !locked ? 'primary' : 'secondary'} disabled={locked} onClick={onClick}
+  <span ref={btnRef} className="ml-auto block w-[min(calc(50%-4px),200px)] min-w-0"><Button variant={hot && !locked ? 'primary' : 'secondary'} disabled={locked} onClick={onClick}
     className={cn(ARROW, 'w-full justify-end text-right', hot && !locked && 'ring-2 ring-primary/20')}>
     <span className="min-w-0"><span className="block">{label}</span>{sub && <span className={cn('block truncate text-[12px] font-normal', hot && !locked ? 'opacity-85' : 'text-muted-foreground')}>{sub}</span>}</span>
     {locked ? <Lock className="h-5 w-5 shrink-0" aria-hidden /> : <ArrowRight className="h-5 w-5 shrink-0" aria-hidden />}
@@ -1088,8 +1088,8 @@ function ItemPage({ backLabel, d, qkey, stop, stops, titleOf, refresh, open, toD
             {l && autoVideo && !l.done && (
               <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[14px] text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
                 <Lock className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="min-w-0 flex-1">Complete this entire video to unlock {next ? <b>{titleOf(next.it)}</b> : <b>the end of {backLabel}</b>}</span>
-                <span className="rounded-md bg-amber-200/70 px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-wide text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">Sequential progression</span>
+                <span className="min-w-0 flex-1 basis-0">Complete this entire video to unlock {next ? <b>{titleOf(next.it)}</b> : <b>the end of {backLabel}</b>}</span>
+                <span className="hidden rounded-md bg-amber-200/70 px-2 py-0.5 text-[11.5px] sm:inline font-bold uppercase tracking-wide text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">Sequential progression</span>
               </div>
             )}
             {l && <LessonContent l={l} track onFinished={refresh} />}
