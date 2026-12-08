@@ -104,7 +104,7 @@ function Arrows(_: { first: boolean; last: boolean; up: () => void; down: () => 
   void _
   return null
 }
-const seg = (on: boolean) => `min-h-10 rounded px-3.5 text-[14px] font-medium ${on ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`
+const seg = (on: boolean) => `min-h-10 shrink-0 whitespace-nowrap rounded px-3 text-[13px] sm:px-3.5 sm:text-[14px] font-medium ${on ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'}`
 
 export function Modules({ d, qkey, onTab }: { d: CourseDetail; qkey: unknown[]; onTab: (t: Tab) => void }) {
   const [open, setOpen] = useState<string | null>(null)
