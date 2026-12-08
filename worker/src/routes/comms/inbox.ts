@@ -180,21 +180,20 @@ export function registerInbox(r: Router): void {
     const where = ['user_id = ?', 'folder = ?']
     const args: unknown[] = [user, folder]
     if (sp.get('starred') === 'true') where.push('starred = 1')
-    /* One address of an inbox that has extras: an extra shows what was sent to
-       it (or, in Sent, from it); the person's own address shows the rest. */
+    /* One address of an inbox that has extras: an extra shows the mail that
+       came in on it (mail_deliveries) or, in Sent, went out from it; the
+       person's own address shows the rest. */
     const boxQ = (sp.get('box') ?? '').trim().toLowerCase()
     if (boxQ) {
       const extras = await aliasesOf(c, user)
-      const has = `(to_list LIKE ? ESCAPE '\\' OR cc_list LIKE ? ESCAPE '\\' OR from_address = ?)`
-      const pat = (a: string) => like(`"address":"${a}"`)
       if (extras.includes(boxQ)) {
-        where.push(folder === 'sent' ? 'from_address = ?' : has)
-        args.push(...(folder === 'sent' ? [boxQ] : [pat(boxQ), pat(boxQ), boxQ]))
+        where.push(folder === 'sent' ? 'from_address = ?' : 'id IN (SELECT mail_id FROM mail_deliveries WHERE address = ?)')
+        args.push(boxQ)
       } else if (extras.length) {
-        for (const a of extras) {
-          where.push(folder === 'sent' ? 'from_address <> ?' : `NOT ${has}`)
-          args.push(...(folder === 'sent' ? [a] : [pat(a), pat(a), a]))
-        }
+        where.push(folder === 'sent'
+          ? `from_address NOT IN (${extras.map(() => '?').join(', ')})`
+          : 'id NOT IN (SELECT mail_id FROM mail_deliveries)')
+        if (folder === 'sent') args.push(...extras)
       }
     }
     if (q) {

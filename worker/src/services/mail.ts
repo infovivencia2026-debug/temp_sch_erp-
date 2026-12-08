@@ -89,6 +89,7 @@ async function routeOf(env: Env, rcpt: string) {
   const inst = await institutionById(env, dom.institution_id)
   if (!inst || inst.status === 'suspended') return { reject: 'Mailbox unavailable' } as const
   const db = tenantDb(env, inst)
+  let alias = false
   let box = await db.prepare(`SELECT ma.user_id, ma.status FROM mail_addresses ma JOIN users u ON u.id = ma.user_id
       WHERE ma.address = ? AND u.status = 'active'`).bind(address).first<{ user_id: string; status: string }>()
   /* An extra address delivered to someone's existing inbox (e.g. a shared
@@ -97,10 +98,11 @@ async function routeOf(env: Env, rcpt: string) {
     try {
       box = await db.prepare(`SELECT ma.user_id, ma.status FROM mail_aliases al JOIN mail_addresses ma ON ma.user_id = al.user_id
           JOIN users u ON u.id = ma.user_id WHERE al.address = ? AND u.status = 'active'`).bind(address).first<{ user_id: string; status: string }>()
+      alias = !!box
     } catch { box = null }
   }
   if (!box || box.status !== 'active') return { reject: 'No such mailbox' } as const
-  return { inst, db, user: box.user_id } as const
+  return { inst, db, user: box.user_id, alias: alias ? address : null } as const
 }
 
 /** One incoming message into its owner's inbox. The email() handler and the tests call this. */
@@ -113,6 +115,10 @@ export async function receiveMail(env: Env, m: Inbound): Promise<InboundResult> 
   const mail = await PostalMime.parse(m.raw, { attachmentEncoding: 'arraybuffer' })
   if (await alreadyHave(db, user, messageIdOf(mail), 'inbox')) return { duplicate: true }
   const id = await storeMail(env, db, inst.id, user, 'inbox', mail, { fallbackFrom: m.from, receivedAt: new Date().toISOString(), read: false })
+  // Which extra address it came in on, so Mail can show that address on its own.
+  if (route.alias) {
+    try { await db.prepare('INSERT OR IGNORE INTO mail_deliveries (mail_id, address) VALUES (?, ?)').bind(id, route.alias).run() } catch { /* no table: no extras */ }
+  }
   return { stored: id, user_id: user }
 }
 
