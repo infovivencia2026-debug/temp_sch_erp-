@@ -268,6 +268,7 @@ function CourseView({ k, back }: { k: { section_id: string; class_subject_id: st
         eyebrow="LMS · Courses"
         title={d ? `${d.course.subject} · ${d.course.class_name} ${d.course.section_name}` : 'Course'}
         actions={<div className="flex flex-wrap items-center gap-2">
+<span id="lms-head-slot" className="contents" />
 {d && (
             <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-md border bg-muted p-1" role="tablist">
               {/* Videos and progress only (owner, 2026-10-10: 'no need of quiz and assignments'). */}

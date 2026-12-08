@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, ArchiveRestore, CalendarClock, ChevronLeft, ChevronRight, Eye, EyeOff, FolderInput, GripVertical, MoreHorizontal, Pencil, Plus, Trash2, Unlock, Users, X,
@@ -377,7 +378,7 @@ function ModuleView({ d, u, qkey, back, onOpen, onTab, bare, noDays }: { d: Cour
   }
   return (
     <div className="space-y-4">
-      {!bare && <div><Button variant="ghost" onClick={back}><ChevronLeft className="h-4 w-4" /> {parent ? parent.title : 'All modules'}</Button></div>}
+      {!bare && <HeadSlot><Button variant="secondary" onClick={back}><ChevronLeft className="h-4 w-4" /> {parent ? parent.title : 'All modules'}</Button></HeadSlot>}
       {!bare && <Card>
         {editing === 'module' ? <ModuleForm d={d} u={u} done={() => { setEditing(null); refresh() }} /> : (
           <div className="flex flex-wrap items-start gap-3 px-[var(--card-pad)] py-4">
@@ -1085,4 +1086,12 @@ export function CourseProgress({ d }: { d: CourseDetail }) {
       <FormNotice error={unlock.error} />
     </Card>
   )
+}
+
+/* The module's back button sits in the course header row, beside All courses
+   (owner, 2026-12-08). Falls back to its own line if the header is not there. */
+function HeadSlot({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  useEffect(() => { setEl(document.getElementById('lms-head-slot')) }, [])
+  return el ? createPortal(children, el) : <div>{children}</div>
 }
