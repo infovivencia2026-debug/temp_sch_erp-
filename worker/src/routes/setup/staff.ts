@@ -1139,6 +1139,8 @@ export function registerStaff(r: Router): void {
           LEFT JOIN designations d ON d.id = emp.designation_id
           LEFT JOIN departments dept ON dept.id = emp.department_id
          WHERE emp.status = 'active'
+           /* Non-teaching staff get no login (Yajur, 2026-12-08). */
+           AND lower(replace(replace(COALESCE(dept.name, ''), '-', ''), ' ', '')) <> 'nonteaching'
          ORDER BY emp.employee_code
          LIMIT ?`).bind(staffCap).all<Record<string, unknown>>()
       return ok({ items: staff.results.map((r) => ({

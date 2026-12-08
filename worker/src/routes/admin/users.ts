@@ -363,7 +363,13 @@ const APPROVE_NOTES: Record<string, string> = { students: 'Archive and withdraw 
 const NOT_PLATFORM = `NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
     WHERE ur.user_id = u.id AND r.key IN ('seller_admin','super_admin','support_admin'))`
 
-const USER_FILTER = `${NOT_PLATFORM} AND (?1 IS NULL OR u.status = ?1) AND (?2 IS NULL OR u.full_name LIKE ?2 ESCAPE '\\' OR u.email LIKE ?2 ESCAPE '\\' OR u.phone LIKE ?2 ESCAPE '\\')`
+/* NON-TEACHING STAFF ARE NOT ISSUED LOGINS (Yajur, 2026-12-08): ayas,
+   drivers, janitors, van boys. Their department says so; they are left off
+   Logins & access entirely. */
+export const NOT_NON_TEACHING = `NOT EXISTS (SELECT 1 FROM employees ne JOIN departments nd ON nd.id = ne.department_id
+    WHERE ne.user_id = u.id AND lower(replace(replace(nd.name, '-', ''), ' ', '')) = 'nonteaching')`
+
+const USER_FILTER = `${NOT_PLATFORM} AND ${NOT_NON_TEACHING} AND (?1 IS NULL OR u.status = ?1) AND (?2 IS NULL OR u.full_name LIKE ?2 ESCAPE '\\' OR u.email LIKE ?2 ESCAPE '\\' OR u.phone LIKE ?2 ESCAPE '\\')`
 
 async function userExists(c: Ctx, id: string): Promise<void> {
   const u = await c.db.prepare(`SELECT 1 AS x FROM users WHERE id = ?`).bind(id).first()
