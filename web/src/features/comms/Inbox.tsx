@@ -232,7 +232,7 @@ function MailList({ page, error, loading, openId, onOpen, folder }: {
         return (
           <li key={m.id}>
             <button type="button" onClick={() => onOpen(m.id)} aria-current={m.id === openId}
-              className={cn('flex min-h-[var(--control-h)] w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors', m.id === openId ? 'bg-accent' : 'hover:bg-muted/60')}>
+              className={cn('flex min-h-[var(--control-h)] w-full flex-col gap-0.5 px-4 py-2.5 text-left transition-colors', m.id === openId ? 'bg-primary/10' : 'hover:bg-primary/5')}>
               <span className="flex w-full items-baseline gap-2">
                 <span className={cn('min-w-0 flex-1 truncate text-[14px]', !m.read ? 'font-semibold' : 'font-medium')}>{name}</span>
                 {m.starred && <Star className="h-3.5 w-3.5 shrink-0 self-center" aria-label="Starred" />}
