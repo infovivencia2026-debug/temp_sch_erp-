@@ -224,9 +224,8 @@ function ModuleList({ d, qkey, onOpen }: { d: CourseDetail; qkey: unknown[]; onO
   const byId = new Map(tops.map((u) => [u.id, u]))
   return (
     <div className="space-y-3">
-      <p className="text-[13px] text-muted-foreground">Videos unlock in order.</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[14px] text-muted-foreground">{tops.length ? `${tops.length} module${tops.length === 1 ? '' : 's'}, in the order the class takes them.` : 'No modules yet.'}</p>
+        <p className="text-[14px] text-muted-foreground">{tops.length ? `${tops.length} module${tops.length === 1 ? '' : 's'}, in the order the class takes them. Videos unlock in order.` : 'No modules yet. Videos unlock in order.'}</p>
         <Button onClick={() => setAdding(!adding)}>{adding ? <><X className="h-4 w-4" /> Close</> : <><Plus className="h-4 w-4" /> New module</>}</Button>
       </div>
       {adding && <Card><ModuleForm d={d} done={() => { setAdding(false); qc.invalidateQueries({ queryKey: qkey }) }} /></Card>}
@@ -326,7 +325,7 @@ function ModuleForm({ d, u, parent, done }: { d: CourseDetail; u?: Unit; parent?
   return (
     <div className="space-y-3 px-[var(--card-pad)] py-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={parent ? 'Sub-module title' : 'Module title'}><Input value={title} onChange={setTitle} placeholder={parent ? 'For example: Fraction puzzles' : 'For example: Fractions'} /></Field>
+        <Field label={parent ? 'Sub-module title' : 'Module title'} required><Input value={title} onChange={setTitle} placeholder={parent ? 'For example: Fraction puzzles' : 'For example: Fractions'} /></Field>
         <Field label="Short description" hint="Optional. One line on what it covers."><Input value={desc} onChange={setDesc} /></Field>
         <Field label="Starts on" hint="Optional."><Input type="date" value={from} onChange={setFrom} /></Field>
         <Field label="Ends on" hint="Optional."><Input type="date" value={to} onChange={setTo} /></Field>
@@ -564,7 +563,7 @@ function AttachExisting({ d, u, day, done }: { d: CourseDetail; u: Unit; day: nu
   })
   return (
     <div className="flex flex-wrap items-end gap-3 p-3">
-      <div className="w-full sm:w-80"><Field label="Assignment or quiz"><Select value={pick} onChange={setPick} placeholder="Choose one" options={opts} /></Field></div>
+      <div className="w-full sm:w-80"><Field label="Assignment or quiz" required><Select value={pick} onChange={setPick} placeholder="Choose one" options={opts} /></Field></div>
       <div className="w-full sm:w-40"><Field label="Pass mark, %" hint="Empty: handing in is enough."><Input type="number" value={pass} onChange={setPass} /></Field></div>
       <Button disabled={!pick} pending={save.isPending} onClick={() => save.mutate()}>Add to this day</Button>
       <FormNotice error={save.error} />
@@ -647,7 +646,7 @@ function SourceForm({ kind: kind0, u, d, day: day0, section: section0, lesson, d
   return (
     <div className="space-y-4 p-3 sm:p-4">
       <p className="text-[14px] font-semibold">{lesson ? `Edit: ${lesson.title}` : ADD_TITLE[kind]}</p>
-      <Field label="Title"><Input value={title} onChange={setTitle} /></Field>
+      <Field label="Title" required><Input value={title} onChange={setTitle} /></Field>
       {kind === 'video' && (
         <div className="space-y-3">
           <div className="inline-flex max-w-full flex-wrap gap-1 rounded-md border bg-muted p-1" role="radiogroup" aria-label="Where the video comes from">
@@ -655,13 +654,13 @@ function SourceForm({ kind: kind0, u, d, day: day0, section: section0, lesson, d
               <button key={v} type="button" role="radio" aria-checked={vsrc === v} onClick={() => setVsrc(v)} className={`min-h-10 rounded px-3 text-[14px] ${vsrc === v ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}>{lab}</button>
             ))}
           </div>
-          {vsrc === 'library' && <Field label="Video"><VideoPick value={video} onChange={setVideo} /></Field>}
+          {vsrc === 'library' && <Field label="Video" required><VideoPick value={video} onChange={setVideo} /></Field>}
           {vsrc === 'upload' && <VideoUpload onUploaded={(id, t) => { setVideo(id); if (!title.trim()) setTitle(t); setVsrc('library') }} />}
-          {vsrc === 'link' && <Field label="Video address" hint="YouTube/Vimeo play here; others open a new tab."><Input value={url} onChange={setUrl} placeholder="https://www.youtube.com/watch?v=…" /></Field>}
+          {vsrc === 'link' && <Field label="Video address" required hint="YouTube/Vimeo play here; others open a new tab."><Input value={url} onChange={setUrl} placeholder="https://www.youtube.com/watch?v=…" /></Field>}
         </div>
       )}
-      {kind === 'text' && <Field label="Notes"><NotesEditor value={body} onChange={setBody} /></Field>}
-      {kind === 'link' && <Field label="Address"><Input value={url} onChange={setUrl} placeholder="https://" /></Field>}
+      {kind === 'text' && <Field label="Notes" required><NotesEditor value={body} onChange={setBody} /></Field>}
+      {kind === 'link' && <Field label="Address" required><Input value={url} onChange={setUrl} placeholder="https://" /></Field>}
       {fileKind && (
         <div className="space-y-2">
           <FilePick purpose="study_material" accept={ACCEPT[kind]} onDone={setFile} label={file ? 'Replace the file' : kind === 'image' ? 'Upload an image' : kind === 'audio' ? 'Upload a recording' : 'Upload the file'} />

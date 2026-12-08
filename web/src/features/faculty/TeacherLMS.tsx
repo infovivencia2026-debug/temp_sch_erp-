@@ -267,11 +267,8 @@ function CourseView({ k, back }: { k: { section_id: string; class_subject_id: st
       <PageHead
         eyebrow="LMS · Courses"
         title={d ? `${d.course.subject} · ${d.course.class_name} ${d.course.section_name}` : 'Course'}
-        actions={<Button variant="secondary" onClick={back}><ChevronLeft className="h-4 w-4" /> All courses</Button>}
-      />
-      <PageBody>
-        {q.error ? <ErrorState error={q.error} /> : !d ? <Loading /> : (
-          <div className="space-y-4">
+        actions={<div className="flex flex-wrap items-center gap-2">
+{d && (
             <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-md border bg-muted p-1" role="tablist">
               {/* Videos and progress only (owner, 2026-10-10: 'no need of quiz and assignments'). */}
               {(['modules', 'progress'] as const).map((t) => (
@@ -281,6 +278,12 @@ function CourseView({ k, back }: { k: { section_id: string; class_subject_id: st
                 </button>
               ))}
             </div>
+)}
+<Button variant="secondary" onClick={back}><ChevronLeft className="h-4 w-4" /> All courses</Button></div>}
+      />
+      <PageBody>
+        {q.error ? <ErrorState error={q.error} /> : !d ? <Loading /> : (
+          <div className="space-y-4">
             {tab === 'modules' && <Modules d={d} qkey={key} onTab={setTab} />}
             {tab === 'progress' && <CourseProgress d={d} />}
             {tab === 'assignments' && <Assignments d={d} qkey={key} />}

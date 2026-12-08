@@ -57,7 +57,8 @@ export function ComboTabs() {
    (lib/catalog useFeature). Screens not named here stay in their own group. */
 const ADMIN_GROUPS: [string, string, string[]][] = [
   ['home', 'Home', ['Dashboard']],
-  ['home_more', 'Home', ['Today at school', 'Approvals', 'School activity', 'Helpdesk']],
+  ['approvals', 'Approvals', ['Approvals']],
+  ['home_more', 'Home', ['Today at school', 'School activity', 'Helpdesk']],
   ['school_settings', 'School settings', ['School setup', 'Rules', 'Move from MyClassBoard', 'Branding', 'Roles & permissions', 'Logins & access', 'Privacy', 'Mail addresses', 'Message Channels']],
   ['students', 'Students', ['Student 360', 'Class 360', 'Student photographs', 'Groups & lists', 'Certificates & transfers', 'Class Promotion', 'Student council', 'Admissions Pipeline']],
   ['academics', 'Academics', ['Class Setup', 'Year Rollover', 'Master Timetable', 'Substitutions', 'School Calendar', 'Teacher Assignment', 'Subject overview', 'Curriculum Roadmap', 'Lesson Plans', 'Syllabus Progress', 'Activities & Electives', 'Department academics']],
