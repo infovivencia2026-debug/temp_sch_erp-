@@ -190,7 +190,7 @@ export function StaffNavGroup({ slug, name, count = 0, hue = PILL_HUES[0], icon 
   )
 }
 
-export const isHomeSection = (s: ApiSection) => s.slug === 'home' || s.slug === 'dashboard' || s.workspace === 'Home'
+export const isHomeSection = (s: ApiSection) => s.slug === 'home' || s.slug === 'dashboard' || (s.workspace === 'Home' && s.slug !== 'approvals')
 
 export interface StaffNavWorkspace { slug: string; name: string; sections: ApiSection[] }
 
@@ -253,12 +253,13 @@ export function StaffNavList({ roleKey, workspaces, items, onNavigate, label }: 
   const usedIcons = new Set<LucideIcon>()
   /* Home holds the other screens of its workspace (owner, 2026-10-24: "Getting
      started, Approvals, all those used to be inside one"): pressing Home opens
-     the dashboard and the group; the screens sit inside it. */
+     the dashboard and the group; the screens sit inside it.
+     Approvals is its own item again (owner, 2026-12-08: "where is approval in side bar"). */
   const homeHeld = new Map<string, { section: string; f: ApiSection['features'][number] }[]>()
   const folded = new Set<string>()
   for (const { ws, section } of listed) {
     if (!isHomeSection(section) || homeHeld.has(ws.slug)) continue
-    const rest = listed.filter((g) => g.ws.slug === ws.slug && g.section.slug !== section.slug)
+    const rest = listed.filter((g) => g.ws.slug === ws.slug && g.section.slug !== section.slug && g.section.slug !== 'approvals')
       .flatMap((g) => { const l = bySection.get(g.section.slug) ?? []; if (l.length) folded.add(g.section.slug); return l })
     homeHeld.set(ws.slug, rest)
   }

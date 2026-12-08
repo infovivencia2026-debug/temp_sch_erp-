@@ -1,3 +1,4 @@
+import { SearchBox } from '@/components/rows'
 import { useAiFeature } from '@/components/ai/useAiStatus'
 import { Fragment, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -52,11 +53,12 @@ function CourseList({ onOpen, onVideos }: { onOpen: (k: { section_id: string; cl
   const admin = !!opts.data?.whole_school
   const [cls, setCls] = useState('')
   const [sec, setSec] = useState('')
+  const [find, setFind] = useState('')
   const [adding, setAdding] = useState(false)
   const all = q.data?.items ?? []
   const classes = [...new Map(all.map((c) => [c.class_id, c.class_name])).entries()]
   const sections = [...new Map(all.filter((c) => c.class_id === cls).map((c) => [c.section_id, c.section_name])).entries()]
-  const items = all.filter((c) => (!cls || c.class_id === cls) && (!sec || c.section_id === sec))
+  const items = all.filter((c) => (!cls || c.class_id === cls) && (!sec || c.section_id === sec) && (!find.trim() || `${c.subject} ${c.class_name} ${c.section_name}`.toLowerCase().includes(find.trim().toLowerCase())))
   const remove = useMutation({
     mutationFn: (c: Course) => api.del(`/api/v1/lms/courses?section_id=${c.section_id}&class_subject_id=${c.class_subject_id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['lms-courses'] }),
@@ -82,6 +84,7 @@ function CourseList({ onOpen, onVideos }: { onOpen: (k: { section_id: string; cl
                 const n = new Set(items.map((c) => c.class_subject_id)).size
                 return `${n} course${n === 1 ? '' : 's'}`
               })()} action={<div className="flex flex-wrap gap-2">
+                <SearchBox value={find} onChange={setFind} placeholder="Search courses" />
                 <div className="w-44"><Select value={cls} onChange={(v) => { setCls(v); setSec('') }} placeholder="Every class" options={[{ value: '', label: 'Every class' }, ...classes.map(([id, name]) => ({ value: id, label: name }))]} /></div>
                 {cls && <div className="w-36"><Select value={sec} onChange={setSec} placeholder="Every section" options={[{ value: '', label: 'Every section' }, ...sections.map(([id, name]) => ({ value: id, label: `Section ${name}` }))]} /></div>}
               </div>} />
