@@ -170,7 +170,6 @@ export default function Inbox() {
           <div className="space-y-3">
             {!split && tabs}
             {!canSend && <p className="text-[13px] text-muted-foreground">{b.address} <Badge tone="warning" className="ms-2">Switched off by the office</Badge></p>}
-            <ConnectPrompt />
             {/* Messages' layout: the list alone, full width, until a message is
                 opened; then the list narrows to the left and the message opens
                 beside it. On a phone the message takes the screen with Back. */}
@@ -434,18 +433,6 @@ function MailboxSettings() {
   return (
     <>
       <Button variant="ghost" title="Mailbox settings" ariaHasPopup="dialog" onClick={() => setOpen(true)}><Settings className="h-4 w-4" /></Button>
-      {open && <ConnectDialog c={c} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-function ConnectPrompt() {
-  const c = useConnection()
-  const [open, setOpen] = useState(false)
-  if (!c || c.connected) return null
-  return (
-    <>
-      <Button size="sm" variant="secondary" ariaHasPopup="dialog" onClick={() => setOpen(true)}>Connect your mailbox</Button>
       {open && <ConnectDialog c={c} onClose={() => setOpen(false)} />}
     </>
   )
