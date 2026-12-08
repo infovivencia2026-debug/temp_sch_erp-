@@ -16,6 +16,7 @@ import { school } from './school'
 import { enqueue, queueOf, QUEUES } from '../services/jobs'
 import { allPeriods, periodsForSection, periodsOfSchedule, scheduleOfClass, schoolDayPeriods, sectionScheduleSQL } from './scheduling/bell'
 import { linkReaderUsersByName, resolveStoredPunches } from './iclock'
+import { lmsApprovalItems } from './teaching/lms_approval'
 
 /* Port of the /timetable, /attendance, /class, /me, /jobs, /workflow and
    /homework route groups (internal/api/api.go 409-521). Handlers live in
@@ -1699,6 +1700,10 @@ export async function getApprovals(c: Ctx): Promise<Response> {
       }
     return out
   })())
+  /* A class or subject teacher's LMS lesson, assignment or quiz, hidden from
+     the class until the principal approves it (teaching/lms_approval.ts).
+     lmsApprovalItems answers [] to anyone who may not decide them. */
+  tasks.push(lmsApprovalItems(c))
   const out = (await Promise.all(tasks)).flat()
   const byKind: Record<string, number> = {}
   for (const a of out) byKind[a.kind as string] = (byKind[a.kind as string] ?? 0) + 1
@@ -2251,7 +2256,7 @@ async function listHomework(c: Ctx): Promise<Response> {
     join = `JOIN enrollments me ON me.section_id = h.section_id AND me.status = 'active' AND ${x.sql}
       JOIN students ms ON ms.id = me.student_id`
     joinArgs.push(...x.args)
-    where = 'TRUE'
+    where = 'h.approval_status IS NULL'
   } else if (res.allAttendance) where = 'TRUE'
   else if (res.sectionIds.length) { const x = inList('h.section_id', res.sectionIds); where = x.sql; args.push(...x.args) }
   /* A TEACHER WITH NO SECTION COULD NOT SEE THEIR OWN HOMEWORK.
@@ -2340,7 +2345,7 @@ async function submitHomework(c: Ctx): Promise<Response> {
   const fileId = req.file_id && isUUID(req.file_id) ? req.file_id : null
   const fit = await c.db.prepare(`SELECT h.allow_submission, h.is_published,
         EXISTS (SELECT 1 FROM enrollments en WHERE en.student_id = ? AND en.section_id = h.section_id AND en.status = 'active') AS mine
-      FROM homework h WHERE h.id = ?`).bind(target, hid).first<{ allow_submission: number; is_published: number; mine: number }>()
+      FROM homework h WHERE h.id = ? AND h.approval_status IS NULL`).bind(target, hid).first<{ allow_submission: number; is_published: number; mine: number }>()
   if (!fit || !fit.is_published || !fit.mine) throw notFound('resource not found')
   if (!fit.allow_submission) throw new HttpError(409, 'this work is not turned in through the app; the teacher collects it in class', { code: 'no_submission' })
   const stmts: D1PreparedStatement[] = [

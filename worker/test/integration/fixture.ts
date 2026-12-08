@@ -205,5 +205,18 @@ export async function api<T = any>(who: Who | null, method: string, path: string
   const text = await res.text()
   let parsed: unknown = text
   try { parsed = JSON.parse(text) } catch { /* not JSON */ }
+  /* A teacher's LMS post waits for the principal (routes/teaching/lms_approval.ts).
+     The older LMS tests are about what happens once it is live, so it is
+     approved here as the admin, unless a test holds approvals to test them. */
+  if (!lmsApprovals.hold && method === 'POST' && who !== 'admin' && /^\/lms\/(lessons|assignments|quizzes|courses)$/.test(path)
+    && (parsed as { approval_status?: string } | null)?.approval_status === 'pending') {
+    const q = await api('admin', 'GET', '/lms/approvals')
+    for (const it of (q.body?.items ?? []) as { decide_url: string }[]) {
+      await call(it.decide_url, { method: 'POST', cookie: await as('admin'), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ decision: 'approved' }) })
+    }
+  }
   return { status: res.status, body: parsed as T }
 }
+
+/** Set hold = true to keep teachers' LMS posts waiting (lms_approval tests). */
+export const lmsApprovals = { hold: false }

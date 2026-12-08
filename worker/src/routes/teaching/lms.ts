@@ -6,6 +6,7 @@ import { AI_MODEL, aiConfigured, aiGenerate, NOT_CONFIGURED_MSG, parseJsonObject
 import { assistantRateLimit } from './gemini'
 import { checkLessonVideo } from './videos'
 import { asSection, computeSteps, dayName, loadProgress, loadStructure, stepKey } from './lms_progress'
+import { markPending, needsApproval, registerLMSApprovals, resubmitIfRejected, tellApprovers } from './lms_approval'
 
 /* The teacher's side of the LMS. A course is one subject in one section
    (class_subjects x sections). It is built from what the school already
@@ -177,6 +178,8 @@ async function moduleOf(c: Ctx, s: Scope, v: unknown, classSubjectId: string): P
 }
 
 export function registerLMS(r: Router) {
+  /* The principal's approve / reject of a teacher's post (lms_approval.ts). */
+  registerLMSApprovals(r)
   /* Every course the caller can teach, with what is in it. */
   r.get('/lms/courses', P, async (c) => {
     const s = await resolveScope(c)
@@ -185,7 +188,7 @@ export function registerLMS(r: Router) {
     /* A teacher sees the subjects they are allocated; a class teacher also every subject of their own section. */
     const rows = await c.db.prepare(`
       SELECT sec.id AS section_id, sec.name AS section_name, cl.id AS class_id, cl.name AS class_name, cl.level, cs.id AS class_subject_id, sub.name AS subject,
-        COALESCE(lc.layout, 'topic_day') AS layout,
+        COALESCE(lc.layout, 'topic_day') AS layout, lc.approval_status, lc.approval_note,
         (SELECT u.full_name FROM section_subject_teachers t JOIN users u ON u.id = t.teacher_user_id WHERE t.section_id = sec.id AND t.class_subject_id = cs.id LIMIT 1) AS teacher,
         (SELECT count(*) FROM syllabus_units su WHERE su.class_subject_id = cs.id AND su.is_active = 1) AS units,
         (SELECT count(*) FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id WHERE su.class_subject_id = cs.id AND su.is_active = 1 AND (l.section_id IS NULL OR l.section_id = sec.id)) AS lessons,
@@ -196,9 +199,9 @@ export function registerLMS(r: Router) {
       FROM sections sec JOIN classes cl ON cl.id = sec.class_id JOIN class_subjects cs ON cs.class_id = cl.id JOIN subjects sub ON sub.id = cs.subject_id
       ${mineOnly ? 'LEFT ' : ''}JOIN lms_courses lc ON lc.section_id = sec.id AND lc.class_subject_id = cs.id
       WHERE ${mineOnly ? `(EXISTS (SELECT 1 FROM section_subject_teachers t WHERE t.section_id = sec.id AND t.class_subject_id = cs.id AND t.teacher_user_id = ?)
-                 OR sec.id IN (SELECT section_id FROM section_class_teachers WHERE user_id = ?) ${s.allStudents ? '' : `OR (sec.id IN (${marks()}) AND NOT EXISTS (SELECT 1 FROM section_subject_teachers t2 WHERE t2.teacher_user_id = ?))`})` : '1'}
+                 OR sec.id IN (SELECT section_id FROM section_class_teachers WHERE user_id = ?) OR lc.created_by = ? ${s.allStudents ? '' : `OR (sec.id IN (${marks()}) AND NOT EXISTS (SELECT 1 FROM section_subject_teachers t2 WHERE t2.teacher_user_id = ?))`})` : '1'}
       ORDER BY cl.level, cl.name, sec.name, sub.name LIMIT 400`)
-      .bind(...(mineOnly ? [s.userId, s.userId, ...(s.allStudents ? [] : [js(s.sectionIds), s.userId])] : []))
+      .bind(...(mineOnly ? [s.userId, s.userId, s.userId, ...(s.allStudents ? [] : [js(s.sectionIds), s.userId])] : []))
       .all<Record<string, unknown>>()
     return ok({ items: rows.results })
   })
@@ -206,24 +209,30 @@ export function registerLMS(r: Router) {
   /* What a course can be added to: every class with its sections and subjects (the LMS Admin). */
   r.get('/lms/courses/options', P, async (c) => {
     const s = await resolveScope(c)
-    if (!s.allStudents) throw forbidden('only the LMS Admin adds courses')
+    /* A teacher may add a course too (owner, 2026-12-07), to the sections they teach; it waits for the principal. */
+    if (!s.allStudents && !s.sectionIds.length) throw forbidden('you teach no section to add a course to')
+    const mineSec = s.allStudents ? '' : `WHERE id IN (${marks()})`
+    const mineCls = s.allStudents ? '' : `WHERE id IN (SELECT class_id FROM sections WHERE id IN (${marks()}))`
+    const sa = s.allStudents ? [] : [js(s.sectionIds)]
     const [cls, secs, subs] = await c.db.batch([
-      c.db.prepare(`SELECT id, name FROM classes ORDER BY level, name`),
-      c.db.prepare(`SELECT id, class_id, name FROM sections ORDER BY name`),
+      c.db.prepare(`SELECT id, name FROM classes ${mineCls} ORDER BY level, name`).bind(...sa),
+      c.db.prepare(`SELECT id, class_id, name FROM sections ${mineSec} ORDER BY name`).bind(...sa),
       c.db.prepare(`SELECT cs.id, cs.class_id, sub.name FROM class_subjects cs JOIN subjects sub ON sub.id = cs.subject_id ORDER BY sub.name`),
     ])
-    return ok({ classes: cls.results, sections: secs.results, subjects: subs.results })
+    return ok({ whole_school: s.allStudents, classes: cls.results, sections: secs.results, subjects: subs.results })
   })
 
   /* Add a subject as a course to one or more sections of its class. */
   r.post('/lms/courses', P, async (c) => {
     requirePerm(c, HW)
     const s = await resolveScope(c)
-    if (!s.allStudents) throw forbidden('only the LMS Admin adds courses')
     const b = await readJSON<Body>(c.req)
     const layout = layoutOf(b.layout)
     const ids = Array.isArray(b.section_ids) ? b.section_ids.map((x) => needUUID(x, 'section_ids')) : []
     if (!ids.length) throw badRequest('pick at least one section')
+    /* A class or subject teacher adds a course only to sections they teach. It goes live at once: only the material sent to students waits for the principal (owner, 2026-12-08). */
+    for (const sec of ids) if (!reachesSection(s, sec)) throw forbidden('that section is not one you teach')
+    const pendingCourse = false
 
     /* A COURSE THE SCHOOL DOES NOT TEACH (owner, 2026-10-10: "let them
        choose any course make it editable").
@@ -311,9 +320,23 @@ export function registerLMS(r: Router) {
       .bind(cs, js(ids)).first<{ n: number }>()
     if (!ok1 || ok1.n !== new Set(ids).size) throw badRequest('that course does not belong to every section picked')
     const t = now(), inst = institutionId(c)
-    await c.db.batch(ids.map((sec) => c.db.prepare(`INSERT INTO lms_courses (institution_id, section_id, class_subject_id, layout, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT (section_id, class_subject_id) DO UPDATE SET layout = excluded.layout`).bind(inst, sec, cs, layout, s.userId, t)))
-    return ok({ added: ids.length })
+    /* A new row from a teacher waits; one already live stays live; a rejected one added again goes back to waiting. */
+    await c.db.batch(ids.map((sec) => c.db.prepare(`INSERT INTO lms_courses (institution_id, section_id, class_subject_id, layout, created_by, created_at, approval_status) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (section_id, class_subject_id) DO UPDATE SET layout = excluded.layout,
+          approval_status = CASE WHEN lms_courses.approval_status = 'rejected' THEN excluded.approval_status ELSE lms_courses.approval_status END,
+          approval_note = CASE WHEN lms_courses.approval_status = 'rejected' AND excluded.approval_status IS NOT NULL THEN NULL ELSE lms_courses.approval_note END`)
+      .bind(inst, sec, cs, layout, s.userId, t, pendingCourse ? 'pending' : null)))
+    if (pendingCourse) {
+      const rows = await c.db.prepare(`SELECT lc.rowid AS id, sub.name FROM lms_courses lc JOIN class_subjects cs ON cs.id = lc.class_subject_id JOIN subjects sub ON sub.id = cs.subject_id
+          WHERE lc.class_subject_id = ? AND lc.section_id IN (${marks()}) AND lc.approval_status = 'pending'`).bind(cs, js(ids)).all<{ id: number; name: string }>()
+      const told: D1PreparedStatement[] = []
+      for (const r0 of rows.results) {
+        told.push(c.db.prepare(`DELETE FROM notifications WHERE source_kind = 'lms_approval_course' AND source_id = ?`).bind(String(r0.id)))
+        told.push(...await tellApprovers(c, 'course', String(r0.id), r0.name))
+      }
+      if (told.length) await c.db.batch(told)
+    }
+    return ok({ added: ids.length, approval_status: pendingCourse ? 'pending' : null })
   })
 
   /* Take a course off the list. Nothing in it is deleted; adding it again brings it all back. */
@@ -334,19 +357,19 @@ export function registerLMS(r: Router) {
     const [units, lessons, hw, quizzes, roll, days, lay] = await c.db.batch([
       c.db.prepare(`SELECT id, title, description, sequence, starts_on, ends_on, is_active, parent_unit_id FROM syllabus_units WHERE class_subject_id = ? ORDER BY sequence, created_at`).bind(co.class_subject_id),
       c.db.prepare(`SELECT l.id, l.unit_id, l.section_id, l.title, l.kind, l.body, l.file_id, f.original_name AS file_name, f.size_bytes AS file_size, f.content_type AS file_type,
-          l.url, l.sequence, l.is_published, l.created_at, l.day, l.publish_at, l.duration_minutes, COALESCE(l.section, 'resources') AS section, l.is_optional, l.open_now,
+          l.url, l.sequence, l.is_published, l.approval_status, l.approval_note, l.created_at, l.day, l.publish_at, l.duration_minutes, COALESCE(l.section, 'resources') AS section, l.is_optional, l.open_now,
           l.yt_video_id, l.yt_playlist_id, l.yt_channel, l.key_points,
           l.video_id, v.title AS video_title, v.duration_seconds AS video_duration, (v.thumb_key IS NOT NULL) AS video_thumb, v.content_type AS video_type,
           (SELECT count(*) FROM lms_lesson_progress p JOIN enrollments e ON e.student_id = p.student_id AND e.section_id = ? AND e.status = 'active' WHERE p.lesson_id = l.id) AS completed
           FROM lms_lessons l JOIN syllabus_units su ON su.id = l.unit_id LEFT JOIN files f ON f.id = l.file_id LEFT JOIN lms_videos v ON v.id = l.video_id
           WHERE su.class_subject_id = ? AND (l.section_id IS NULL OR l.section_id = ?) ORDER BY l.day IS NULL, l.day, l.sequence, l.created_at`).bind(co.section_id, co.class_subject_id, co.section_id),
-      c.db.prepare(`SELECT h.id, h.kind, h.title, h.instructions, h.assigned_on, h.due_on, CAST(h.max_marks AS REAL) AS max_marks, h.rubric, h.allow_submission, h.lms_unit_id, h.lms_sequence, h.lms_day, h.lms_pass_percent,
+      c.db.prepare(`SELECT h.id, h.kind, h.title, h.instructions, h.assigned_on, h.due_on, CAST(h.max_marks AS REAL) AS max_marks, h.rubric, h.allow_submission, h.lms_unit_id, h.lms_sequence, h.lms_day, h.lms_pass_percent, h.approval_status, h.approval_note,
           (SELECT count(*) FROM homework_submissions hs WHERE hs.homework_id = h.id AND hs.status IN ('submitted','late','graded')) AS submitted,
           (SELECT count(*) FROM homework_submissions hs WHERE hs.homework_id = h.id AND hs.status IN ('submitted','late')) AS to_mark,
           (SELECT count(*) FROM homework_submissions hs WHERE hs.homework_id = h.id AND hs.status = 'graded') AS graded,
           (SELECT count(*) FROM homework_submissions hs WHERE hs.homework_id = h.id AND hs.returned_at IS NOT NULL) AS returned
           FROM homework h WHERE h.section_id = ? AND h.class_subject_id = ? ORDER BY h.assigned_on DESC, h.created_at DESC`).bind(co.section_id, co.class_subject_id),
-      c.db.prepare(`SELECT t.id, t.title, t.instructions, t.status, t.opens_at, t.closes_at, t.duration_minutes, t.max_attempts, t.lms_unit_id, t.lms_sequence, t.lms_day, t.lms_pass_percent,
+      c.db.prepare(`SELECT t.id, t.title, t.instructions, t.status, t.opens_at, t.closes_at, t.duration_minutes, t.max_attempts, t.lms_unit_id, t.lms_sequence, t.lms_day, t.lms_pass_percent, t.approval_status, t.approval_note,
           (SELECT count(*) FROM online_test_questions q WHERE q.test_id = t.id) AS questions,
           (SELECT count(DISTINCT a.student_id) FROM online_test_attempts a WHERE a.test_id = t.id AND a.status IN ('submitted','graded','timed_out')) AS attempted
           FROM online_tests t WHERE t.section_id = ? AND t.class_subject_id = ? ORDER BY t.created_at DESC`).bind(co.section_id, co.class_subject_id),
@@ -617,8 +640,11 @@ export function registerLMS(r: Router) {
           COALESCE((SELECT max(lms_sequence) FROM online_tests WHERE lms_unit_id = ?), 0)) + 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, institutionId(c), u.id, sectionId, title.slice(0, 200), f.kind, f.body, f.fileId, f.url, u.id, u.id, u.id, published, c.id.userId, t, t, f.day, f.publishAt, f.videoId, f.minutes, f.section, f.optional,
         f.ytVideo, f.ytList, f.ytChannel, f.keyPoints)]
+    /* A class or subject teacher's lesson waits for the principal: hidden and untold until approved (lms_approval.ts). */
+    const pending = needsApproval(s)
+    if (pending) stmts.push(markPending(c, 'lesson', id), ...await tellApprovers(c, 'lesson', id, title.slice(0, 200)))
     /* A scheduled lesson is announced by nobody: the child finds it on the day. */
-    if (published && (!f.publishAt || f.publishAt <= t)) {
+    else if (published && (!f.publishAt || f.publishAt <= t)) {
       const secs = sectionId ? [sectionId] : (await c.db.prepare(`SELECT id FROM sections WHERE class_id = ?`).bind(u.class_id).all<{ id: string }>()).results.map((x) => x.id)
       const kids: string[] = []
       for (const sec of secs) if (reachesSection(s, sec)) kids.push(...await sectionRoll(c, sec))
@@ -627,7 +653,7 @@ export function registerLMS(r: Router) {
     }
     await c.db.batch(stmts)
     if (b.open_now === true) await c.db.prepare(`UPDATE lms_lessons SET open_now = 1 WHERE id = ?`).bind(id).run()
-    return ok({ id })
+    return ok({ id, approval_status: pending ? 'pending' : null })
   })
 
   async function lessonInReach(c: Ctx, s: Scope, id: string) {
@@ -660,7 +686,9 @@ export function registerLMS(r: Router) {
         typeof b.sequence === 'number' ? Math.trunc(b.sequence) : null, f.minutes, b.section === undefined ? null : f.section, typeof b.is_optional === 'boolean' ? f.optional : null,
         f.ytVideo, f.ytList, f.ytChannel, b.key_points === undefined ? 0 : 1, f.keyPoints, now(), l.id).run()
     if (typeof b.open_now === 'boolean') await c.db.prepare(`UPDATE lms_lessons SET open_now = ? WHERE id = ?`).bind(b.open_now ? 1 : 0, l.id).run()
-    return ok({ id: l.id })
+    /* Editing a rejected lesson sends it back to the principal. */
+    const resubmitted = await resubmitIfRejected(c, 'lesson', l.id)
+    return ok({ id: l.id, resubmitted })
   })
 
   /* Publish, unpublish or schedule a source without resending all of it. */
@@ -747,12 +775,18 @@ export function registerLMS(r: Router) {
       stmts.push(c.db.prepare(`INSERT INTO homework_attachments (id, institution_id, homework_id, file_id) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM files WHERE id = ? AND deleted_at IS NULL)`)
         .bind(uuid(), inst, id, f, f))
     }
+    /* A class or subject teacher's assignment waits for the principal: nobody is told until it is approved. */
+    if (needsApproval(s)) {
+      stmts.push(markPending(c, 'assignment', id), ...await tellApprovers(c, 'assignment', id, title.slice(0, 200)))
+      await c.db.batch(stmts)
+      return ok({ id, told: 0, approval_status: 'pending' })
+    }
     const kids = await sectionRoll(c, co.section_id)
     const label = kind === 'classwork' ? 'Classwork' : 'Assignment'
     stmts.push(...notifyMany(c, await recipients(c, kids, 'students'), 'homework', `${label} set in ${co.subject}`, `${title}${due ? `, due ${due}` : ''}`, '/go/e_learning_resource_hub', 'homework', id))
     stmts.push(...notifyMany(c, await recipients(c, kids, 'parents'), 'homework', `${label} set in ${co.subject}`, `${title}${due ? `, due ${due}` : ''}`, '/go/homework', 'homework', id))
     await c.db.batch(stmts)
-    return ok({ id, told: kids.length })
+    return ok({ id, told: kids.length, approval_status: null })
   })
 
   /* The gradebook for one assignment: every child on the roll, with or without work. */
@@ -865,7 +899,9 @@ export function registerLMS(r: Router) {
     if (!sets.length) throw badRequest('nothing to change')
     sets.push('updated_at = ?'); args.push(now())
     await c.db.prepare(`UPDATE homework SET ${sets.join(', ')} WHERE id = ?`).bind(...args, h.id).run()
-    return ok({ id: h.id, updated: true })
+    /* Editing a rejected assignment sends it back to the principal. */
+    const resubmitted = await resubmitIfRejected(c, 'assignment', h.id)
+    return ok({ id: h.id, updated: true, resubmitted })
   })
 
   /* Withdraw an assignment set by mistake. Once a child has handed work in, the record stays: close it instead. */
@@ -964,12 +1000,15 @@ export function registerLMS(r: Router) {
       stmts.push(c.db.prepare(`INSERT INTO online_test_questions (id, institution_id, test_id, question_id, sequence, marks, negative_marks) VALUES (?, ?, ?, ?, ?, ?, '0')`)
         .bind(uuid(), inst, testId, qid, i + 1, String(m)))
     })
-    if (publish) {
+    /* A class or subject teacher's quiz waits for the principal: nobody is told until it is approved. */
+    const pending = needsApproval(s)
+    if (pending) stmts.push(markPending(c, 'quiz', testId), ...await tellApprovers(c, 'quiz', testId, title.slice(0, 200)))
+    else if (publish) {
       const kids = await sectionRoll(c, co.section_id)
       stmts.push(...notifyMany(c, await recipients(c, kids, 'students'), 'quiz', `New quiz in ${co.subject}`, `${title}${dur ? `, ${dur} minutes` : ''}`, '/go/e_learning_resource_hub', 'quiz', testId))
     }
     await c.db.batch(stmts)
-    return ok({ id: testId, questions: qs.length })
+    return ok({ id: testId, questions: qs.length, approval_status: pending ? 'pending' : null })
   })
 
   /* Fix a quiz: title, instructions, window and time limit any time; the questions only while nobody has started it. */
@@ -1027,7 +1066,9 @@ export function registerLMS(r: Router) {
     sets.push('updated_at = ?'); args.push(now())
     stmts.unshift(c.db.prepare(`UPDATE online_tests SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id))
     await c.db.batch(stmts)
-    return ok({ id, updated: true })
+    /* Editing a rejected quiz sends it back to the principal. */
+    const resubmitted = await resubmitIfRejected(c, 'quiz', id)
+    return ok({ id, updated: true, resubmitted })
   })
 
   /* Withdraw a quiz nobody has started. One with attempts is closed, not deleted. */

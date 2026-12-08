@@ -63,7 +63,7 @@ export async function studentSnapshot(db: D1Database, sid: string, since: string
       const hs = await rows<{ title: string; status: string | null }>(db,
         `SELECT h.title, hs.status FROM homework h
            LEFT JOIN homework_submissions hs ON hs.homework_id = h.id AND hs.student_id = ?
-          WHERE h.section_id = ? AND h.is_published = 1 AND h.assigned_on >= ? ORDER BY h.assigned_on DESC LIMIT 40`, sid, st.section_id, since)
+          WHERE h.section_id = ? AND h.is_published = 1 AND h.approval_status IS NULL AND h.assigned_on >= ? ORDER BY h.assigned_on DESC LIMIT 40`, sid, st.section_id, since)
       const done = (s: string | null) => s !== null && s !== 'pending'
       return { assigned: hs.length, submitted: hs.filter((h) => done(h.status)).length,
         pending_titles: hs.filter((h) => !done(h.status)).slice(0, 5).map((h) => h.title) }

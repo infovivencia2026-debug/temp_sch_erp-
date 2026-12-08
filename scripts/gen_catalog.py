@@ -157,6 +157,9 @@ FEATURE_SLUG_OVERRIDE = {
     # take_attendance_whole_school and orphan them.
     "Take attendance (whole school)": "take_attendance_school",
     # Owner renames (2026-10-03), keys kept: grants and links key on the old slugs.
+    # Owner rename (2026-12-07), key kept: grants key on courses.
+    "LMS course": "courses",
+    "My LMS courses": "lms_study_material_upload",
     "My students": "student_details",
     # Owner rename (2026-10-19), key kept.
     "Complaints": "grievances",

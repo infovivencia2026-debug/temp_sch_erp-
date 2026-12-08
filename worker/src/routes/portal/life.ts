@@ -414,7 +414,7 @@ async function getStudentDiary(c: Ctx) {
             FROM homework hw
             LEFT JOIN class_subjects cs ON cs.id = hw.class_subject_id
             LEFT JOIN subjects sub ON sub.id = cs.subject_id
-           WHERE hw.section_id = ? AND hw.is_published = 1 AND hw.due_on BETWEEN ? AND ?
+           WHERE hw.section_id = ? AND hw.is_published = 1 AND hw.approval_status IS NULL AND hw.due_on BETWEEN ? AND ?
           UNION ALL
           SELECT es.exam_date, 'exam', ex.name || ' · ' || sub.name,
                  ${cws(' · ', "CASE WHEN es.duration_minutes IS NOT NULL THEN es.duration_minutes || ' min' END", "'max ' || es.max_marks")},

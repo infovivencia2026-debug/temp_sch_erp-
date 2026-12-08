@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, ArchiveRestore, CalendarClock, ChevronLeft, ChevronRight, Eye, EyeOff, FolderInput, GripVertical, MoreHorizontal, Pencil, Plus, Trash2, Unlock, Users, X,
@@ -10,8 +11,8 @@ import { useOptimisticMutation } from '@/lib/optimistic'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea } from '@/components/ui'
 import { VideoPick, VideoUpload } from './VideoLibrary'
 import {
-  FilePick, KIND_LABEL, KindChip, KindIcon, LessonContent, NotesEditor, ProgressRing, SECTIONS, SECTION_LABEL, TypeCounts, dateRange, dayTitle, fmtWhen, moduleItems, sourceMeta,
-  type ItemType, type Lesson, type Placed, type RubricRow, type Section, type SourceKind, type Unit,
+  ApprovalBadge, FilePick, KIND_LABEL, KindChip, KindIcon, LessonContent, NotesEditor, ProgressRing, SECTIONS, SECTION_LABEL, TypeCounts, dateRange, dayTitle, fmtWhen, moduleItems, sourceMeta,
+  type Approvable, type ItemType, type Lesson, type Placed, type RubricRow, type Section, type SourceKind, type Unit,
 } from '../learning/lms-shared'
 import { AssignmentForm, LAYOUTS, QuizForm, type Layout } from './TeacherLMS'
 
@@ -26,11 +27,11 @@ import { AssignmentForm, LAYOUTS, QuizForm, type Layout } from './TeacherLMS'
    next day opens when this one is done; the teacher can switch a course to
    open, and can open a day early for one child from the Progress grid. */
 
-export interface TAssignment extends Placed {
+export interface TAssignment extends Placed, Approvable {
   kind: string; instructions?: string | null; assigned_on: string; due_on?: string | null; max_marks?: number | null
   rubric: RubricRow[] | null; submitted: number; to_mark: number; graded: number; returned: number
 }
-export interface TQuiz extends Placed { status: string; duration_minutes?: number | null; closes_at?: string | null; questions: number; attempted: number }
+export interface TQuiz extends Placed, Approvable { status: string; duration_minutes?: number | null; closes_at?: string | null; questions: number; attempted: number }
 export interface CourseDetail {
   course: { section_id: string; section_name: string; class_name: string; class_subject_id: string; subject: string }
   roll: number; today: string; units: Unit[]; assignments: TAssignment[]; quizzes: TQuiz[]
@@ -224,9 +225,8 @@ function ModuleList({ d, qkey, onOpen }: { d: CourseDetail; qkey: unknown[]; onO
   const byId = new Map(tops.map((u) => [u.id, u]))
   return (
     <div className="space-y-3">
-      <p className="text-[13px] text-muted-foreground">Videos unlock in order.</p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[14px] text-muted-foreground">{tops.length ? `${tops.length} module${tops.length === 1 ? '' : 's'}, in the order the class takes them.` : 'No modules yet.'}</p>
+        <p className="text-[14px] text-muted-foreground">{tops.length ? `${tops.length} module${tops.length === 1 ? '' : 's'}, in the order the class takes them. Videos unlock in order.` : 'No modules yet. Videos unlock in order.'}</p>
         <Button onClick={() => setAdding(!adding)}>{adding ? <><X className="h-4 w-4" /> Close</> : <><Plus className="h-4 w-4" /> New module</>}</Button>
       </div>
       {adding && <Card><ModuleForm d={d} done={() => { setAdding(false); qc.invalidateQueries({ queryKey: qkey }) }} /></Card>}
@@ -326,7 +326,7 @@ function ModuleForm({ d, u, parent, done }: { d: CourseDetail; u?: Unit; parent?
   return (
     <div className="space-y-3 px-[var(--card-pad)] py-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={parent ? 'Sub-module title' : 'Module title'}><Input value={title} onChange={setTitle} placeholder={parent ? 'For example: Fraction puzzles' : 'For example: Fractions'} /></Field>
+        <Field label={parent ? 'Sub-module title' : 'Module title'} required><Input value={title} onChange={setTitle} placeholder={parent ? 'For example: Fraction puzzles' : 'For example: Fractions'} /></Field>
         <Field label="Short description" hint="Optional. One line on what it covers."><Input value={desc} onChange={setDesc} /></Field>
         <Field label="Starts on" hint="Optional."><Input type="date" value={from} onChange={setFrom} /></Field>
         <Field label="Ends on" hint="Optional."><Input type="date" value={to} onChange={setTo} /></Field>
@@ -378,7 +378,7 @@ function ModuleView({ d, u, qkey, back, onOpen, onTab, bare, noDays }: { d: Cour
   }
   return (
     <div className="space-y-4">
-      {!bare && <div><Button variant="ghost" onClick={back}><ChevronLeft className="h-4 w-4" /> {parent ? parent.title : 'All modules'}</Button></div>}
+      {!bare && <HeadSlot><Button variant="secondary" onClick={back}><ChevronLeft className="h-4 w-4" /> {parent ? parent.title : 'All modules'}</Button></HeadSlot>}
       {!bare && <Card>
         {editing === 'module' ? <ModuleForm d={d} u={u} done={() => { setEditing(null); refresh() }} /> : (
           <div className="flex flex-wrap items-start gap-3 px-[var(--card-pad)] py-4">
@@ -564,7 +564,7 @@ function AttachExisting({ d, u, day, done }: { d: CourseDetail; u: Unit; day: nu
   })
   return (
     <div className="flex flex-wrap items-end gap-3 p-3">
-      <div className="w-full sm:w-80"><Field label="Assignment or quiz"><Select value={pick} onChange={setPick} placeholder="Choose one" options={opts} /></Field></div>
+      <div className="w-full sm:w-80"><Field label="Assignment or quiz" required><Select value={pick} onChange={setPick} placeholder="Choose one" options={opts} /></Field></div>
       <div className="w-full sm:w-40"><Field label="Pass mark, %" hint="Empty: handing in is enough."><Input type="number" value={pass} onChange={setPass} /></Field></div>
       <Button disabled={!pick} pending={save.isPending} onClick={() => save.mutate()}>Add to this day</Button>
       <FormNotice error={save.error} />
@@ -647,7 +647,7 @@ function SourceForm({ kind: kind0, u, d, day: day0, section: section0, lesson, d
   return (
     <div className="space-y-4 p-3 sm:p-4">
       <p className="text-[14px] font-semibold">{lesson ? `Edit: ${lesson.title}` : ADD_TITLE[kind]}</p>
-      <Field label="Title"><Input value={title} onChange={setTitle} /></Field>
+      <Field label="Title" required><Input value={title} onChange={setTitle} /></Field>
       {kind === 'video' && (
         <div className="space-y-3">
           <div className="inline-flex max-w-full flex-wrap gap-1 rounded-md border bg-muted p-1" role="radiogroup" aria-label="Where the video comes from">
@@ -655,13 +655,13 @@ function SourceForm({ kind: kind0, u, d, day: day0, section: section0, lesson, d
               <button key={v} type="button" role="radio" aria-checked={vsrc === v} onClick={() => setVsrc(v)} className={`min-h-10 rounded px-3 text-[14px] ${vsrc === v ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'}`}>{lab}</button>
             ))}
           </div>
-          {vsrc === 'library' && <Field label="Video"><VideoPick value={video} onChange={setVideo} /></Field>}
+          {vsrc === 'library' && <Field label="Video" required><VideoPick value={video} onChange={setVideo} /></Field>}
           {vsrc === 'upload' && <VideoUpload onUploaded={(id, t) => { setVideo(id); if (!title.trim()) setTitle(t); setVsrc('library') }} />}
-          {vsrc === 'link' && <Field label="Video address" hint="YouTube/Vimeo play here; others open a new tab."><Input value={url} onChange={setUrl} placeholder="https://www.youtube.com/watch?v=…" /></Field>}
+          {vsrc === 'link' && <Field label="Video address" required hint="YouTube/Vimeo play here; others open a new tab."><Input value={url} onChange={setUrl} placeholder="https://www.youtube.com/watch?v=…" /></Field>}
         </div>
       )}
-      {kind === 'text' && <Field label="Notes"><NotesEditor value={body} onChange={setBody} /></Field>}
-      {kind === 'link' && <Field label="Address"><Input value={url} onChange={setUrl} placeholder="https://" /></Field>}
+      {kind === 'text' && <Field label="Notes" required><NotesEditor value={body} onChange={setBody} /></Field>}
+      {kind === 'link' && <Field label="Address" required><Input value={url} onChange={setUrl} placeholder="https://" /></Field>}
       {fileKind && (
         <div className="space-y-2">
           <FilePick purpose="study_material" accept={ACCEPT[kind]} onDone={setFile} label={file ? 'Replace the file' : kind === 'image' ? 'Upload an image' : kind === 'audio' ? 'Upload a recording' : 'Upload the file'} />
@@ -690,8 +690,8 @@ function SourceForm({ kind: kind0, u, d, day: day0, section: section0, lesson, d
           { value: 'now', label: 'Unlocked now: open straight away' },
         ]} />
       </Field>
-      <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={optional} onChange={(e) => setOptional(e.target.checked)} /> Optional: the next day can open without it</label>
-      {!lesson && <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} /> Only this section (otherwise every section of the class)</label>}
+      <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={optional} onChange={(e) => setOptional(e.target.checked)} /> Not compulsory: students can go to the next day without watching this</label>
+      {!lesson && <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} /> Only for {d.course.section_name ? `Section ${d.course.section_name}` : 'this section'} (leave unticked to give it to all sections of this class)</label>}
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={!ready || (publish === 'schedule' && !when)} pending={save.isPending} onClick={() => save.mutate()}>{lesson ? 'Save' : publish === 'draft' ? 'Save as draft' : publish === 'schedule' ? 'Schedule' : 'Publish'}</Button>
         <Button variant="secondary" onClick={done}>Cancel</Button>
@@ -780,15 +780,15 @@ function ItemRow({ d, u, it, arrows, refresh, onTab }: { d: CourseDetail; u: Uni
   if (it.type === 'lesson') {
     const l = it.lesson!
     meta = <>{KIND_LABEL[l.kind]}{sourceMeta(l) ? ` · ${sourceMeta(l)}` : ''}{l.is_optional ? ' · optional' : ''}</>
-    right = <><StateBadge l={l} /><span className="hidden text-[13px] text-muted-foreground sm:inline">{l.completed ?? 0}/{d.roll} done</span></>
+    right = <><ApprovalBadge a={l} /><StateBadge l={l} /><span className="hidden text-[13px] text-muted-foreground sm:inline">{l.completed ?? 0}/{d.roll} done</span></>
   } else if (it.type === 'assignment') {
     const a = d.assignments.find((x) => x.id === it.id)!
     meta = <>Assignment{a.due_on ? ` · due ${a.due_on}` : ''}{a.lms_pass_percent ? ` · pass ${a.lms_pass_percent}%` : ''}</>
-    right = <><span className="hidden text-[13px] text-muted-foreground sm:inline">{a.submitted}/{d.roll} handed in</span>{a.to_mark > 0 && <Badge tone="warning">{a.to_mark} to mark</Badge>}</>
+    right = <><ApprovalBadge a={a} /><span className="hidden text-[13px] text-muted-foreground sm:inline">{a.submitted}/{d.roll} handed in</span>{a.to_mark > 0 && <Badge tone="warning">{a.to_mark} to mark</Badge>}</>
   } else {
     const q = d.quizzes.find((x) => x.id === it.id)!
     meta = <>Quiz · {q.questions} question{q.questions === 1 ? '' : 's'}{q.duration_minutes ? ` · ${q.duration_minutes} min` : ''}{q.lms_pass_percent ? ` · pass ${q.lms_pass_percent}%` : ''}</>
-    right = <><Badge tone={q.status === 'published' ? 'success' : 'neutral'}>{q.status === 'published' ? 'Open' : q.status === 'closed' ? 'Closed' : 'Draft'}</Badge><span className="hidden text-[13px] text-muted-foreground sm:inline">{q.attempted}/{d.roll} taken</span></>
+    right = <><ApprovalBadge a={q} /><Badge tone={q.status === 'published' ? 'success' : 'neutral'}>{q.status === 'published' ? 'Open' : q.status === 'closed' ? 'Closed' : 'Draft'}</Badge><span className="hidden text-[13px] text-muted-foreground sm:inline">{q.attempted}/{d.roll} taken</span></>
   }
   return (
     <div>
@@ -1086,4 +1086,12 @@ export function CourseProgress({ d }: { d: CourseDetail }) {
       <FormNotice error={unlock.error} />
     </Card>
   )
+}
+
+/* The module's back button sits in the course header row, beside All courses
+   (owner, 2026-12-08). Falls back to its own line if the header is not there. */
+function HeadSlot({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  useEffect(() => { setEl(document.getElementById('lms-head-slot')) }, [])
+  return el ? createPortal(children, el) : <div>{children}</div>
 }
