@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Paperclip, Reply, ReplyAll, RotateCw, Settings, Star } from 'lucide-react'
+import { Paperclip, Reply, ReplyAll, RotateCw, Star } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useOptimisticMutation } from '@/lib/optimistic'
 import type { MailConnection, MailFolder, MailMessage, MailPage, MailPerson, MailSummary } from '@shared/api/feature_inbox'
@@ -9,8 +9,6 @@ import {
   Input, Loading, Textarea, TAB_BAR_FILL, tabClass,
 } from '@/components/ui'
 import { cn, formatDate, formatDateTime } from '@/lib/utils'
-import { useToast } from '@/components/Toast'
-import { buzz } from '@/lib/haptics'
 import { useLocation } from 'react-router-dom'
 import { useSession } from '@/lib/session'
 import { staffLayoutOn } from '@/lib/staff-layout'
@@ -136,7 +134,6 @@ export default function Inbox() {
   const actions = (
     <div className="flex shrink-0 items-center gap-2">
       <ReloadMail />
-      <MailboxSettings />
       <Button onClick={() => setDraft({ to: '', cc: '', subject: '', text: '' })} disabled={!canSend}>Write</Button>
     </div>
   )
@@ -374,38 +371,6 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
   )
 }
 
-/* The person's own mailbox on the school's mail server: once connected, mail
-   is sent through it as them, and old mail can be copied in. Hidden until the
-   office has set the server. Everything about it sits behind one settings
-   button in the page head; the list itself stays clear. */
-function useConnection() {
-  const qc = useQueryClient()
-  const conn = useQuery({
-    queryKey: ['mail', 'connection'],
-    queryFn: () => api.call('GET /comms/mail/connection'),
-    refetchInterval: (q) => (q.state.data && (q.state.data.import.state === 'queued' || q.state.data.import.state === 'running') ? 3000 : false),
-  })
-  // Copied mail shows in the list as soon as the copy finishes.
-  const state = conn.data?.import.state
-  const was = useRef(state)
-  useEffect(() => {
-    if (was.current && was.current !== 'done' && state === 'done') qc.invalidateQueries({ queryKey: ['mail', 'list'] })
-    was.current = state
-  }, [state, qc])
-  /* New mail on the school's server comes in by itself (owner, 2026-10-28:
-     no Import button): once each time Mail opens, when connected and no copy
-     is already running. It carries on from where the last copy stopped. */
-  const fetched = useRef(false)
-  useEffect(() => {
-    const d = conn.data
-    if (fetched.current || !d?.connected || d.import.state === 'queued' || d.import.state === 'running') return
-    fetched.current = true
-    api.call('POST /comms/mail/connection/import').then((v) => qc.setQueryData(['mail', 'connection'], v)).catch(() => {})
-  }, [conn.data, qc])
-  const c = conn.data
-  return c && (c.server_ready || c.connected) ? c : null
-}
-
 /* Reload (owner, 2026-10-30): a connected mailbox first copies new mail from the
    school's mail server, then the lists and the open message are read again. */
 function ReloadMail() {
@@ -426,61 +391,3 @@ function ReloadMail() {
   )
 }
 
-function MailboxSettings() {
-  const c = useConnection()
-  const [open, setOpen] = useState(false)
-  if (!c) return null
-  return (
-    <>
-      <Button variant="ghost" title="Mailbox settings" ariaHasPopup="dialog" onClick={() => setOpen(true)}><Settings className="h-4 w-4" /></Button>
-      {open && <ConnectDialog c={c} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-function ConnectDialog({ c, onClose }: { c: MailConnection; onClose: () => void }) {
-  const qc = useQueryClient()
-  const toast = useToast()
-  const [password, setPassword] = useState('')
-  const [tested, setTested] = useState(false)
-  const test = useMutation({
-    mutationFn: () => api.call('POST /comms/mail/connection/test', { body: password ? { password } : {} }),
-    onSuccess: () => setTested(true),
-    onMutate: () => setTested(false),
-  })
-  const save = useMutation({
-    mutationFn: () => api.call('PUT /comms/mail/connection', { body: { password } }),
-    onSuccess: (v) => {
-      qc.setQueryData(['mail', 'connection'], v); buzz('tap'); toast.ok('Mailbox connected'); onClose()
-      // Mail already on the server comes in straight away.
-      api.call('POST /comms/mail/connection/import').then((n) => qc.setQueryData(['mail', 'connection'], n)).catch(() => {})
-    },
-  })
-  return (
-    <Dialog
-      onClose={onClose}
-      title={c.connected ? 'Your mailbox' : 'Connect your mailbox'}
-      description="Sign in once with your mailbox password. Only you can see it."
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="secondary" pending={test.isPending} needsNetwork disabled={!password && !c.connected} onClick={() => test.mutate()}>Test</Button>
-          <Button pending={save.isPending} needsNetwork disabled={!password} onClick={() => save.mutate()}>Save</Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label="Address"><Input value={c.address ?? ''} onChange={() => {}} disabled /></Field>
-        <Field label={c.connected ? 'New password' : 'Mailbox password'} hint={c.connected ? 'Leave empty and press Test to check the saved one.' : undefined}>
-          <Input value={password} onChange={(v) => { setPassword(v); setTested(false) }} type="password" autoComplete="current-password" />
-        </Field>
-        <FormNotice error={test.error ?? save.error} ok={tested ? 'Signed in to the mail server.' : undefined} />
-        {c.connected && (
-          <div className="border-t pt-3">
-            <Badge tone="success">Connected</Badge>
-          </div>
-        )}
-      </div>
-    </Dialog>
-  )
-}
