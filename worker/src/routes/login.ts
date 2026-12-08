@@ -2,7 +2,7 @@ import type { Env } from '../env'
 import { now } from '../env'
 import { DUMMY_HASH, verifyPassword } from '../auth/password'
 import { isCodedUsername, isPersonalEmail } from '../services/sign_in_name'
-import { issueSession } from '../auth/session'
+import { currentSession, issueSession } from '../auth/session'
 import { chooserHTML, loginHTML, type Brand, type LoginLang } from '../auth/login-page'
 import { isTelugu } from './admin/msg_templates'
 import { askForCode } from '../pages/mfa'
@@ -158,7 +158,13 @@ export async function loginAt(env: Env, req: Request): Promise<Response> {
   const site = await siteOf(env, hostOf(req))
   const get = req.method === 'GET'
   if (site.kind === 'school') {
-    if (get) return pageFor(env, { next: safeNext(new URL(req.url).searchParams.get('next')), school: site.school, req })
+    if (get) {
+      /* Still signed in to this school: go back in, not to an empty sign-in form.
+         The app's Back button walks history to /login and looked like a sign-out (owner, 2026-12-08). */
+      const live = await currentSession(env, req).catch(() => null)
+      if (live && live.institution_id === site.school.id) return new Response(null, { status: 302, headers: { location: safeNext(new URL(req.url).searchParams.get('next')), 'cache-control': 'no-store' } })
+      return pageFor(env, { next: safeNext(new URL(req.url).searchParams.get('next')), school: site.school, req })
+    }
     return login(env, req, site.school)
   }
   if (site.kind === 'chooser') return chooseSchool(env, req)
