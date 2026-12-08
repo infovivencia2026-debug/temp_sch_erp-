@@ -25,6 +25,8 @@ import { consumeDeadLetters } from './services/dead_letters'
 import { normalizeRequest, originRefused } from './origin'
 import { PLATFORM_SCOPE, bumpVersion, watchAuthWrites } from './idcache'
 import { recordLiveChange } from './live_changes'
+import { pushOnce } from './services/messaging'
+import { pushConfigured } from './services/push'
 
 export { LiveHub } from './services/live'
 
@@ -118,6 +120,12 @@ export default {
              touched on its next live poll (live_changes.ts, Yajur 2026-10-27). */
           const t = tx as TenantSession | null
           if (w && t) await recordLiveChange(t.db, w.tables())
+          /* A bell notice was just written: its phone push goes now, not on the
+             next once-a-minute pump (Yajur, 2026-12-08). */
+          if (w && t && ectx && id.institution && pushConfigured(env) && w.tables().includes('notifications')) {
+            const inst = id.institution.id
+            ectx.waitUntil(pushOnce(env, t.db, inst).catch((e) => console.warn('push: instant', e)))
+          }
         }
         return (tx as TenantSession | null)?.finish(res) ?? res
       }

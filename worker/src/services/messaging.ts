@@ -1056,9 +1056,22 @@ const PUSH_FRESHNESS_MS = 24 * 3600_000
 
 export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<void> {
   if (!pushConfigured(env)) return
-  const rows = (await db.prepare(`SELECT id, user_id, kind, title, body, link, created_at, source_kind, source_id FROM notifications
+  const found = (await db.prepare(`SELECT id, user_id, kind, title, body, link, created_at, source_kind, source_id FROM notifications
       WHERE pushed_at IS NULL ORDER BY created_at LIMIT 200`)
     .all<{ id: string; user_id: string; kind: string; title: string; body: string | null; link: string | null; created_at: string; source_kind: string | null; source_id: string | null }>()).results
+  if (!found.length) return
+  /* CLAIMED BEFORE SENT. The pump now also runs straight after a write
+     (index.ts), so two passes can meet; only the rows this pass marks first are
+     its own, and nobody's phone buzzes twice. */
+  const claimAt = new Date().toISOString()
+  const mine = new Set<string>()
+  for (let i = 0; i < found.length; i += 90) {
+    const part = found.slice(i, i + 90).map((r) => r.id)
+    const got = (await db.prepare(`UPDATE notifications SET pushed_at = ? WHERE pushed_at IS NULL AND id IN (SELECT value FROM json_each(?)) RETURNING id`)
+      .bind(claimAt, JSON.stringify(part)).all<{ id: string }>()).results
+    for (const g of got) mine.add(g.id)
+  }
+  const rows = found.filter((r) => mine.has(r.id))
   if (!rows.length) return
   const users = [...new Set(rows.map((r) => r.user_id))]
   const tokens = new Map<string, string[]>()
