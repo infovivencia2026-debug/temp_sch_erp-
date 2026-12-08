@@ -89,8 +89,16 @@ async function routeOf(env: Env, rcpt: string) {
   const inst = await institutionById(env, dom.institution_id)
   if (!inst || inst.status === 'suspended') return { reject: 'Mailbox unavailable' } as const
   const db = tenantDb(env, inst)
-  const box = await db.prepare(`SELECT ma.user_id, ma.status FROM mail_addresses ma JOIN users u ON u.id = ma.user_id
+  let box = await db.prepare(`SELECT ma.user_id, ma.status FROM mail_addresses ma JOIN users u ON u.id = ma.user_id
       WHERE ma.address = ? AND u.status = 'active'`).bind(address).first<{ user_id: string; status: string }>()
+  /* An extra address delivered to someone's existing inbox (e.g. a shared
+     account login). Only schools that made the mail_aliases table have any. */
+  if (!box) {
+    try {
+      box = await db.prepare(`SELECT ma.user_id, ma.status FROM mail_aliases al JOIN mail_addresses ma ON ma.user_id = al.user_id
+          JOIN users u ON u.id = ma.user_id WHERE al.address = ? AND u.status = 'active'`).bind(address).first<{ user_id: string; status: string }>()
+    } catch { box = null }
+  }
   if (!box || box.status !== 'active') return { reject: 'No such mailbox' } as const
   return { inst, db, user: box.user_id } as const
 }
