@@ -93,15 +93,11 @@ describe('LMS approval', () => {
     expect(JSON.stringify(await mine())).toContain('Office work')
   })
 
-  it('a teacher may add a course to their section; it waits too', async () => {
+  it('a teacher may add a course to their section; it is live at once', async () => {
     const r = await api('teacher', 'POST', '/lms/courses', { subject_name: 'Chess', class_id: IDS.klass, section_ids: [IDS.section] })
     expect(r.status).toBe(200)
-    expect(r.body.approval_status).toBe('pending')
-    const list = JSON.stringify((await raw(kid, 'GET', '/portal/lms/courses')).body)
-    expect(list).not.toContain('Chess')
-    const it0 = (await queue()).items.find((i: { lms_type?: string }) => i.lms_type === 'course')
-    expect(it0).toBeTruthy()
-    expect((await api('admin', 'POST', it0.decide_url.replace('/api/v1', ''), { decision: 'approved' })).status).toBe(200)
+    expect(r.body.approval_status).toBeNull()
+    expect((await queue()).items.find((i: { lms_type?: string }) => i.lms_type === 'course')).toBeFalsy()
     expect(JSON.stringify((await raw(kid, 'GET', '/portal/lms/courses')).body)).toContain('Chess')
   })
 })

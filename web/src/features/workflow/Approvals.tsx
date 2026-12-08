@@ -7,7 +7,7 @@ import { api } from '@/lib/api'
 import { refreshConcessions } from '@/lib/concession-refresh'
 import { useVisibleInterval } from '@/lib/visible'
 import {
-  PageHead, PageBody, Card, CardHeader, CellGrid, Stat,
+  PageHead, PageBody, Card, CardHeader,  
   Badge, Button, Input, SkeletonTiles, ErrorState, EmptyState,
 } from '@/components/ui'
 import { cn, formatPaise } from '@/lib/utils'
@@ -170,13 +170,6 @@ export default function Approvals() {
           </Card>
         ) : (
           <>
-            <CellGrid cols={4}>
-              <Stat label="Waiting" value={d.total} icon={Inbox} />
-              {Object.entries(KINDS).map(([key, k]) => (
-                <Stat key={key} label={k.label} value={d.by_kind[key] ?? 0} icon={k.icon} />
-              ))}
-            </CellGrid>
-
             <Card>
           <CardHeader
             title="Queue"

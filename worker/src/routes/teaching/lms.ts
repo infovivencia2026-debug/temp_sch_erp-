@@ -230,9 +230,9 @@ export function registerLMS(r: Router) {
     const layout = layoutOf(b.layout)
     const ids = Array.isArray(b.section_ids) ? b.section_ids.map((x) => needUUID(x, 'section_ids')) : []
     if (!ids.length) throw badRequest('pick at least one section')
-    /* A class or subject teacher adds a course only to sections they teach, and it waits for the principal (lms_approval.ts). */
+    /* A class or subject teacher adds a course only to sections they teach. It goes live at once: only the material sent to students waits for the principal (owner, 2026-12-08). */
     for (const sec of ids) if (!reachesSection(s, sec)) throw forbidden('that section is not one you teach')
-    const pendingCourse = needsApproval(s)
+    const pendingCourse = false
 
     /* A COURSE THE SCHOOL DOES NOT TEACH (owner, 2026-10-10: "let them
        choose any course make it editable").
