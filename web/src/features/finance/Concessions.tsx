@@ -9,7 +9,7 @@ import {
   Button, ConfirmButton, Select, Input, ErrorState, FormNotice,
 } from '@/components/ui'
 import { StatusPill } from '@/components/NeedsAttention'
-import { useCan } from '@/lib/session'
+import { useCan, useSession } from '@/lib/session'
 import { formatPaise, formatDate, cn } from '@/lib/utils'
 
 /* Concessions and refunds: the two ways money leaves a fee ledger.
@@ -81,6 +81,9 @@ export default function Concessions() {
   const qc = useQueryClient()
   const can = useCan()
   const mayDecide = can('finance.fees.write')
+  /* Only an institution admin approves or refuses (Yajur, 2026-12-08). */
+  const sessionRoles = useSession().user?.roles ?? []
+  const mayApprove = sessionRoles.includes('institution_admin') || sessionRoles.includes('super_admin')
 
   const [status, setStatus] = useState('')
   const [note, setNote] = useState('')
@@ -315,7 +318,7 @@ export default function Concessions() {
                     )}
                   </Td>
                   <Td>
-                    {c.status === 'pending' && mayDecide && (
+                    {c.status === 'pending' && mayApprove && (
                       <span className="flex flex-wrap items-center gap-2">
                         {/* Required on a refusal, and worth writing on an
                             approval — it is what the family is told and what
