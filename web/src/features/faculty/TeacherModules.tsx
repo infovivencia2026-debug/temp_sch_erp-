@@ -689,8 +689,8 @@ function SourceForm({ kind: kind0, u, d, day: day0, section: section0, lesson, d
           { value: 'now', label: 'Unlocked now: open straight away' },
         ]} />
       </Field>
-      <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={optional} onChange={(e) => setOptional(e.target.checked)} /> Optional: the next day can open without it</label>
-      {!lesson && <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} /> Only this section (otherwise every section of the class)</label>}
+      <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={optional} onChange={(e) => setOptional(e.target.checked)} /> Not compulsory: students can go to the next day without watching this</label>
+      {!lesson && <label className="flex min-h-10 items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} /> Only for {d.course.section_name ? `Section ${d.course.section_name}` : 'this section'} (leave unticked to give it to all sections of this class)</label>}
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={!ready || (publish === 'schedule' && !when)} pending={save.isPending} onClick={() => save.mutate()}>{lesson ? 'Save' : publish === 'draft' ? 'Save as draft' : publish === 'schedule' ? 'Schedule' : 'Publish'}</Button>
         <Button variant="secondary" onClick={done}>Cancel</Button>
