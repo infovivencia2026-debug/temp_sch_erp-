@@ -6,7 +6,7 @@ import { useOptimisticMutation } from '@/lib/optimistic'
 import type { MailConnection, MailFolder, MailMessage, MailPage, MailPerson, MailSummary } from '@shared/api/feature_inbox'
 import {
   PageHead, PageBody, Card, Badge, Button, ConfirmButton, Dialog, EmptyState, ErrorState, Field, FormNotice,
-  Input, Loading, Textarea, TAB_BAR_FILL, tabClass,
+  Input, Loading, Select, Textarea, TAB_BAR_FILL, tabClass,
 } from '@/components/ui'
 import { cn, formatDate, formatDateTime } from '@/lib/utils'
 import { useLocation } from 'react-router-dom'
@@ -60,9 +60,12 @@ export default function Inbox() {
   /* Phones keep the mail screen as it was (owner, 2026-10-30). */
   const compact = staffLayoutOn(session, useLocation().pathname.split('/')[1]) && !phone
   const [draft, setDraft] = useState<Draft | null>(null)
+  /* Which address of the inbox is showing: '' is the person's own; the others
+     are extra addresses the office delivers here (e.g. info@). */
+  const [addr, setAddr] = useState('')
 
   const box = useQuery({ queryKey: ['mail', 'box'], queryFn: () => api.call('GET /comms/mail/box') })
-  const query = { folder: folderOf(tab), q: q.trim() || undefined, starred: tab === 'starred' ? true : undefined, limit: 50 }
+  const query = { folder: folderOf(tab), box: addr || undefined, q: q.trim() || undefined, starred: tab === 'starred' ? true : undefined, limit: 50 }
   const page = useQuery({
     queryKey: ['mail', 'list', query],
     queryFn: () => api.call('GET /comms/mail', { query }),
@@ -114,7 +117,7 @@ export default function Inbox() {
   })
 
   const reply = (m: MailMessage, all: boolean) => {
-    const me = box.data?.address ?? ''
+    const me = addr || box.data?.address || ''
     const others = all ? [...m.to, ...m.cc].map((p) => p.address).filter((a) => a !== me && a !== m.from.address) : []
     const quoted = m.text.split('\n').map((l) => '> ' + l).join('\n')
     setDraft({
@@ -165,6 +168,12 @@ export default function Inbox() {
           <EmptyState title="You have no school email address yet." body="The office gives one on Communication > Mail addresses." />
         ) : (
           <div className="space-y-3">
+            {(b.aliases?.length ?? 0) > 0 && (
+              <div className="max-w-sm">
+                <Select value={addr || b.address} onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null) }}
+                  options={[b.address, ...(b.aliases ?? [])].map((a) => ({ value: a, label: a }))} />
+              </div>
+            )}
             {!split && tabs}
             {!canSend && <p className="text-[13px] text-muted-foreground">{b.address} <Badge tone="warning" className="ms-2">Switched off by the office</Badge></p>}
             {/* Messages' layout: the list alone, full width, until a message is
@@ -214,7 +223,7 @@ export default function Inbox() {
           </div>
         )}
       </PageBody>
-      {draft && <Compose draft={draft} from={b.address ?? ''} onClose={() => setDraft(null)} />}
+      {draft && <Compose draft={draft} from={addr || b.address || ''} onClose={() => setDraft(null)} />}
     </>
   )
 }
@@ -343,7 +352,7 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
   const set = (k: keyof Draft) => (v: string) => setD((x) => ({ ...x, [k]: v }))
   const send = useMutation({
     mutationFn: () => api.call('POST /comms/mail/send', {
-      body: { to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: d.text, reply_to_id: d.reply_to_id },
+      body: { to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: d.text, reply_to_id: d.reply_to_id, from },
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['mail'] }); onClose() },
   })

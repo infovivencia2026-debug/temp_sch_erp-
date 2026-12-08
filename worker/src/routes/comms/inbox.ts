@@ -99,6 +99,15 @@ async function signIn(server: MailServer, address: string, password: string): Pr
   }
 }
 
+/** Extra addresses whose mail lands in this person's inbox (mail_aliases). Schools
+    without the table have none. */
+async function aliasesOf(c: Ctx, user: string): Promise<string[]> {
+  try {
+    const r = await c.db.prepare('SELECT address FROM mail_aliases WHERE user_id = ? ORDER BY address').bind(user).all<{ address: string }>()
+    return r.results.map((x) => x.address.toLowerCase())
+  } catch { return [] }
+}
+
 export function registerInbox(r: Router): void {
   r.typed('GET /comms/mail/box', READ, async (c) => {
     const user = owner(c)
@@ -106,7 +115,7 @@ export function registerInbox(r: Router): void {
       c.db.prepare('SELECT address, status FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string; status: 'active' | 'disabled' }>(),
       c.db.prepare(`SELECT COUNT(*) AS n FROM mail_messages WHERE user_id = ? AND folder = 'inbox' AND read_at IS NULL`).bind(user).first<{ n: number }>(),
     ])
-    return { address: box?.address ?? null, status: box?.status ?? null, unread: Number(unread?.n ?? 0) }
+    return { address: box?.address ?? null, status: box?.status ?? null, unread: Number(unread?.n ?? 0), aliases: await aliasesOf(c, user) }
   })
 
   /* "Connect your mailbox": the person's own password for the school's mail
@@ -171,6 +180,23 @@ export function registerInbox(r: Router): void {
     const where = ['user_id = ?', 'folder = ?']
     const args: unknown[] = [user, folder]
     if (sp.get('starred') === 'true') where.push('starred = 1')
+    /* One address of an inbox that has extras: an extra shows what was sent to
+       it (or, in Sent, from it); the person's own address shows the rest. */
+    const boxQ = (sp.get('box') ?? '').trim().toLowerCase()
+    if (boxQ) {
+      const extras = await aliasesOf(c, user)
+      const has = `(to_list LIKE ? ESCAPE '\\' OR cc_list LIKE ? ESCAPE '\\' OR from_address = ?)`
+      const pat = (a: string) => like(`"address":"${a}"`)
+      if (extras.includes(boxQ)) {
+        where.push(folder === 'sent' ? 'from_address = ?' : has)
+        args.push(...(folder === 'sent' ? [boxQ] : [pat(boxQ), pat(boxQ), boxQ]))
+      } else if (extras.length) {
+        for (const a of extras) {
+          where.push(folder === 'sent' ? 'from_address <> ?' : `NOT ${has}`)
+          args.push(...(folder === 'sent' ? [a] : [pat(a), pat(a), a]))
+        }
+      }
+    }
     if (q) {
       where.push(`(subject LIKE ? ESCAPE '\\' OR from_address LIKE ? ESCAPE '\\' OR from_name LIKE ? ESCAPE '\\' OR to_list LIKE ? ESCAPE '\\' OR text_body LIKE ? ESCAPE '\\')`)
       args.push(...Array(5).fill(like(q)))
@@ -270,12 +296,19 @@ export function registerInbox(r: Router): void {
     if (!box) throw new HttpError(409, 'you have no school email address yet. The office gives one on Communication > Mail addresses.', { code: 'no_mail_address' })
     if (box.status !== 'active') throw new HttpError(409, 'your school email address is switched off. Ask the office to switch it on.', { code: 'mail_address_disabled' })
 
+    let fromAddress = box.address
+    if (b.from && String(b.from).toLowerCase() !== box.address.toLowerCase()) {
+      const want = String(b.from).toLowerCase()
+      if (!(await aliasesOf(c, user)).includes(want)) throw badRequest('you cannot send from that address')
+      fromAddress = want
+    }
+
     let parent: Row | null = null
     if (b.reply_to_id) {
       parent = await c.db.prepare('SELECT * FROM mail_messages WHERE id = ? AND user_id = ?').bind(String(b.reply_to_id), user).first<Row>()
       if (!parent) throw notFound('the message being answered was not found')
     }
-    const messageId = newMessageId(domainOf(box.address))
+    const messageId = newMessageId(domainOf(fromAddress))
     const headers: Record<string, string> = { 'Message-ID': angle(messageId) }
     let refs: string[] = []
     if (parent?.message_id) {
@@ -284,7 +317,7 @@ export function registerInbox(r: Router): void {
       headers['References'] = refs.map(angle).join(' ')
     }
 
-    const out = { to: to[0], subject, body: text, dlt: '', mail: { from: box.address, fromName: c.id.fullName, to, cc, headers } }
+    const out = { to: to[0], subject, body: text, dlt: '', mail: { from: fromAddress, fromName: c.id.fullName, to, cc, headers } }
     // A connected mailbox sends through the school's mail server as its owner;
     // otherwise the school's email channel sends with the address in From.
     try {
@@ -307,7 +340,7 @@ export function registerInbox(r: Router): void {
     await c.db.prepare(`INSERT INTO mail_messages (id, user_id, folder, from_address, from_name, to_list, cc_list, subject, snippet, text_body,
         message_id, in_reply_to, references_list, thread_key, read_at, send_status, received_at, created_at)
         VALUES (?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
-      .bind(id, user, box.address, c.id.fullName, list(to), list(cc), subject, snippetOf(text), text, messageId,
+      .bind(id, user, fromAddress, c.id.fullName, list(to), list(cc), subject, snippetOf(text), text, messageId,
         parent?.message_id ?? null, refs.length ? refs.join(' ') : null, parent?.thread_key ?? parent?.message_id ?? messageId, at, at, at).run()
     return reply({ id }, 201)
   })

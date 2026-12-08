@@ -39,6 +39,8 @@ export interface MailboxInfo {
   /** active | disabled; null with no address. */
   status: 'active' | 'disabled' | null
   unread: number
+  /** Extra addresses delivered to this same inbox (e.g. info@), shown as a switch in Mail. */
+  aliases?: string[]
 }
 
 export interface MailPage {
@@ -55,6 +57,8 @@ export interface MailSendInput {
   text: string
   /** The message being answered, from this mailbox. */
   reply_to_id?: string
+  /** Send as one of the inbox's extra addresses instead of the person's own. */
+  from?: string
 }
 
 /** The person's own mailbox on the school's mail server. The password is never sent back. */
@@ -79,7 +83,7 @@ export interface MailImportStatus {
 
 export interface InboxApi {
   'GET /comms/mail/box': { res: MailboxInfo }
-  'GET /comms/mail': { query: { folder?: MailFolder; q?: string; starred?: boolean; limit?: number; offset?: number }; res: MailPage }
+  'GET /comms/mail': { query: { folder?: MailFolder; box?: string; q?: string; starred?: boolean; limit?: number; offset?: number }; res: MailPage }
   'GET /comms/mail/{id}': { res: MailMessage }
   'PATCH /comms/mail/{id}': { body: { read?: boolean; starred?: boolean }; res: Ok }
   'POST /comms/mail/{id}/trash': { res: Ok }
