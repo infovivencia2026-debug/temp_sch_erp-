@@ -1133,7 +1133,8 @@ export function registerStaff(r: Router): void {
                COALESCE(emp.email, '') AS email, COALESCE(emp.phone, '') AS phone,
                COALESCE(emp.school_email, '') AS school_email, COALESCE(eu.phone, emp.phone, '') AS login_phone,
                COALESCE(eu.login_code, '') AS login_code,
-               COALESCE((eu.password_hash IS NOT NULL AND eu.status = 'active'), 0) AS usable
+               COALESCE((eu.password_hash IS NOT NULL AND eu.status = 'active'), 0) AS usable,
+               COALESCE((SELECT group_concat(r.key) FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = emp.user_id), '') AS role_keys
           FROM employees emp
           LEFT JOIN users eu ON eu.id = emp.user_id
           LEFT JOIN designations d ON d.id = emp.designation_id
@@ -1149,6 +1150,7 @@ export function registerStaff(r: Router): void {
         has_login: bool(r.usable), sign_in_as: staffSignIn(String(r.school_email ?? ''), String(r.login_phone ?? '')),
         login_code: String(r.login_code ?? ''),
         email: String(r.email ?? ''), phone: String(r.phone ?? ''), guardians: [],
+        roles: String(r.role_keys ?? '').split(',').filter(Boolean),
       })) })
     }
 

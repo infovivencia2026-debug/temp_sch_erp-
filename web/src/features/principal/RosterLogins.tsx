@@ -87,6 +87,7 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
   const [target, setTarget] = useState('')
   const [needle, setNeedle] = useState('')
   const [status, setStatus] = useState(initialStatus)
+  const [staffWho, setStaffWho] = useState('')
   const [picked, setPicked] = useState<Record<string, true>>({})
   /* Whose portal features are being chosen, if any. */
   const [featuresFor, setFeaturesFor] = useState<Row | null>(null)
@@ -245,6 +246,15 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
   }, [children, kind])
 
   const shown = rows.filter((r) => {
+    /* Whose passwords "Reset all" reaches (Yajur, 2026-12-08). */
+    if (kind === 'staff' && staffWho) {
+      const rk = ((r.child as unknown as { roles?: string[] }).roles ?? [])
+      const admin = rk.includes('institution_admin')
+      const teacher = rk.some((k) => k === 'faculty' || k === 'class_teacher' || k === 'hod')
+      if (staffWho === 'admins' && !admin) return false
+      if (staffWho === 'teachers' && !teacher) return false
+      if (staffWho === 'office' && (admin || teacher)) return false
+    }
     if (status === 'issued' && !r.hasLogin) return false
     if (status === 'not' && r.hasLogin) return false
     const t = needle.trim().toLowerCase()
@@ -469,6 +479,19 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
             { value: 'not', label: 'No login yet' },
           ]}
         />
+        {kind === 'staff' && (
+          <Select
+            value={staffWho}
+            onChange={(v) => { setStaffWho(v); setPicked({}) }}
+            placeholder="Everyone"
+            options={[
+              { value: '', label: 'Everyone' },
+              { value: 'teachers', label: 'Teachers' },
+              { value: 'admins', label: 'Institution admins' },
+              { value: 'office', label: 'Office staff' },
+            ]}
+          />
+        )}
         <Button variant="ghost" disabled={!shown.length} onClick={toggleAll}>
           {allOn ? 'Clear all' : 'Choose all ' + shown.length}
         </Button>
