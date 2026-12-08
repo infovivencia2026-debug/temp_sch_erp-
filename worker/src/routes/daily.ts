@@ -2080,6 +2080,11 @@ async function decideConcession(c: Ctx): Promise<Response> {
   if (req.decision !== 'approved' && req.decision !== 'rejected') throw badRequest('decision must be approved or rejected')
   if (req.decision === 'rejected' && !note) throw badRequest('say why it was refused, it goes on the record and the family is told')
   const status = req.decision
+  /* Only an institution admin decides a concession (Yajur, 2026-12-08);
+     finance raises them but does not approve them. */
+  if (!c.id.roles.includes('institution_admin') && !c.id.platformAdmin) {
+    throw new HttpError(403, 'only an institution admin can approve or refuse a concession', { code: 'admin_only' })
+  }
   const row = await c.db.prepare(`SELECT student_id, application_id, kind, requested_by FROM fee_concessions WHERE id = ? AND status = 'pending'`).bind(cid)
     .first<{ student_id: string | null; application_id: string | null; kind: string; requested_by: string | null }>()
   if (!row) throw new HttpError(404, 'no pending concession with that id', { code: 'not_found' })
