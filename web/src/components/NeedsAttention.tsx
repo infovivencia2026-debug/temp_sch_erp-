@@ -211,7 +211,7 @@ export default function NeedsAttention({ name, afterToday, attentionFirst = fals
           {afterToday && (
             <div className="home-act grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
               <div className="min-w-0">{attn}</div>
-              <section className="rounded-2xl border bg-card p-5 shadow-[var(--elev-1)] xl:mt-3">
+              <section className="rounded-2xl border bg-card p-5 shadow-[var(--elev-1)] xl:mt-12">
                 <h2 className="text-[16px] font-bold tracking-[-0.01em]">Quick actions</h2>
                 <div className="mt-4 grid grid-cols-2 gap-2.5">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-[46px] rounded-xl" />)}</div>
               </section>
@@ -513,7 +513,7 @@ export default function NeedsAttention({ name, afterToday, attentionFirst = fals
             <div className="min-w-0">{items.length > 0 ? attentionBlock : (
               <section className="rounded-2xl border bg-card p-5 text-[14px] text-muted-foreground shadow-[var(--elev-1)]">Nothing needs your attention right now.</section>)}</div>
             {quick.length > 0 && (
-              <section className="rounded-2xl border bg-card p-5 shadow-[var(--elev-1)] xl:mt-3">
+              <section className={cn('rounded-2xl border bg-card p-5 shadow-[var(--elev-1)]', items.length > 0 && 'xl:mt-12')}>
                 <h2 className="text-[16px] font-bold tracking-[-0.01em]">Quick actions</h2>
                 <div className="mt-4 grid grid-cols-2 gap-2.5">
                   {quick.map((q) => (
