@@ -470,28 +470,25 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
             }
           />
         </div>
+        {/* One dropdown: login status, and on Staff also whose (Yajur, 2026-12-08). */}
         <Select
-          value={status}
-          onChange={setStatus}
+          value={staffWho ? 'who:' + staffWho : status}
+          onChange={(v) => {
+            setPicked({})
+            if (v.startsWith('who:')) { setStaffWho(v.slice(4)); setStatus('') } else { setStaffWho(''); setStatus(v) }
+          }}
           placeholder="Any status"
           options={[
+            { value: '', label: kind === 'staff' ? 'Everyone' : 'Any status' },
             { value: 'issued', label: 'Can sign in' },
             { value: 'not', label: 'No login yet' },
+            ...(kind === 'staff' ? [
+              { value: 'who:teachers', label: 'Teachers' },
+              { value: 'who:admins', label: 'Institution admins' },
+              { value: 'who:office', label: 'Office staff' },
+            ] : []),
           ]}
         />
-        {kind === 'staff' && (
-          <Select
-            value={staffWho}
-            onChange={(v) => { setStaffWho(v); setPicked({}) }}
-            placeholder="Everyone"
-            options={[
-              { value: '', label: 'Everyone' },
-              { value: 'teachers', label: 'Teachers' },
-              { value: 'admins', label: 'Institution admins' },
-              { value: 'office', label: 'Office staff' },
-            ]}
-          />
-        )}
         <Button variant="ghost" disabled={!shown.length} onClick={toggleAll}>
           {allOn ? 'Clear all' : 'Choose all ' + shown.length}
         </Button>
