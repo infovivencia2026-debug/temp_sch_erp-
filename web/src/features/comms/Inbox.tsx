@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Paperclip, Reply, ReplyAll, RotateCw, Star } from 'lucide-react'
+import { Paperclip, Reply, ReplyAll, RotateCw, Star, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useOptimisticMutation } from '@/lib/optimistic'
 import type { MailConnection, MailFolder, MailMessage, MailPage, MailPerson, MailSummary } from '@shared/api/feature_inbox'
@@ -135,7 +135,13 @@ export default function Inbox() {
   const canSend = b.status === 'active'
 
   const actions = (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
+      {(b.aliases?.length ?? 0) > 0 && b.address && (
+        <div className="w-56 min-w-0 shrink">
+          <Select value={addr || b.address} onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null) }}
+            options={[b.address, ...(b.aliases ?? [])].map((a) => ({ value: a, label: a }))} />
+        </div>
+      )}
       <ReloadMail />
       <Button onClick={() => setDraft({ to: '', cc: '', subject: '', text: '' })} disabled={!canSend}>Write</Button>
     </div>
@@ -168,12 +174,6 @@ export default function Inbox() {
           <EmptyState title="You have no school email address yet." body="The office gives one on Communication > Mail addresses." />
         ) : (
           <div className="space-y-3">
-            {(b.aliases?.length ?? 0) > 0 && (
-              <div className="max-w-sm">
-                <Select value={addr || b.address} onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null) }}
-                  options={[b.address, ...(b.aliases ?? [])].map((a) => ({ value: a, label: a }))} />
-              </div>
-            )}
             {!split && tabs}
             {!canSend && <p className="text-[13px] text-muted-foreground">{b.address} <Badge tone="warning" className="ms-2">Switched off by the office</Badge></p>}
             {/* Messages' layout: the list alone, full width, until a message is
@@ -350,9 +350,13 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
   const qc = useQueryClient()
   const [d, setD] = useState(draft)
   const set = (k: keyof Draft) => (v: string) => setD((x) => ({ ...x, [k]: v }))
+  const [files, setFiles] = useState<File[]>([])
+  const fileRef = useRef<HTMLInputElement>(null)
+  const tooBig = files.reduce((n, f) => n + f.size, 0) > 15 * 1024 * 1024
   const send = useMutation({
-    mutationFn: () => api.call('POST /comms/mail/send', {
-      body: { to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: d.text, reply_to_id: d.reply_to_id, from },
+    mutationFn: async () => api.call('POST /comms/mail/send', {
+      body: { to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: d.text, reply_to_id: d.reply_to_id, from,
+        attachments: await Promise.all(files.map(async (f) => ({ filename: f.name, content_type: f.type || 'application/octet-stream', data: await toBase64(f) }))) },
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['mail'] }); onClose() },
   })
@@ -365,7 +369,7 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button pending={send.isPending} needsNetwork disabled={!addresses(d.to).length} onClick={() => send.mutate()}>Send</Button>
+          <Button pending={send.isPending} needsNetwork disabled={!addresses(d.to).length || tooBig || files.length > 10} onClick={() => send.mutate()}>Send</Button>
         </>
       }
     >
@@ -374,10 +378,40 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
         <Field label="Cc"><Input value={d.cc} onChange={set('cc')} /></Field>
         <Field label="Subject"><Input value={d.subject} onChange={set('subject')} /></Field>
         <Field label="Message"><Textarea value={d.text} onChange={set('text')} rows={8} maxRows={20} aria-label="Message" /></Field>
+        <div className="space-y-2">
+          <input ref={fileRef} type="file" multiple hidden onChange={(e) => { const add = Array.from(e.target.files ?? []); setFiles((xs) => [...xs, ...add]); e.target.value = '' }} />
+          <Button variant="outline" onClick={() => fileRef.current?.click()}><Paperclip className="h-4 w-4" /> Attach files</Button>
+          {files.length > 0 && (
+            <ul className="space-y-1">
+              {files.map((f, i) => (
+                <li key={i} className="flex items-center gap-2 rounded-lg border px-3 py-1 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                  <span className="shrink-0 text-muted-foreground">{fileSize(f.size)}</span>
+                  <Button variant="ghost" size="sm" aria-label={`Remove ${f.name}`} onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tooBig && <p className="text-sm text-destructive">Attachments are over 15 MB together. Remove some to send.</p>}
+          {files.length > 10 && <p className="text-sm text-destructive">At most 10 attachments in one message.</p>}
+        </div>
         <FormNotice error={send.error} />
       </div>
     </Dialog>
   )
+}
+
+function fileSize(n: number): string {
+  return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+function toBase64(f: File): Promise<string> {
+  return new Promise((ok, fail) => {
+    const r = new FileReader()
+    r.onload = () => ok(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => fail(new Error(`${f.name} could not be read`))
+    r.readAsDataURL(f)
+  })
 }
 
 /* Reload (owner, 2026-10-30): a connected mailbox first copies new mail from the

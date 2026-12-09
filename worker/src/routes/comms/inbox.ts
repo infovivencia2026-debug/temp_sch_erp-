@@ -26,6 +26,7 @@ const WRITE = 'auth'
 const NOT_STAFF = new Set(['parent', 'student'])
 const FOLDERS: MailFolder[] = ['inbox', 'sent', 'trash']
 const MAX_RECIPIENTS = 50
+const MAX_SEND_FILES = 10, MAX_SEND_BYTES = 15 * 1024 * 1024
 
 interface Row {
   id: string; folder: MailFolder; from_address: string; from_name: string; to_list: string; cc_list: string
@@ -290,6 +291,14 @@ export function registerInbox(r: Router): void {
     const text = String(b.text ?? '')
     if (!subject && !text.trim()) throw badRequest('write a subject or a message')
     if (text.length > MAX_TEXT) throw badRequest('the message is too long')
+    const files = (Array.isArray(b.attachments) ? b.attachments : []).map((a) => {
+      let data: Uint8Array
+      try { data = Uint8Array.from(atob(String(a?.data ?? '')), (ch) => ch.charCodeAt(0)) } catch { throw badRequest('an attachment could not be read') }
+      const filename = String(a?.filename ?? 'attachment').replace(/[\r\n"\\/]+/g, '_').slice(0, 255) || 'attachment'
+      return { filename, content_type: String(a?.content_type || 'application/octet-stream').slice(0, 127), data }
+    }).filter((a) => a.data.byteLength > 0)
+    if (files.length > MAX_SEND_FILES) throw badRequest(`at most ${MAX_SEND_FILES} attachments in one message`)
+    if (files.reduce((n, a) => n + a.data.byteLength, 0) > MAX_SEND_BYTES) throw badRequest('attachments are over 15 MB together')
 
     const box = await c.db.prepare('SELECT address, status FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string; status: string }>()
     if (!box) throw new HttpError(409, 'you have no school email address yet. The office gives one on Communication > Mail addresses.', { code: 'no_mail_address' })
@@ -316,7 +325,7 @@ export function registerInbox(r: Router): void {
       headers['References'] = refs.map(angle).join(' ')
     }
 
-    const out = { to: to[0], subject, body: text, dlt: '', mail: { from: fromAddress, fromName: c.id.fullName, to, cc, headers } }
+    const out = { to: to[0], subject, body: text, dlt: '', attachments: files, mail: { from: fromAddress, fromName: c.id.fullName, to, cc, headers } }
     // A connected mailbox sends through the school's mail server as its owner;
     // otherwise the school's email channel sends with the address in From.
     try {
@@ -336,11 +345,20 @@ export function registerInbox(r: Router): void {
 
     const id = uuid(), at = new Date().toISOString()
     const list = (xs: string[]) => JSON.stringify(xs.map((address) => ({ name: '', address })))
-    await c.db.prepare(`INSERT INTO mail_messages (id, user_id, folder, from_address, from_name, to_list, cc_list, subject, snippet, text_body,
-        message_id, in_reply_to, references_list, thread_key, read_at, send_status, received_at, created_at)
-        VALUES (?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
-      .bind(id, user, fromAddress, c.id.fullName, list(to), list(cc), subject, snippetOf(text), text, messageId,
-        parent?.message_id ?? null, refs.length ? refs.join(' ') : null, parent?.thread_key ?? parent?.message_id ?? messageId, at, at, at).run()
+    // A copy of each file stays with the sent message, as received mail keeps its own.
+    const inst = c.id.institution!.id
+    const keep = files.map((a) => ({ ...a, aid: uuid(), key: '' }))
+    for (const a of keep) a.key = `${inst}/mail/${user}/${id}/${a.aid}`
+    await Promise.all(keep.map((a) => c.env.FILES_WRITE.put(a.key, a.data, { httpMetadata: { contentType: a.content_type } })))
+    await c.db.batch([
+      c.db.prepare(`INSERT INTO mail_messages (id, user_id, folder, from_address, from_name, to_list, cc_list, subject, snippet, text_body,
+        message_id, in_reply_to, references_list, thread_key, has_attachments, read_at, send_status, received_at, created_at)
+        VALUES (?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
+        .bind(id, user, fromAddress, c.id.fullName, list(to), list(cc), subject, snippetOf(text), text, messageId,
+          parent?.message_id ?? null, refs.length ? refs.join(' ') : null, parent?.thread_key ?? parent?.message_id ?? messageId, keep.length ? 1 : 0, at, at, at),
+      ...keep.map((a) => c.db.prepare(`INSERT INTO mail_attachments (id, message_id, user_id, filename, content_type, size_bytes, r2_key, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(a.aid, id, user, a.filename, a.content_type, a.data.byteLength, a.key, at)),
+    ])
     return reply({ id }, 201)
   })
 }

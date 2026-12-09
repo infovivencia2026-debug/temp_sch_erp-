@@ -59,6 +59,8 @@ export interface MailSendInput {
   reply_to_id?: string
   /** Send as one of the inbox's extra addresses instead of the person's own. */
   from?: string
+  /** Files to send with it, base64. At most 10, 15 MB together. */
+  attachments?: { filename: string; content_type: string; data: string }[]
 }
 
 /** The person's own mailbox on the school's mail server. The password is never sent back. */
