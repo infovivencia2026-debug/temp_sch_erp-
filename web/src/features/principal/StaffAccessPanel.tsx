@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { api, type List } from '@/lib/api'
-import { Badge, Button, FormNotice, Select, SEG_BAR, segClass, Table, Td } from '@/components/ui'
+import { Badge, Button, FormNotice, Select, SEG_BAR, segClass } from '@/components/ui'
 import { SearchBox } from '@/components/rows'
 import { cn } from '@/lib/utils'
+import type { ReactNode } from 'react'
 import type { Role } from '../super_admin/RolePicker'
 import { editActionFor, entries, extrasFor, type Entry, type FeatureItem } from './featureCatalog'
 
@@ -143,7 +144,7 @@ export function StaffAccessPanel({ user, roles, onClose }: {
               <SearchBox value={find} onChange={setFind} placeholder={tab === 'have' ? 'Search their features' : 'Search all features'} className="w-full" />
             </div>
             {tab === 'have' ? (
-              <Table head={['Feature', 'What it is', 'Access', '']} empty={!shown.length} emptyLabel={held.length ? 'None match.' : 'Nothing yet. Add a role or give a feature.'} noExport unpaged>
+              <FTable head={['Feature', 'What it is', 'Access', '']} empty={!shown.length ? (held.length ? 'None match.' : 'Nothing yet. Add a role or give a feature.') : ''}>
                 {shown.map((e) => {
                   const by = fromRoles(e)
                   const action = editActionFor(e.keys[0] ?? e.id, e.workspace)
@@ -151,8 +152,8 @@ export function StaffAccessPanel({ user, roles, onClose }: {
                   const canChange = action ? editByRole || direct.has(action.editKey) : false
                   return (
                     <tr key={e.id}>
-                      <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span></Td>
-                      <Td className="text-muted-foreground">{e.summary || '—'}</Td>
+                      <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span><span className="mt-0.5 line-clamp-2 block text-[12.5px] text-muted-foreground sm:hidden">{e.summary}</span></Td>
+                      <Td className="hidden text-muted-foreground sm:table-cell"><span className="line-clamp-2" title={e.summary}>{e.summary || '—'}</span></Td>
                       <Td>
                         {action ? (
                           <div className={SEG_BAR} role="group" aria-label={`${e.name}: see only or can change`}>
@@ -173,19 +174,20 @@ export function StaffAccessPanel({ user, roles, onClose }: {
                     </tr>
                   )
                 })}
-              </Table>
+              </FTable>
             ) : (
-              <Table head={['Feature', 'What it is', '']} empty={!toGive.length} emptyLabel="None match." noExport unpaged>
+              <FTable head={['Feature', 'What it is', '', '']} empty={!toGive.length ? 'None match.' : ''}>
                 {toGive.map((e) => (
                   <tr key={e.id}>
-                    <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span></Td>
-                    <Td className="text-muted-foreground">{e.summary || '—'}</Td>
+                    <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span><span className="mt-0.5 line-clamp-2 block text-[12.5px] text-muted-foreground sm:hidden">{e.summary}</span></Td>
+                    <Td className="hidden text-muted-foreground sm:table-cell"><span className="line-clamp-2" title={e.summary}>{e.summary || '—'}</span></Td>
+                    <Td />
                     <Td className="whitespace-nowrap text-right">
                       <Button size="sm" onClick={() => give(e.id)}>Give</Button>
                     </Td>
                   </tr>
                 ))}
-              </Table>
+              </FTable>
             )}
           </div>
         )}
@@ -202,4 +204,30 @@ export function StaffAccessPanel({ user, roles, onClose }: {
       </div>
     </div>
   )
+}
+
+/* A small table for the two feature lists: fixed columns so a long
+   description wraps inside its cell instead of pushing Access off screen.
+   On phones each row stacks. */
+function FTable({ head, empty, children }: { head: string[]; empty: string; children: ReactNode }) {
+  return (
+    <table className="w-full border-collapse text-[14px] sm:table-fixed">
+      <colgroup>
+        <col className="sm:w-[24%]" />
+        <col className="hidden sm:table-column" />
+        <col className="sm:w-[210px]" />
+        <col className="w-[120px]" />
+      </colgroup>
+      <thead className="hidden sm:table-header-group">
+        <tr>{head.map((h, i) => <th key={i} className="border-b bg-muted/30 px-4 py-2 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr>
+      </thead>
+      <tbody>
+        {empty ? <tr><td colSpan={4} className="px-4 py-3 text-muted-foreground">{empty}</td></tr> : children}
+      </tbody>
+    </table>
+  )
+}
+
+function Td({ children, className }: { children?: ReactNode; className?: string }) {
+  return <td className={cn('border-b px-4 py-3 align-middle', className)}>{children}</td>
 }
