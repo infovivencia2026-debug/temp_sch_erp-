@@ -116,7 +116,19 @@ export function registerInbox(r: Router): void {
       c.db.prepare('SELECT address, status FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string; status: 'active' | 'disabled' }>(),
       c.db.prepare(`SELECT COUNT(*) AS n FROM mail_messages WHERE user_id = ? AND folder = 'inbox' AND read_at IS NULL`).bind(user).first<{ n: number }>(),
     ])
-    return { address: box?.address ?? null, status: box?.status ?? null, unread: Number(unread?.n ?? 0), aliases: await aliasesOf(c, user) }
+    const aliases = await aliasesOf(c, user), total = Number(unread?.n ?? 0)
+    // Unread per address, so the count matches the list of the address picked.
+    const unread_by: Record<string, number> = {}
+    if (aliases.length && box) {
+      let rest = total
+      try {
+        const rows = (await c.db.prepare(`SELECT d.address, COUNT(*) AS n FROM mail_deliveries d JOIN mail_messages m ON m.id = d.mail_id
+            WHERE m.user_id = ? AND m.folder = 'inbox' AND m.read_at IS NULL GROUP BY d.address`).bind(user).all<{ address: string; n: number }>()).results
+        for (const a of aliases) { const n = Number(rows.find((r) => r.address.toLowerCase() === a)?.n ?? 0); unread_by[a] = n; rest -= n }
+      } catch { /* no table: all on the own address */ }
+      unread_by[box.address.toLowerCase()] = Math.max(0, rest)
+    }
+    return { address: box?.address ?? null, status: box?.status ?? null, unread: total, unread_by, aliases }
   })
 
   /* "Connect your mailbox": the person's own password for the school's mail

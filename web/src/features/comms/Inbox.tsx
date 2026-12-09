@@ -133,13 +133,14 @@ export default function Inbox() {
   if (!box.data) return <><PageHead eyebrow="Communication" title="Inbox" /><PageBody><Loading shape="page" /></PageBody></>
   const b = box.data
   const canSend = b.status === 'active'
+  const unreadHere = b.aliases?.length && b.unread_by ? (b.unread_by[(addr || b.address || '').toLowerCase()] ?? 0) : b.unread
 
   const actions = (
     <div className="flex min-w-0 items-center gap-2">
       {(b.aliases?.length ?? 0) > 0 && b.address && (
         <div className="w-56 min-w-0 shrink">
           <Select value={addr || b.address} onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null) }}
-            options={[b.address, ...(b.aliases ?? [])].map((a) => ({ value: a, label: a }))} />
+            options={[b.address, ...(b.aliases ?? [])].map((a) => { const n = b.unread_by?.[a.toLowerCase()] ?? 0; return { value: a, label: n ? `${a} (${n})` : a } })} />
         </div>
       )}
       <ReloadMail />
@@ -158,7 +159,7 @@ export default function Inbox() {
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tabClass(tab === t.key, compact ? 'md' : 'lg')}
             onClick={() => { setTab(t.key); setOpenId(null) }}>
             {t.label}
-            {t.key === 'inbox' && b.unread > 0 && <Badge tone="primary">{b.unread}</Badge>}
+            {t.key === 'inbox' && unreadHere > 0 && <Badge tone="primary">{unreadHere}</Badge>}
           </button>
         ))}
       </div>

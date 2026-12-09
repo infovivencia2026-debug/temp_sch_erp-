@@ -39,6 +39,8 @@ export interface MailboxInfo {
   /** active | disabled; null with no address. */
   status: 'active' | 'disabled' | null
   unread: number
+  /** Unread in the inbox per address, when the inbox has extra addresses. */
+  unread_by?: Record<string, number>
   /** Extra addresses delivered to this same inbox (e.g. info@), shown as a switch in Mail. */
   aliases?: string[]
 }
