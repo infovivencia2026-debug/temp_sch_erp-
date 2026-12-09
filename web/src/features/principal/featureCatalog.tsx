@@ -29,7 +29,7 @@ export interface FeatureItem {
 const GENERAL_SLUGS = ['inbox', 'messages', 'leave_self_service', 'my_pay']
 
 /** One screen as the person sees it: a single key, or a General screen covering many. */
-interface Entry {
+export interface Entry {
   id: string
   name: string
   summary: string
@@ -37,7 +37,7 @@ interface Entry {
   keys: string[]
 }
 
-function entries(items: FeatureItem[]): Entry[] {
+export function entries(items: FeatureItem[]): Entry[] {
   const general: Entry[] = []
   const rest: Entry[] = []
   for (const f of items) {
@@ -185,7 +185,7 @@ const EXTRA_ACTIONS: Record<string, { key: string; label: string }[]> = {
     { key: 'comms.website_forms.toggle', label: 'Taking responses on/off' },
   ],
 }
-const extrasFor = (key: string) => EXTRA_ACTIONS[key.split('.').pop() ?? ''] ?? []
+export const extrasFor = (key: string) => EXTRA_ACTIONS[key.split('.').pop() ?? ''] ?? []
 
 const NO_EDIT_SLUGS = new Set(['interaction_log', 'teacher_remarks'])
 
@@ -193,7 +193,7 @@ const NO_EDIT_SLUGS = new Set(['interaction_log', 'teacher_remarks'])
    is role.section.slug. `attendance` is the one section serving two screens —
    the class register (academics) and the staff register (HR) — so a staff/HR
    workspace swaps in the HR write key. */
-function editActionFor(key: string, workspace: string): { editKey: string; label: string } | undefined {
+export function editActionFor(key: string, workspace: string): { editKey: string; label: string } | undefined {
   const parts = key.split('.')
   const slug = parts[parts.length - 1] ?? ''
   if (NO_EDIT_SLUGS.has(slug)) return undefined
