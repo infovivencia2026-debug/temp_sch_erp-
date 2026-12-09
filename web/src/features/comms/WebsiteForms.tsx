@@ -473,7 +473,8 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
       : quick === 'week' ? new Date(r.created_at).toLocaleDateString('en-CA') === todayIso
       : view ? (shortcuts.find((x) => x.id === view)?.ids ?? []).includes(r.id)
       : !sorted.has(r.id)
-  const shown = items.filter(inView)
+  const qs = fSearch.trim().toLowerCase()
+  const shown = items.filter(inView).filter((r) => !qs || Object.values(r.data).some((v) => String(v ?? '').toLowerCase().includes(qs)) || r.files.some((f) => f.name.toLowerCase().includes(qs)))
   const pickCard = (k: '' | 'all' | 'new' | 'week') => { setQuick(k); setView(null); setPicked(new Set()) }
   const open = items.find((r) => r.id === openId) ?? null
   const cell = (r: Resp, k: string) => fileOf(r, k)?.name ?? val(r, k)
@@ -684,6 +685,8 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
           {!board.length && <EmptyState title="No students match" body="Change the grade, status or search above." />}
         </>
       ) : (
+      <>
+      <div className="max-w-sm"><Input value={fSearch} onChange={setFSearch} placeholder="Search name, phone, post" srLabel="Search responses" /></div>
       <Table head={['', 'Received', ...shownCols.map((c) => c.label), 'Files', '']}>
         {shown.map((r) => (
           <tr key={r.id} className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => setOpenId(r.id)}>
@@ -695,6 +698,8 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
           </tr>
         ))}
       </Table>
+      {!shown.length && qs && <EmptyState title="No responses match" body="Try another word." />}
+      </>
       )}
       {open && (() => {
         /* The owner's response card (2026-11-08): who and what for on top, the
