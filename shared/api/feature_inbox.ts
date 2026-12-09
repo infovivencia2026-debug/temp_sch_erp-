@@ -4,7 +4,9 @@
    worker/src/services/mail.ts (receiveMail). */
 import type { Ok } from './contract'
 
-export type MailFolder = 'inbox' | 'sent' | 'trash'
+export type MailFolder = 'inbox' | 'sent' | 'trash' | 'drafts' | 'archive' | 'spam' | 'scheduled'
+/** A list view: a folder, or every folder's starred, important or snoozed mail. */
+export type MailView = MailFolder | 'starred' | 'important' | 'snoozed'
 
 export interface MailPerson { name: string; address: string }
 
@@ -20,6 +22,13 @@ export interface MailSummary {
   read: boolean
   starred: boolean
   has_attachments: boolean
+  important: boolean
+  /** Label ids on this message. */
+  labels: string[]
+  /** Messages in this conversation in the same view (grouped lists only; 1 otherwise). */
+  thread_count: number
+  snoozed_until: string | null
+  scheduled_at: string | null
 }
 
 export interface MailAttachmentInfo { id: string; filename: string; content_type: string; size_bytes: number }
@@ -31,7 +40,42 @@ export interface MailMessage extends MailSummary {
   html: string | null
   message_id: string | null
   attachments: MailAttachmentInfo[]
+  /** The rest of the conversation, oldest first, this message included. */
+  thread: MailMessageBrief[]
+  muted: boolean
+  /** The extra address (e.g. info@) it came in on; null = the person's own. */
+  delivered_to: string | null
+  /** A draft or a scheduled mail: what to put back in the editor. */
+  draft: MailDraft | null
+  send_error: string | null
 }
+
+export interface MailMessageBrief { id: string; folder: MailFolder; from: MailPerson; to: MailPerson[]; received_at: string; text: string; html: string | null; attachments: MailAttachmentInfo[] }
+
+export interface MailDraft {
+  to: string[]; cc: string[]; subject: string; text: string; html: string | null
+  reply_to_id: string | null; forward_of: string | null; from: string | null
+}
+
+export interface MailLabel { id: string; name: string; count: number }
+
+export interface MailSettings {
+  signature: string
+  vacation_on: boolean
+  /** YYYY-MM-DD, school time; null = no limit. */
+  vacation_from: string | null
+  vacation_to: string | null
+  vacation_subject: string
+  vacation_text: string
+}
+
+export interface MailFilter {
+  id: string; from_has: string; subject_has: string; label_id: string | null
+  archive: boolean; star: boolean; important: boolean
+}
+
+export type MailBulkAction = 'read' | 'unread' | 'star' | 'unstar' | 'important' | 'unimportant'
+  | 'archive' | 'inbox' | 'trash' | 'restore' | 'spam' | 'not_spam'
 
 export interface MailboxInfo {
   /** The person's address, or null when the office has not given them one. */
@@ -63,6 +107,14 @@ export interface MailSendInput {
   from?: string
   /** Files to send with it, base64. At most 10, 15 MB together. */
   attachments?: { filename: string; content_type: string; data: string }[]
+  /** The same message with formatting (bold, italic, links). */
+  html?: string
+  /** Forwarding this message: its files go along. */
+  forward_of?: string
+  /** The draft this was written in: removed once sent or scheduled. */
+  draft_id?: string
+  /** Send later: an ISO time in the future. The mail waits in Scheduled. */
+  send_at?: string
 }
 
 /** The person's own mailbox on the school's mail server. The password is never sent back. */
@@ -87,9 +139,30 @@ export interface MailImportStatus {
 
 export interface InboxApi {
   'GET /comms/mail/box': { res: MailboxInfo }
-  'GET /comms/mail': { query: { folder?: MailFolder; box?: string; q?: string; starred?: boolean; limit?: number; offset?: number }; res: MailPage }
+  /** q understands from: to: subject: has:attachment is:unread is:starred before:YYYY-MM-DD after:YYYY-MM-DD label:name. */
+  'GET /comms/mail': { query: { folder?: MailView; box?: string; q?: string; starred?: boolean; label?: string; threads?: boolean; limit?: number; offset?: number }; res: MailPage }
   'GET /comms/mail/{id}': { res: MailMessage }
-  'PATCH /comms/mail/{id}': { body: { read?: boolean; starred?: boolean }; res: Ok }
+  'PATCH /comms/mail/{id}': { body: { read?: boolean; starred?: boolean; important?: boolean; snoozed_until?: string | null; label_ids?: string[]; muted?: boolean }; res: Ok }
+  /** One action on many messages; threads=true takes each one's whole conversation in that folder. */
+  'POST /comms/mail/bulk': { body: { ids: string[]; action: MailBulkAction; threads?: boolean }; res: { changed: string[] } }
+  'POST /comms/mail/read-all': { body: { folder?: MailView; box?: string }; res: { changed: number } }
+  /** Saves a draft (new when no id). */
+  'POST /comms/mail/drafts': { body: MailDraft & { id?: string }; res: { id: string } }
+  'DELETE /comms/mail/drafts/{id}': { res: Ok }
+  /** A scheduled mail back to Drafts. */
+  'POST /comms/mail/{id}/unschedule': { res: Ok }
+  'GET /comms/mail/{id}/original': { res: { headers: string } }
+  'GET /comms/mail/contacts': { query: { q?: string }; res: { items: MailPerson[] } }
+  'GET /comms/mail/labels': { res: { items: MailLabel[] } }
+  'POST /comms/mail/labels': { body: { name: string }; res: MailLabel }
+  'DELETE /comms/mail/labels/{id}': { res: Ok }
+  'GET /comms/mail/settings': { res: MailSettings }
+  'PUT /comms/mail/settings': { body: MailSettings; res: MailSettings }
+  'GET /comms/mail/filters': { res: { items: MailFilter[] } }
+  'POST /comms/mail/filters': { body: Omit<MailFilter, 'id'>; res: MailFilter }
+  'DELETE /comms/mail/filters/{id}': { res: Ok }
+  'GET /comms/mail/blocked': { res: { items: string[] } }
+  'POST /comms/mail/blocked': { body: { address: string; blocked: boolean }; res: Ok }
   'POST /comms/mail/{id}/trash': { res: Ok }
   'POST /comms/mail/{id}/restore': { res: Ok }
   'DELETE /comms/mail/{id}': { res: Ok }

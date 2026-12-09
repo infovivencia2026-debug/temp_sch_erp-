@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Paperclip, Reply, ReplyAll, RotateCw, Star, X } from 'lucide-react'
+import { Forward, Paperclip, Reply, ReplyAll, RotateCw, Star, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useOptimisticMutation } from '@/lib/optimistic'
 import type { MailConnection, MailFolder, MailMessage, MailPage, MailPerson, MailSummary } from '@shared/api/feature_inbox'
@@ -32,7 +32,7 @@ const list = (ps: MailPerson[]) => ps.map((p) => (p.name ? `${p.name} <${p.addre
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`)
 const addresses = (s: string) => s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
 
-interface Draft { to: string; cc: string; subject: string; text: string; reply_to_id?: string }
+interface Draft { to: string; cc: string; subject: string; text: string; reply_to_id?: string; forward_of?: string; forward_files?: number }
 
 /* The sender's HTML, made inert: no scripts (sandbox), no reach into the app
    (no allow-same-origin), nothing fetched from outside (CSP), links open in a
@@ -81,6 +81,17 @@ export default function Inbox() {
     enabled: !!openId,
   })
 
+  /* A mail opened by link (a notification) shows the address it came in on,
+     so the list beside it is that address's, not empty. */
+  const synced = useRef<string | null>(null)
+  useEffect(() => {
+    const m = msg.data, aliases = box.data?.aliases ?? []
+    if (!m || !aliases.length || synced.current === m.id) return
+    synced.current = m.id
+    const want = m.delivered_to && aliases.includes(m.delivered_to) ? m.delivered_to : ''
+    if (want !== addr) setAddr(want)
+  }, [msg.data, box.data, addr])
+
   /* The row and the open message change at once; the server follows. */
   const patchRows = (old: unknown, id: string, f: (m: MailSummary) => MailSummary | null) => {
     if (!old || typeof old !== 'object') return old
@@ -126,6 +137,19 @@ export default function Inbox() {
       subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`,
       text: `\n\nOn ${formatDateTime(m.received_at)}, ${who(m.from)} wrote:\n${quoted}`,
       reply_to_id: m.id,
+    })
+  }
+
+  /* Forward: the message below a header, and its attachments go along
+     (the server copies them from the original). */
+  const forward = (m: MailMessage) => {
+    const head = ['---------- Forwarded message ---------', `From: ${who(m.from)} <${m.from.address}>`, `Date: ${formatDateTime(m.received_at)}`,
+      `Subject: ${m.subject}`, `To: ${m.to.map((p) => p.address).join(', ')}`].join('\n')
+    setDraft({
+      to: '', cc: '',
+      subject: /^fwd?:/i.test(m.subject) ? m.subject : `Fwd: ${m.subject}`,
+      text: `\n\n${head}\n\n${m.text}`,
+      forward_of: m.id, forward_files: m.attachments.length,
     })
   }
 
@@ -204,6 +228,7 @@ export default function Inbox() {
                         m={msg.data}
                         canSend={canSend}
                         onReply={(all) => reply(msg.data!, all)}
+                        onForward={() => forward(msg.data!)}
                         onStar={() => flag.mutate({ id: msg.data!.id, starred: !msg.data!.starred })}
                         onUnread={() => { flag.mutate({ id: msg.data!.id, read: false }); setOpenId(null) }}
                         onTrash={() => move.mutate({ id: msg.data!.id, to: 'trash' })}
@@ -287,8 +312,8 @@ function MailFrame({ doc }: { doc: string }) {
   )
 }
 
-function Reader({ m, canSend, onReply, onStar, onUnread, onTrash, onRestore, onDelete, deleteError }: {
-  m: MailMessage; canSend: boolean; onReply: (all: boolean) => void; onStar: () => void
+function Reader({ m, canSend, onReply, onForward, onStar, onUnread, onTrash, onRestore, onDelete, deleteError }: {
+  m: MailMessage; canSend: boolean; onReply: (all: boolean) => void; onForward: () => void; onStar: () => void
   onUnread: () => void; onTrash: () => void; onRestore: () => void; onDelete: () => void; deleteError: unknown
 }) {
   const doc = useMemo(() => (m.html ? inertHtml(m.html) : ''), [m.html])
@@ -301,6 +326,7 @@ function Reader({ m, canSend, onReply, onStar, onUnread, onTrash, onRestore, onD
         <div className="flex flex-wrap items-center gap-2">
           {m.folder !== 'trash' && canSend && <Button variant="secondary" size="sm" onClick={() => onReply(false)}><Reply className="h-4 w-4" /> Reply</Button>}
           {m.folder !== 'trash' && canSend && many && <Button variant="secondary" size="sm" onClick={() => onReply(true)}><ReplyAll className="h-4 w-4" /> Reply all</Button>}
+          {m.folder !== 'trash' && canSend && <Button variant="secondary" size="sm" onClick={onForward}><Forward className="h-4 w-4" /> Forward</Button>}
           <Button variant={quiet} size="sm" onClick={onStar}>{m.starred ? 'Unstar' : 'Star'}</Button>
           {m.folder === 'inbox' && <Button variant={quiet} size="sm" onClick={onUnread}>Mark unread</Button>}
           {m.folder === 'trash' ? (
@@ -356,7 +382,7 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
   const tooBig = files.reduce((n, f) => n + f.size, 0) > 15 * 1024 * 1024
   const send = useMutation({
     mutationFn: async () => api.call('POST /comms/mail/send', {
-      body: { to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: d.text, reply_to_id: d.reply_to_id, from,
+      body: { to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: d.text, reply_to_id: d.reply_to_id, forward_of: d.forward_of, from,
         attachments: await Promise.all(files.map(async (f) => ({ filename: f.name, content_type: f.type || 'application/octet-stream', data: await toBase64(f) }))) },
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['mail'] }); onClose() },
@@ -364,7 +390,7 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
   return (
     <Dialog
       onClose={onClose}
-      title={d.reply_to_id ? 'Reply' : 'New message'}
+      title={d.forward_of ? 'Forward' : d.reply_to_id ? 'Reply' : 'New message'}
       description={`From ${from}`}
       size="lg"
       footer={
@@ -382,6 +408,7 @@ function Compose({ draft, from, onClose }: { draft: Draft; from: string; onClose
         <div className="space-y-2">
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => { const add = Array.from(e.target.files ?? []); setFiles((xs) => [...xs, ...add]); e.target.value = '' }} />
           <Button variant="outline" onClick={() => fileRef.current?.click()}><Paperclip className="h-4 w-4" /> Attach files</Button>
+          {!!d.forward_files && <p className="text-sm text-muted-foreground">{d.forward_files} {d.forward_files === 1 ? "attachment" : "attachments"} from the original mail go along.</p>}
           {files.length > 0 && (
             <ul className="space-y-1">
               {files.map((f, i) => (

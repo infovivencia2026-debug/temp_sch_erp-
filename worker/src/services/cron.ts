@@ -61,6 +61,11 @@ export const SCHEDULES: Schedule[] = [
     only: async (db) => !!(await db.prepare(`SELECT 1 AS x FROM wa_schedules WHERE active = 1 AND next_run_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now') LIMIT 1`)
       .first().catch(() => null)),
     payload: env0 },
+  // Staff Mail scheduled send (services/mail_send.ts): mail whose time has come goes out.
+  { name: 'mail_scheduled', spec: '* * * * *', kind: 'mail:scheduled', perInstitution: true,
+    only: async (db) => !!(await db.prepare(`SELECT 1 AS x FROM mail_messages WHERE folder = 'scheduled' AND scheduled_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now') LIMIT 1`)
+      .first().catch(() => null)),
+    payload: env0 },
   { name: 'report_digest_daily', spec: '0 7 * * *', kind: 'report:digest_daily', perInstitution: true, payload: env0 },
   // Staff birthdays (services/background/school-jobs.ts): a note to the office three days ahead, 07:00 school time.
   { name: 'staff_birthday_reminder', spec: '0 7 * * *', kind: 'hr:birthday_reminder', perInstitution: true, payload: env0 },

@@ -3,6 +3,7 @@ import type { Env } from '../env'
 import { institutionById, tenantDb } from '../tenant'
 import { loadProviders, platformProviders, pushOnce, type Provider } from './messaging'
 import { uuid } from '../http'
+import { applyArrivalRules } from './mail_send'
 
 /* STAFF INBOX: a real email address per member of staff.
 
@@ -119,6 +120,10 @@ export async function receiveMail(env: Env, m: Inbound): Promise<InboundResult> 
   if (route.alias) {
     try { await db.prepare('INSERT OR IGNORE INTO mail_deliveries (mail_id, address) VALUES (?, ?)').bind(id, route.alias).run() } catch { /* no table: no extras */ }
   }
+  // Blocked senders and spam to Spam, muted conversations and filters, the vacation reply.
+  const fromAddr = (flatten(mail.from)[0]?.address || m.from).toLowerCase()
+  const rules = await applyArrivalRules(env, db, inst.id, user, id, mail, fromAddr).catch(() => ({ notify: true }))
+  if (!rules.notify) return { stored: id, user_id: user }
   // The bell and the phone are told; a tap opens this mail.
   try {
     const from = flatten(mail.from)[0]

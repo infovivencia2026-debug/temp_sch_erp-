@@ -46,11 +46,22 @@ export function rfc822(cfg: SMTPSettings, m: Outbound): string {
     b += `Subject: ${headerSafe(m.subject)}\r\nDate: ${dateIST()}\r\nMIME-Version: 1.0\r\n`
   } else b = `From: ${from}\r\nTo: ${headerSafe(m.to)}\r\nSubject: ${headerSafe(m.subject)}\r\nDate: ${dateIST()}\r\nMIME-Version: 1.0\r\n`
   const atts = m.attachments ?? []
-  if (atts.length === 0) return b + 'Content-Type: text/plain; charset=UTF-8\r\n\r\n' + dotStuffed(m.body)
-  const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('')
-  const boundary = 'erp-boundary-' + hex
+  const hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('')
+  /* Mail written with formatting (Staff Mail compose) goes as text and HTML
+     side by side; everything else stays plain text. */
+  const html = m.mail?.html
+  const bodyPart = (): string => {
+    if (!html) return 'Content-Type: text/plain; charset=UTF-8\r\n\r\n' + dotStuffed(m.body)
+    const alt = 'erp-alt-' + hex()
+    return `Content-Type: multipart/alternative; boundary="${alt}"\r\n\r\n`
+      + `--${alt}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n` + dotStuffed(m.body)
+      + `\r\n--${alt}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n` + dotStuffed(html)
+      + `\r\n--${alt}--\r\n`
+  }
+  if (atts.length === 0) return b + bodyPart()
+  const boundary = 'erp-boundary-' + hex()
   b += `Content-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n`
-  b += `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n` + dotStuffed(m.body)
+  b += `--${boundary}\r\n` + bodyPart()
   for (const a of atts) {
     const ct = a.content_type.trim() || 'application/octet-stream'
     b += `\r\n--${boundary}\r\nContent-Type: ${headerSafe(ct)}\r\nContent-Transfer-Encoding: base64\r\n`
