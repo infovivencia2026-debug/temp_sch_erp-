@@ -663,12 +663,13 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
                 onChange={() => setPicked(board.every((r) => picked.has(r.id)) ? new Set() : new Set(board.map((r) => r.id)))} />
             </div>
           )}
-          <Table head={['', 'Student', 'Father name', 'Grade', 'Mobile', 'Status', 'Score', 'Maths', 'English', 'Science', 'Social', 'Time']}>
+          <Table head={['', 'Registered', 'Student', 'Father name', 'Grade', 'Mobile', 'Status', 'Score', 'Maths', 'English', 'Science', 'Social', 'Time']}>
             {board.map((r) => {
               const st = STATE[stateOf(r)], sc = num(r, 'score')
               return (
                 <tr key={r.id} className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => setOpenId(r.id)}>
                   <Td className="w-10"><span onClick={(e) => e.stopPropagation()}><Checkbox label="" srLabel="Select this student" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} /></span></Td>
+                  <Td className="whitespace-nowrap tabular-nums">{when(r.created_at)}</Td>
                   <Td className="min-w-[160px]"><div className="font-semibold">{r.data.student_name}{!r.is_read && <Badge tone="primary" className="ml-2">New</Badge>}</div>
                     <div className="text-[12.5px] text-muted-foreground tabular-nums">{r.data.test_code}</div></Td>
                   <Td className="min-w-[140px]">{r.data.father_s_name || '-'}</Td>
@@ -686,7 +687,7 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
         </>
       ) : (
       <>
-      <div className="max-w-sm"><Input value={fSearch} onChange={setFSearch} placeholder="Search name, phone, post" srLabel="Search responses" /></div>
+      <div className="relative z-10 max-w-sm sm:-mb-14"><Input value={fSearch} onChange={setFSearch} placeholder="Search name, phone, post" srLabel="Search responses" /></div>
       <Table head={['', 'Received', ...shownCols.map((c) => c.label), 'Files', '']}>
         {shown.map((r) => (
           <tr key={r.id} className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => setOpenId(r.id)}>
