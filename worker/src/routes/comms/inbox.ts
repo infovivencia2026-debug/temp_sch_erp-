@@ -199,14 +199,17 @@ export function registerInbox(r: Router): void {
     const now = new Date().toISOString()
     const where = ['user_id = ?']
     const args: unknown[] = [user]
-    if (view === 'starred' || view === 'important') {
+    const byLabel = !!(sp.get('label') ?? '').trim() && !sp.get('folder')
+    if (byLabel) {
+      where.push(`folder IN ('inbox','archive','sent')`)
+    } else if (view === 'starred' || view === 'important') {
       where.push(`folder IN ('inbox','archive','sent')`, view === 'starred' ? 'starred = 1' : 'important = 1')
     } else if (view === 'snoozed') {
       where.push(`folder IN ('inbox','archive')`, 'snoozed_until > ?'); args.push(now)
     } else {
       where.push('folder = ?'); args.push(view)
     }
-    if (view === 'inbox' || view === 'starred' || view === 'important') { where.push('(snoozed_until IS NULL OR snoozed_until <= ?)'); args.push(now) }
+    if (byLabel || view === 'inbox' || view === 'starred' || view === 'important') { where.push('(snoozed_until IS NULL OR snoozed_until <= ?)'); args.push(now) }
     if (sp.get('starred') === 'true') where.push('starred = 1')
     const label = (sp.get('label') ?? '').trim()
     if (label) { where.push('id IN (SELECT message_id FROM mail_message_labels WHERE label_id = ?)'); args.push(label) }
