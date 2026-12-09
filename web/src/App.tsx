@@ -3,7 +3,7 @@ import { staffLayoutOn } from '@/lib/staff-layout'
 import { Suspense, lazy, useEffect, useMemo, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useParams, Link, useLocation } from 'react-router-dom'
 import { useTabs } from '@/lib/tabs'
-import { MutationCache, QueryClient, QueryClientProvider, defaultShouldDehydrateQuery, keepPreviousData, useIsFetching, useIsMutating } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider, defaultShouldDehydrateQuery, keepPreviousData, useIsFetching, useIsMutating, onlineManager } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import {
   indexedDbAvailable, perUserPersister, persistNamespace, PERSIST_MAX_AGE, forgetOtherPersisted,
@@ -171,6 +171,11 @@ const queryClient = new QueryClient({
    server's copy replaces the guess and any conflict shows as it really is. */
 rememberBootQueries(queryClient)
 exposeWarmProbe(queryClient)
+/* Opened with no connection, the query library still assumed it was online
+   (it only hears the offline EVENT, which never fires on a cold start), so
+   every screen asked the network, failed and showed an error over its saved
+   data. Start from the real state; saved screens then show their copy. */
+if (typeof navigator !== 'undefined' && navigator.onLine === false) onlineManager.setOnline(false)
 onSent(() => void queryClient.invalidateQueries())
 /* The app-icon badge follows the bell's unread count (lib/shell.ts). */
 queryClient.getQueryCache().subscribe((ev) => {
