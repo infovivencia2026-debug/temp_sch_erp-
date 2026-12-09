@@ -97,7 +97,10 @@ export function createLocalStore(backend: Backend, maxBytes = MAX_BYTES): LocalS
     let total = 0
     for (const v of m.values()) total += v.size
     if (total <= maxBytes) return
-    const oldest = [...m.values()].filter((v) => v.k !== keep).sort((a, b) => a.at - b.at)
+    /* The saved sign-in (offline-boot.ts, 'boot:') is never the one to go:
+       without it nothing else saved can be opened offline. Found 2026-12-09
+       when saving every screen's data pushed it out. */
+    const oldest = [...m.values()].filter((v) => v.k !== keep && !v.k.startsWith('boot:')).sort((a, b) => a.at - b.at)
     for (const v of oldest) {
       if (total <= maxBytes) break
       total -= v.size
