@@ -211,12 +211,12 @@ export function StaffAccessPanel({ user, roles, onClose }: {
    On phones each row stacks. */
 function FTable({ head, empty, children }: { head: string[]; empty: string; children: ReactNode }) {
   return (
-    <table className="w-full border-collapse text-[14px] sm:table-fixed">
+    <table className="w-full border-collapse text-[14px] sm:table-fixed [&_td]:!static [&_td]:!max-w-none [&_td]:!bg-transparent [&_td]:!shadow-none [&_td]:!whitespace-normal [&_td]:!py-3 [&_th]:!static [&_th]:!bg-muted/30 [&_tr:hover_td]:!bg-muted/30">
       <colgroup>
         <col className="sm:w-[24%]" />
         <col className="hidden sm:table-column" />
         <col className="sm:w-[210px]" />
-        <col className="w-[120px]" />
+        <col className="w-[110px] sm:w-[190px]" />
       </colgroup>
       <thead className="hidden sm:table-header-group">
         <tr>{head.map((h, i) => <th key={i} className="border-b bg-muted/30 px-4 py-2 text-left text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr>
