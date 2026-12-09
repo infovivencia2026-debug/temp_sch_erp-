@@ -13,7 +13,7 @@ import { api } from './api'
    person both change the key and go up again. */
 const KEY = 'erp.push.registered'
 
-export function registerPushToken(userID?: string) {
+export function registerPushToken(userID?: string, tries = 0) {
   if (!userID) return
   let token: string | null = null
   try {
@@ -21,7 +21,12 @@ export function registerPushToken(userID?: string) {
   } catch {
     return
   }
-  if (!token) return
+  /* Firebase can hand the app its token a few seconds after the page has
+     signed in; ask again for a minute rather than wait for the next launch. */
+  if (!token) {
+    if (tries < 12 && window.ErpShell?.pushToken) setTimeout(() => registerPushToken(userID, tries + 1), 5000)
+    return
+  }
   const mark = `${userID}:${token}`
   try {
     if (localStorage.getItem(KEY) === mark) return

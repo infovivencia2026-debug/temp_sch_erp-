@@ -10,6 +10,7 @@ import { bentoComponentFor } from './bento-registry'
 import { recordRecent } from '@/lib/recents'
 import { cn } from '@/lib/utils'
 import { OfflineBanner } from '@/components/OfflineBanner'
+import { NotificationsBanner } from '@/components/NotificationsBanner'
 import { BackupsLifecycleNotice } from '../seller/BackupsLifecycleNotice'
 import { SchoolHealthBanner } from '@/features/seller/SchoolHealthBanner'
 
@@ -201,6 +202,7 @@ export function BentoOutlet({ children, path }: { children: ReactNode; path?: st
          own ground paints the reserve too. */
       <div className="screen-fade pb-[var(--page-foot,0px)]">
         <OfflineBanner />
+        <NotificationsBanner />
         <SchoolHealthBanner />
         <BackupsLifecycleNotice />
         {inner}
@@ -356,6 +358,7 @@ export function BentoOutlet({ children, path }: { children: ReactNode; path?: st
           here below lg was a second gutter under the first. */}
       <div className="flex-1 w-full pt-6 px-[16px] sm:px-[20px] lg:px-[24px] flex flex-col">
         <OfflineBanner />
+        <NotificationsBanner />
         <SchoolHealthBanner />
         <BackupsLifecycleNotice />
         {inner}

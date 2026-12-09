@@ -1014,11 +1014,12 @@ export async function dispatchMessages(env: Env, db: D1Database, inst: string, l
     await spendCredit(m, row.channel, row.id, parts)
     if (row.channel === 'in_app') {
       const r = await db.prepare(`INSERT INTO notifications (id, institution_id, user_id, student_id, kind, title, body, source_kind, source_id, link, created_at)
-          SELECT ?, m.institution_id, m.user_id, m.student_id,
+          SELECT ?1, m.institution_id, m.user_id, m.student_id,
                  COALESCE(m.template_code, 'message'),
                  COALESCE(NULLIF(m.subject,''), 'Message from school'),
                  m.body, 'message', m.id,
-                 CASE WHEN EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+                 CASE WHEN m.template_code LIKE 'report_digest.%' THEN '/?note=' || ?1
+                      WHEN EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                                     WHERE ur.user_id = m.user_id AND r.key = 'parent') THEN
                    CASE WHEN m.template_code LIKE 'transport.%' THEN '/parent/my_childs_bus/live_bus_tracking'
                         WHEN m.template_code LIKE 'fee%' THEN '/parent/fees/fees_payments'
@@ -1026,9 +1027,9 @@ export async function dispatchMessages(env: Env, db: D1Database, inst: string, l
                         WHEN m.template_code LIKE 'homework%' THEN '/parent/academics/homework_academics'
                         WHEN m.template_code LIKE 'report_card%' OR m.template_code LIKE 'result%' THEN '/parent/academics/results_report_cards'
                         ELSE NULL END
-                 ELSE NULL END, ?
+                 ELSE NULL END, ?2
             FROM message_log m
-           WHERE m.id = ? AND m.user_id IS NOT NULL
+           WHERE m.id = ?3 AND m.user_id IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.source_kind = 'message' AND n.source_id = m.id)`)
         .bind(crypto.randomUUID(), new Date().toISOString(), row.id).run()
       inAppSent += r.meta.changes ?? 0
@@ -1052,7 +1053,7 @@ export async function dispatchMessages(env: Env, db: D1Database, inst: string, l
 // ---------------------------------------------------------------------------
 // push pump (push_tokens.go pushOnce), per school
 
-const PUSH_FRESHNESS_MS = 24 * 3600_000
+const PUSH_FRESHNESS_MS = 3 * 24 * 3600_000 // a phone off for a weekend still hears (owner, 2026-12-09)
 
 export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<void> {
   if (!pushConfigured(env)) return

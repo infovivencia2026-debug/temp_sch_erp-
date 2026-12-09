@@ -43,6 +43,10 @@ export interface ErpShell {
   haptic?(kind: string): void
   /** The device's push token (FCM / APNs), or null until there is one. */
   pushToken?(): string | null
+  /** Whether the phone lets the app show notifications (app 1.0.9+). */
+  notificationsAllowed?(): boolean
+  /** Opens the phone's notification switch for this app (app 1.0.9+). */
+  openNotificationSettings?(): void
   print?(): void
   setPageColor?(css: string): void
 
