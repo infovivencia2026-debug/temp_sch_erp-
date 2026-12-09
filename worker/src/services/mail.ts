@@ -1,7 +1,7 @@
 import PostalMime, { type Address, type Email } from 'postal-mime'
 import type { Env } from '../env'
 import { institutionById, tenantDb } from '../tenant'
-import { loadProviders, platformProviders, type Provider } from './messaging'
+import { loadProviders, platformProviders, pushOnce, type Provider } from './messaging'
 import { uuid } from '../http'
 
 /* STAFF INBOX: a real email address per member of staff.
@@ -119,6 +119,17 @@ export async function receiveMail(env: Env, m: Inbound): Promise<InboundResult> 
   if (route.alias) {
     try { await db.prepare('INSERT OR IGNORE INTO mail_deliveries (mail_id, address) VALUES (?, ?)').bind(id, route.alias).run() } catch { /* no table: no extras */ }
   }
+  // The bell and the phone are told; a tap opens this mail.
+  try {
+    const from = flatten(mail.from)[0]
+    const who = (from?.name || from?.address || m.from).slice(0, 80)
+    const subject = (mail.subject ?? '').trim().slice(0, 140) || '(no subject)'
+    await db.prepare(`INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, source_kind, source_id, created_at)
+        VALUES (?, ?, ?, 'mail', ?, ?, ?, 'mail', ?, ?)`)
+      .bind(uuid(), inst.id, user, `New mail from ${who}`, route.alias ? `${subject} (to ${route.alias})` : subject,
+        `/go/communication/inbox?m=${id}`, id, new Date().toISOString()).run()
+    await pushOnce(env, db, inst.id)
+  } catch (e) { console.warn('mail: notify', e) }
   return { stored: id, user_id: user }
 }
 
