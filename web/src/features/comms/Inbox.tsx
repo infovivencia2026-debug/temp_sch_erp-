@@ -874,7 +874,7 @@ function Compose({ draft, from, onClose, onReopen }: { draft: Draft; from: strin
         <Recipients label="To" value={d.to} onChange={set('to')} />
         <Recipients label="Cc" value={d.cc} onChange={set('cc')} />
         <Field label="Subject"><Input value={d.subject} onChange={set('subject')} /></Field>
-        <div className="field overflow-hidden rounded-xl">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <div className="flex items-center gap-0.5 border-b px-1 py-1">
             <Button variant="ghost" size="sm" title="Bold" onClick={() => fmt('bold')}><Sym name="format_bold" className="h-4 w-4" /></Button>
             <Button variant="ghost" size="sm" title="Italic" onClick={() => fmt('italic')}><Sym name="format_italic" className="h-4 w-4" /></Button>
