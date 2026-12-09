@@ -69,6 +69,18 @@ function serviceWorker(): Plugin {
           '__PRECACHE__',
           JSON.stringify(['/index.html', '/app/manifest.webmanifest', ...assets]),
         )
+        /* Every other screen's code, saved after install in the background so
+           a screen never opened online still opens offline (owner,
+           2026-12-09: full offline). ~2.5 MB once; the map library is left out. */
+        .replace(
+          '__ALL_ASSETS__',
+          JSON.stringify(
+            Object.keys(bundle)
+              .filter((f) => /^assets\/.+\.(?:js|css)$/.test(f) && !/maplibre/.test(f))
+              .map((f) => '/' + f)
+              .filter((f) => !assets.includes(f)),
+          ),
+        )
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: src })
     },
   }

@@ -378,7 +378,11 @@ try {
 })()
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+  /* The bundle is imported by the page's loader script after a polyfill
+     check, so by the time this runs 'load' has usually fired already and a
+     plain listener never ran: no service worker, no offline (found
+     2026-12-09). Run now if the page has loaded, else on load. */
+  const registerWorker = () => {
     /* THE FIRST VISIT USED TO BOOT THE APPLICATION TWICE.
      *
      * The worker's `activate` calls `clients.claim()`, so on a first install
@@ -399,6 +403,12 @@ if ('serviceWorker' in navigator) {
     const hadController = !!navigator.serviceWorker.controller
     navigator.serviceWorker.register('/sw.js').then((reg) => {
       if (!reg) return
+      /* Full offline: once a worker is active, ask it to save every screen's
+         code in the background (skipped on data-saver and 2G). */
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+      if (!conn?.saveData && !/2g/.test(conn?.effectiveType ?? '')) {
+        void navigator.serviceWorker.ready.then((r) => setTimeout(() => r.active?.postMessage({ type: 'erp-warm-all' }), 8000))
+      }
 
       /* A NEW BUILD IS READY, AND NOBODY WAS EVER GOING TO SEE IT.
        *
@@ -484,7 +494,9 @@ if ('serviceWorker' in navigator) {
         window.location.reload()
       })
     }).catch(() => {})
-  })
+  }
+  if (document.readyState === 'complete') registerWorker()
+  else window.addEventListener('load', registerWorker, { once: true })
 }
 
 /* Nothing is cut off part-way: exits for surfaces React unmounts in one frame,
