@@ -403,6 +403,12 @@ if ('serviceWorker' in navigator) {
     const hadController = !!navigator.serviceWorker.controller
     navigator.serviceWorker.register('/sw.js').then((reg) => {
       if (!reg) return
+      /* Full offline: once a worker is active, ask it to save every screen's
+         code in the background (skipped on data-saver and 2G). */
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+      if (!conn?.saveData && !/2g/.test(conn?.effectiveType ?? '')) {
+        void navigator.serviceWorker.ready.then((r) => setTimeout(() => r.active?.postMessage({ type: 'erp-warm-all' }), 8000))
+      }
 
       /* A NEW BUILD IS READY, AND NOBODY WAS EVER GOING TO SEE IT.
        *

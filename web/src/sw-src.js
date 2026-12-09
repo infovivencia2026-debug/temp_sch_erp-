@@ -36,6 +36,7 @@
 const SHELL = 'erp-shell-__BUILD__'
 const DATA = 'erp-data-v1' // retired; deleted on activate
 const PRECACHE = __PRECACHE__
+const ALL_ASSETS = __ALL_ASSETS__
 
 /* Shown only when a navigation fails before the app was ever saved on this
    device. Plain words, the system font, both themes; no script. */
@@ -101,6 +102,9 @@ self.addEventListener('message', (e) => {
   if (e.data?.type === 'erp-warm-shell' && Array.isArray(e.data.urls)) {
     e.waitUntil(warmShell(e.data.urls))
   }
+  /* The rest of the build, one file at a time; files already saved are
+     skipped, so asking again after an interruption only fetches the gap. */
+  if (e.data?.type === 'erp-warm-all') e.waitUntil(warmShell(ALL_ASSETS, Infinity))
 })
 
 /* THE NETWORK CAME BACK WHILE THE APP WAS IN THE BACKGROUND.
@@ -141,9 +145,9 @@ self.addEventListener('notificationclick', (e) => {
   )
 })
 
-async function warmShell(urls) {
+async function warmShell(urls, max = 120) {
   const c = await caches.open(SHELL)
-  for (const u of urls.slice(0, 120)) {
+  for (const u of urls.slice(0, max)) {
     try {
       if (await c.match(u)) continue
       const res = await fetch(u, { cache: 'no-cache' })
