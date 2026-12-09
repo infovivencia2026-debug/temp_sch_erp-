@@ -221,6 +221,56 @@
         "worker/migrations/tenant/0103_feature_concerns_from_parents.sql"
       ]
     },
+    "communication.gallery_albums": {
+      "name": "Gallery albums",
+      "summary": "Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal's approval before families see them.",
+      "section": "communication",
+      "sectionName": "Communication",
+      "slug": "gallery_albums",
+      "roles": [
+        "faculty",
+        "institution_admin"
+      ],
+      "keys": [
+        "faculty.communication.gallery_albums",
+        "institution_admin.communication.gallery_albums"
+      ],
+      "module": "comms",
+      "webDir": "comms",
+      "planModule": "communication",
+      "apiBase": "/gallery",
+      "readPerm": "gallery.post",
+      "writePerm": null,
+      "table": null,
+      "group": null,
+      "createdPerms": [],
+      "grants": {
+        "faculty": [
+          "gallery.post"
+        ],
+        "institution_admin": [
+          "gallery.post"
+        ]
+      },
+      "grantWhere": {
+        "faculty gallery.post": [
+          "static_data",
+          "setup_common"
+        ],
+        "institution_admin gallery.post": [
+          "static_data"
+        ]
+      },
+      "addedSectionModule": false,
+      "migration": "worker/migrations/tenant/0142_feature_gallery_albums.sql",
+      "files": [
+        "shared/api/feature_gallery_albums.ts",
+        "web/src/features/comms/GalleryAlbums.tsx",
+        "worker/migrations/tenant/0142_feature_gallery_albums.sql",
+        "worker/src/routes/comms/gallery_albums.ts",
+        "worker/test/integration/feature_gallery_albums.test.ts"
+      ]
+    },
     "communication.inbox": {
       "name": "Inbox",
       "summary": "Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox.",
@@ -824,6 +874,39 @@
         "worker/src/routes/payroll/year_end_payout.ts",
         "worker/test/integration/year_end_payout.test.ts",
         "worker/migrations/tenant/0087_feature_year_end_payout.sql"
+      ]
+    },
+    "school_life.albums": {
+      "name": "Albums",
+      "summary": "Photo and video albums the school sent for your child's class, section or the whole school. Open an album to see every photo and video, view it full screen and download it.",
+      "section": "school_life",
+      "sectionName": "School Life",
+      "slug": "albums",
+      "roles": [
+        "parent"
+      ],
+      "keys": [
+        "parent.school_life.albums"
+      ],
+      "module": "portal",
+      "webDir": "portal",
+      "planModule": "core",
+      "apiBase": "/portal/albums",
+      "readPerm": "self.profile.read",
+      "writePerm": null,
+      "table": null,
+      "group": null,
+      "createdPerms": [],
+      "grants": {},
+      "grantWhere": {},
+      "addedSectionModule": false,
+      "migration": "worker/migrations/tenant/0143_feature_albums.sql",
+      "files": [
+        "shared/api/feature_albums.ts",
+        "web/src/features/portal/Albums.tsx",
+        "worker/migrations/tenant/0143_feature_albums.sql",
+        "worker/src/routes/portal/albums.ts",
+        "worker/test/integration/feature_albums.test.ts"
       ]
     }
   }

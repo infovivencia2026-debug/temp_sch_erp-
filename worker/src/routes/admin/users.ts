@@ -270,6 +270,8 @@ const ROLE_PRESETS = [
   { key: 'hod_librarian', name: 'Head of department & librarian', description: 'Heads a department and runs the library. Allocate them a subject and their own teaching screens appear too.', role_keys: ['hod', 'librarian'], recommended: false },
 ]
 const FEATURE_UNLOCKS: Record<string, string[]> = {
+  /* Gallery albums: the screen's routes need gallery.post (or gallery.post_any, the Edit toggle). */
+  gallery_albums: ['gallery.post'],
   /* TWO FEATURES, BECAUSE THEY ARE TWO DIFFERENT POWERS.
 
      This single entry granted BOTH "mark your own sections" and "mark ANY

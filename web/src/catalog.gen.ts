@@ -33,7 +33,7 @@ export interface Role {
   sections: Section[]
 }
 
-/** 24 roles, 489 features. */
+/** 24 roles, 492 features. */
 export const ROLES: Role[] = [
   {
     key: 'seller_admin',
@@ -345,6 +345,7 @@ export const ROLES: Role[] = [
           { key: 'institution_admin.communication.mail_addresses', slug: 'mail_addresses', name: 'Mail addresses', scope: 'institution', tier: 'core', summary: 'The school\'s mail domain and each staff member\'s email address: give one, change it or switch it off. Mail itself stays private to its owner.' },
           { key: 'institution_admin.communication.website_forms', slug: 'website_forms', name: 'Website forms', scope: 'institution', tier: 'core', summary: 'Build forms like Google Forms for the school website (careers, contact, events and more). Copy the embed code to the website; every response lands here with its date and time.' },
           { key: 'institution_admin.communication.yajur_connect', slug: 'yajur_connect', name: 'Yajur Connect', scope: 'institution', tier: 'core', summary: 'WhatsApp chats with parents in one place. Read what parents send, reply inside the 24-hour window or with an approved template after it, assign a chat to a colleague, label it, resolve it, and set keyword auto-replies.' },
+          { key: 'institution_admin.communication.gallery_albums', slug: 'gallery_albums', name: 'Gallery albums', scope: 'institution', tier: 'core', summary: 'Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal\'s approval before families see them.' },
         ],
       },
       {
@@ -833,6 +834,7 @@ export const ROLES: Role[] = [
           { key: 'faculty.communication.class_status', slug: 'class_status', name: 'Class Status', scope: 'institution', tier: 'core', summary: 'Post a photo or a short video to your section, your class or the whole school, like a WhatsApp status: it disappears after 24 hours unless you pin it to the class gallery. See who has viewed each post.' },
           { key: 'faculty.communication.inbox', slug: 'inbox', name: 'Inbox', scope: 'institution', tier: 'core', summary: 'Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox.' },
           { key: 'faculty.communication.concerns_from_parents', slug: 'concerns_from_parents', name: 'Concerns from parents', scope: 'institution', tier: 'core', summary: 'Concerns the front desk has passed to you about your classes. Read them and mark each one resolved; the front desk then tells the parent.' },
+          { key: 'faculty.communication.gallery_albums', slug: 'gallery_albums', name: 'Gallery albums', scope: 'institution', tier: 'core', summary: 'Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal\'s approval before families see them.' },
         ],
       },
       {
@@ -1972,6 +1974,7 @@ export const ROLES: Role[] = [
         workspace: 'School',
         features: [
           { key: 'parent.school_life.calendar_ptm', slug: 'calendar_ptm', name: 'Calendar', scope: 'children', tier: 'core', summary: 'Exams, holidays, events and parent-teacher meetings the school has scheduled.' },
+          { key: 'parent.school_life.albums', slug: 'albums', name: 'Albums', scope: 'children', tier: 'core', summary: 'Photo and video albums the school sent for your child\'s class, section or the whole school. Open an album to see every photo and video, view it full screen and download it.' },
         ],
       },
       {

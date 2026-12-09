@@ -6,7 +6,7 @@ package api
 //
 // Derived from the SPA's component registry so the server can never claim a
 // feature is live when the client has nothing to render for it.
-// 479 of the catalog's features are implemented.
+// 482 of the catalog's features are implemented.
 var implementedFeatures = map[string]bool{
 	"activity_coord.activities.achievements_showcase":                     true,
 	"activity_coord.activities.circulars":                                 true,
@@ -103,6 +103,7 @@ var implementedFeatures = map[string]bool{
 	"faculty.communication.classroom_communication":                       true,
 	"faculty.communication.communication":                                 true,
 	"faculty.communication.concerns_from_parents":                         true,
+	"faculty.communication.gallery_albums":                                true,
 	"faculty.communication.inbox":                                         true,
 	"faculty.communication.messages":                                      true,
 	"faculty.communication.ptm_notes_action_items":                        true,
@@ -266,6 +267,7 @@ var implementedFeatures = map[string]bool{
 	"institution_admin.communication.all_messages":                        true,
 	"institution_admin.communication.circulars":                           true,
 	"institution_admin.communication.class_status":                        true,
+	"institution_admin.communication.gallery_albums":                      true,
 	"institution_admin.communication.grievances":                          true,
 	"institution_admin.communication.inbox":                               true,
 	"institution_admin.communication.mail_addresses":                      true,
@@ -391,6 +393,7 @@ var implementedFeatures = map[string]bool{
 	"parent.profile.digital_student_id_card_view":                         true,
 	"parent.profile.language":                                             true,
 	"parent.profile.update_my_details":                                    true,
+	"parent.school_life.albums":                                           true,
 	"parent.school_life.calendar_ptm":                                     true,
 	"parent.store.product_catalogue":                                      true,
 	"seller_admin.delivery.educloud_channels":                             true,

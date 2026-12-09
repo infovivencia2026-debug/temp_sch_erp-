@@ -284,6 +284,9 @@ export const FEATURE_COMPONENTS: Record<string, LazyExoticComponent<ComponentTyp
   /* Attendance — three separate menu tiles, one screen each: Take attendance,
      Present & absent and Absentee follow-up. Each is scoped server-side, so a
      class teacher gets their sections and a read.all holder gets the school.
+  'faculty.communication.gallery_albums': screen(() => import('./comms/GalleryAlbums')), // feature:communication.gallery_albums
+  'institution_admin.communication.gallery_albums': screen(() => import('./comms/GalleryAlbums')), // feature:communication.gallery_albums
+  'parent.school_life.albums': screen(() => import('./portal/Albums')), // feature:school_life.albums
      Class 360's "Mark attendance" button navigates('/go/take_attendance'). */
   'faculty.attendance.take_attendance': screen(() => import('./shared/Attendance')),
   'institution_admin.communication.website_forms': screen(() => import('./comms/WebsiteForms')), // feature:communication.website_forms

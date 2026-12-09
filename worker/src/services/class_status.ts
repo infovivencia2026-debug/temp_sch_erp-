@@ -90,7 +90,9 @@ export async function statusSummary(db: D1Database): Promise<StatusSummary> {
    with its bytes, so what is listed is what is stored. */
 export const MEDIA_QUOTA = 5 * 1024 ** 3
 export async function mediaUsed(db: D1Database): Promise<number> {
-  const r = await db.prepare(`SELECT COALESCE(SUM(size_bytes), 0) AS n FROM status_posts WHERE status <> 'rejected'`).first<{ n: number }>()
+  /* Gallery albums (routes/comms/gallery_albums.ts) share the same quota. */
+  const r = await db.prepare(`SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM status_posts WHERE status <> 'rejected')
+      + (SELECT COALESCE(SUM(size_bytes), 0) FROM gallery_album_items) AS n`).first<{ n: number }>()
   return r?.n ?? 0
 }
 /** The warning, only once it is nearly full; undefined before that. */

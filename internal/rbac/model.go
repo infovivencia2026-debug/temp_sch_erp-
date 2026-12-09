@@ -488,6 +488,16 @@ var Groups = []Group{
 		ScopeNote: "The whole school.",
 	},
 	// feature:communication.website_forms end
+	// feature:communication.gallery_albums begin
+	{
+		Key: "communication_gallery_albums", Name: "Gallery albums", Band: BandOptional,
+		Blurb:     "Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, clas...",
+		View:      []string{GalleryPost},
+		Manage:    []string{GalleryPostAny},
+		Scopes:    fixed("institution"),
+		ScopeNote: "The whole school.",
+	},
+	// feature:communication.gallery_albums end
 }
 
 // GroupByKey looks a group up by key.

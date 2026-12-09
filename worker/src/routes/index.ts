@@ -42,6 +42,8 @@ import { registerConcernsFromParents } from './comms/concerns_from_parents' // f
 import { registerSchoolActivity } from './admin/school_activity' // feature:activity.school_activity
 import { registerWebsiteForms } from './comms/website_forms' // feature:communication.website_forms
 import { registerYajurConnect } from './comms/yajur_connect' // feature:communication.yajur_connect
+import { registerGalleryAlbums } from './comms/gallery_albums' // feature:communication.gallery_albums
+import { registerAlbums } from './portal/albums' // feature:school_life.albums
 
 /* Every ported domain registers here, one module per Go handler group.
    Routes match in registration order, so within a module literal paths
@@ -91,5 +93,7 @@ export function buildRouter(): Router {
   registerSchoolActivity(r) // feature:activity.school_activity
   registerWebsiteForms(r) // feature:communication.website_forms
   registerYajurConnect(r) // feature:communication.yajur_connect
+  registerGalleryAlbums(r) // feature:communication.gallery_albums
+  registerAlbums(r) // feature:school_life.albums
   return r
 }

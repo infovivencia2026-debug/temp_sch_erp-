@@ -80,7 +80,7 @@ type Role struct {
 	Sections []Section
 }
 
-// Roles is the catalog: 24 roles, 489 features.
+// Roles is the catalog: 24 roles, 492 features.
 var Roles = []Role{
 	{
 		Key:  "seller_admin",
@@ -392,6 +392,7 @@ var Roles = []Role{
 					{Key: "institution_admin.communication.mail_addresses", Slug: "mail_addresses", Name: "Mail addresses", Scope: Scope("institution"), Tier: Tier("core"), Summary: "The school's mail domain and each staff member's email address: give one, change it or switch it off. Mail itself stays private to its owner."},
 					{Key: "institution_admin.communication.website_forms", Slug: "website_forms", Name: "Website forms", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Build forms like Google Forms for the school website (careers, contact, events and more). Copy the embed code to the website; every response lands here with its date and time."},
 					{Key: "institution_admin.communication.yajur_connect", Slug: "yajur_connect", Name: "Yajur Connect", Scope: Scope("institution"), Tier: Tier("core"), Summary: "WhatsApp chats with parents in one place. Read what parents send, reply inside the 24-hour window or with an approved template after it, assign a chat to a colleague, label it, resolve it, and set keyword auto-replies."},
+					{Key: "institution_admin.communication.gallery_albums", Slug: "gallery_albums", Name: "Gallery albums", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal's approval before families see them."},
 				},
 			},
 			{
@@ -880,6 +881,7 @@ var Roles = []Role{
 					{Key: "faculty.communication.class_status", Slug: "class_status", Name: "Class Status", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Post a photo or a short video to your section, your class or the whole school, like a WhatsApp status: it disappears after 24 hours unless you pin it to the class gallery. See who has viewed each post."},
 					{Key: "faculty.communication.inbox", Slug: "inbox", Name: "Inbox", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox."},
 					{Key: "faculty.communication.concerns_from_parents", Slug: "concerns_from_parents", Name: "Concerns from parents", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Concerns the front desk has passed to you about your classes. Read them and mark each one resolved; the front desk then tells the parent."},
+					{Key: "faculty.communication.gallery_albums", Slug: "gallery_albums", Name: "Gallery albums", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal's approval before families see them."},
 				},
 			},
 			{
@@ -2019,6 +2021,7 @@ var Roles = []Role{
 				Workspace: "School",
 				Features: []Feature{
 					{Key: "parent.school_life.calendar_ptm", Slug: "calendar_ptm", Name: "Calendar", Scope: Scope("children"), Tier: Tier("core"), Summary: "Exams, holidays, events and parent-teacher meetings the school has scheduled."},
+					{Key: "parent.school_life.albums", Slug: "albums", Name: "Albums", Scope: Scope("children"), Tier: Tier("core"), Summary: "Photo and video albums the school sent for your child's class, section or the whole school. Open an album to see every photo and video, view it full screen and download it."},
 				},
 			},
 			{

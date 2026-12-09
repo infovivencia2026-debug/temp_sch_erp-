@@ -135,6 +135,10 @@ const WRITE_BY_SECTION: Record<string, { editKey: string; label: string }> = {
    section's. */
 const WRITE_BY_SLUG: Record<string, { editKey: string; label: string }> = {
   website_forms: { editKey: 'comms.website_forms.write', label: 'Edit forms' },
+  /* Gallery albums: View lets the person post to the sections they are class teacher of
+     (gallery.post, via FEATURE_UNLOCKS); Edit lets them send to anyone -- whole school,
+     chosen classes or sections (gallery.post_any). */
+  gallery_albums: { editKey: 'gallery.post_any', label: 'Send to anyone' },
   /* Communication screens, each pinned to the permission its own route checks
      (confirmed in worker/src/routes/comms). Circulars and the achievements
      showcase are announcements; grievances and parent concerns are the front

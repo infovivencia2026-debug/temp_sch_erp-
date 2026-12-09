@@ -139,4 +139,6 @@ export const TENANT_MIGRATIONS: ReadonlyArray<{ version: number; name: string; c
   { version: 139, name: 'website_forms_actions', checksum: '25c9dea0e6b00cf58e2064b8a710aa34e797b92624e7a4376de7e75c223ac790' },
   { version: 140, name: 'lms_approval', checksum: 'a3f0e89e1352d3bde025108500ca3f90a7e3ba73cf5f70a1a48aea606004796b' },
   { version: 141, name: 'mail_gmail_features', checksum: 'de1eeef812740acc08a3b052ffcbf1209f48babf6ee03324ff7b5e4f1a04be5b' },
+  { version: 142, name: 'feature_gallery_albums', checksum: '97d59ae2521bb3349cdf346c3968b56d8fe01dd208aeb58c4397fdd3871108e0' },
+  { version: 143, name: 'feature_albums', checksum: '8f0b72186062356327d1b1b1ccd2796e1ee1fee64c7c410b73c678f64434f087' },
 ]

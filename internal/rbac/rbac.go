@@ -164,6 +164,8 @@ const (
 	CommsWebFormsPublish = "comms.website_forms.publish" // feature:communication.website_forms
 	CommsWebFormsDelete  = "comms.website_forms.delete"  // feature:communication.website_forms
 	CommsWebFormsToggle  = "comms.website_forms.toggle"  // feature:communication.website_forms
+	GalleryPost          = "gallery.post"                // feature:communication.gallery_albums
+	GalleryPostAny       = "gallery.post_any"            // feature:communication.gallery_albums
 )
 
 // Permission is a seedable row.
@@ -282,6 +284,8 @@ var All = []Permission{
 	{CommsWebFormsPublish, "comms", "See the Put on website code for website forms"},                            // feature:communication.website_forms
 	{CommsWebFormsDelete, "comms", "Delete website forms and their questions"},                                  // feature:communication.website_forms
 	{CommsWebFormsToggle, "comms", "Open or close a website form (Taking responses)"},                           // feature:communication.website_forms
+	{GalleryPost, "gallery", "Post gallery albums to the sections you are class teacher of"},                    // feature:communication.gallery_albums
+	{GalleryPostAny, "gallery", "Post gallery albums to anyone: whole school, chosen classes or sections"},      // feature:communication.gallery_albums
 }
 
 // Role is a seeded system role and the keys it grants.
@@ -470,6 +474,7 @@ var SystemRoles = []Role{
 	// their own subject only — not Class 360, which is the class teacher's
 	// whole-class, every-subject view.
 	{"faculty", "Faculty / Teacher", []string{
+		GalleryPost,                   // feature:communication.gallery_albums
 		CommsMailRead, CommsMailWrite, // feature:communication.inbox
 		StatusPost, // feature:communication.class_status
 		StudentsRead, AcademicsRead, TimetableRead,
@@ -489,6 +494,7 @@ var SystemRoles = []Role{
 		CommsMailRead,  // feature:communication.inbox
 		CommsMailWrite, // feature:communication.inbox
 		StatusPost,     // feature:communication.class_status
+		GalleryPost,    // feature:communication.gallery_albums
 		StudentsRead, StudentsWrite, AcademicsRead, TimetableRead,
 		AttendanceRead, AttendanceWrite, ExamsRead, MarksWrite,
 		ReportCardsGenerate, HomeworkWrite, DisciplineWrite, Class360Read,
