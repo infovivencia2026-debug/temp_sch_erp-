@@ -196,7 +196,14 @@ self.addEventListener('fetch', (e) => {
           if (preloaded) return preloaded
           return await withTimeout(fetch(req), NAV_TIMEOUT_MS)
         } catch {
-          const shell = await caches.match('/index.html', { cacheName: SHELL })
+          /* /index.html answers 308 -> /, so the stored copy is a
+             redirected response, and a browser refuses one for a
+             navigation (ERR_FAILED offline, found 2026-12-09). Re-wrap the
+             body as a plain 200. */
+          const cached = await caches.match('/index.html', { cacheName: SHELL })
+          const shell = cached
+            ? new Response(await cached.blob(), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+            : undefined
           return (
             shell ??
             new Response(OFFLINE_PAGE, {
