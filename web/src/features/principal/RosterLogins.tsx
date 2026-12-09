@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Copy, KeyRound, Printer, RotateCcw, Sliders, X } from 'lucide-react'
 import { api, type List } from '@/lib/api'
@@ -769,8 +769,8 @@ export function RosterLogins({ kind, signedIn, initialStatus = '', access }: { k
             </tr>
             {isOpen && (
               <tr>
-                <td colSpan={99} className="bg-muted/20 p-3 sm:p-4">
-                  {access!.render(r, () => setOpenId(''))}
+                <td colSpan={99} className="bg-muted/20 p-0">
+                  <FitToView>{access!.render(r, () => setOpenId(''))}</FitToView>
                 </td>
               </tr>
             )}
@@ -878,5 +878,34 @@ function ResolveLogin({ row, portal, onClose }: {
       portal={portal}
       onClose={onClose}
     />
+  )
+}
+
+/* The roll is wider than the screen and scrolls sideways, so a cell spanning
+   it is wider than what can be seen. This keeps an opened panel exactly as
+   wide as the visible part of the table, pinned to its left edge (owner,
+   2026-12-09: the panel ran off the right side). */
+function FitToView({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState<number>()
+  useEffect(() => {
+    let el = box.current?.parentElement ?? null
+    while (el && el !== document.body) {
+      const o = getComputedStyle(el).overflowX
+      if (o === 'auto' || o === 'scroll') break
+      el = el.parentElement
+    }
+    const port = el && el !== document.body ? el : null
+    const fit = () => setW(port ? port.clientWidth : undefined)
+    fit()
+    if (!port) return
+    const ro = new ResizeObserver(fit)
+    ro.observe(port)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={box} className="sticky left-0 p-3 sm:p-4" style={w ? { width: w } : undefined}>
+      {children}
+    </div>
   )
 }
