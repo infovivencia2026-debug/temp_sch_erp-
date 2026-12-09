@@ -681,7 +681,9 @@ export function RosterLogins({ kind, signedIn, initialStatus = '', access }: { k
           return (
             <Fragment key={r.id}>
             <tr
-              className={opens ? 'cursor-pointer hover:bg-muted/40' + (isOpen ? ' bg-muted/40' : '') : undefined}
+              /* The whole row tints when open, the pinned first and last cells too
+   (they carry their own opaque background), so it reads as one band. */
+              className={opens ? 'cursor-pointer' + (isOpen ? ' [&>td]:!bg-[hsl(var(--surface-subtle))]' : '') : undefined}
               onClick={opens ? () => setOpenId(isOpen ? '' : r.id) : undefined}
               aria-expanded={opens ? isOpen : undefined}
             >
@@ -716,7 +718,9 @@ export function RosterLogins({ kind, signedIn, initialStatus = '', access }: { k
                 <Td className="font-mono text-[12.5px]">{r.code || '—'}</Td>
               )}
               {kind === 'staff' && (
-                <Td className="text-[12.5px] text-muted-foreground">{r.contact || '—'}</Td>
+                <Td className="text-[12.5px] text-muted-foreground">
+                  {r.contact ? r.contact.split(' · ').map((c) => <span key={c} className="block max-w-[16rem] truncate" title={c}>{c}</span>) : '—'}
+                </Td>
               )}
               <Td className="font-mono text-[12.5px]">{got?.signIn || r.signIn || '—'}</Td>
               <Td className="font-mono text-[12.5px] text-muted-foreground">{r.loginCode || '—'}</Td>
