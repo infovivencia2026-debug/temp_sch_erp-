@@ -259,7 +259,7 @@ export default function Inbox() {
       r: () => m && canSend && reply(m, false),
       a: () => m && canSend && reply(m, true),
       f: () => m && canSend && forward(m),
-      e: () => m && void bulk([m.id], 'archive'),
+      e: () => m && m.folder !== 'sent' && void bulk([m.id], 'archive'),
       '#': () => m && void bulk([m.id], 'trash'),
       j: () => go(i < 0 ? 0 : 1),
       k: () => go(-1),
@@ -647,7 +647,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
           </>
         ) : (
           <>
-            {m.folder === 'archive' ? icon('Move to Inbox', 'move_to_inbox', () => onBulk('inbox')) : icon('Archive (e)', 'archive', () => onBulk('archive'))}
+            {m.folder === 'archive' ? icon('Move to Inbox', 'move_to_inbox', () => onBulk('inbox')) : m.folder !== 'sent' && icon('Archive (e)', 'archive', () => onBulk('archive'))}
             {m.folder !== 'sent' && !phone && icon('Report spam', 'report', () => onBulk('spam'))}
             {icon('Delete (#)', 'delete', () => onBulk('trash'))}
             <span className="gm-sep" />
