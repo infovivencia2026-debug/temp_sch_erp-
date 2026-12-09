@@ -607,6 +607,9 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
   onPatch: (body: PatchBody, done?: string, undo?: () => void) => void; onOriginal: () => void; onDeleted: () => void
 }) {
   const [shown, setShown] = useState<Set<string>>(new Set())
+  /* A phone's bar keeps Back, Archive, Delete, Unread, Snooze and More;
+     Spam and Important move into More. */
+  const phone = usePhone()
   const remove = useMutation({ mutationFn: () => api.call('DELETE /comms/mail/{id}', { params: { id: m.id } }), onSuccess: onDeleted })
   const many = m.to.length + m.cc.length > 1
   const out = m.folder !== 'trash' && m.folder !== 'spam' && canSend
@@ -636,7 +639,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
         ) : (
           <>
             {m.folder === 'archive' ? icon('Move to Inbox', 'move_to_inbox', () => onBulk('inbox')) : icon('Archive (e)', 'archive', () => onBulk('archive'))}
-            {m.folder !== 'sent' && icon('Report spam', 'report', () => onBulk('spam'))}
+            {m.folder !== 'sent' && !phone && icon('Report spam', 'report', () => onBulk('spam'))}
             {icon('Delete (#)', 'delete', () => onBulk('trash'))}
             <span className="gm-sep" />
             {icon('Mark unread', 'mark_email_unread', () => onBulk('unread'))}
@@ -644,7 +647,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
               <span title="Snooze" className="gm-icon-btn"><Sym name="schedule" /></span>
             </PickerMenu>
             <span className="gm-sep" />
-            {icon(m.important ? 'Not important' : 'Mark important', 'label_important', () => onPatch({ important: !m.important }, m.important ? 'Marked not important' : 'Marked important'), m.important)}
+            {!phone && icon(m.important ? 'Not important' : 'Mark important', 'label_important', () => onPatch({ important: !m.important }, m.important ? 'Marked not important' : 'Marked important'), m.important)}
             {labels.length > 0 && (
               <PickerMenu<string> ariaLabel="Label" value=""
                 options={labels.map((l) => ({ value: l.id, label: <span className="flex items-center gap-2"><Sym name={m.labels.includes(l.id) ? 'check_box' : 'check_box_outline_blank'} />{l.name}</span> }))}
@@ -656,6 +659,10 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
         )}
         <PickerMenu<string> ariaLabel="More" value=""
           options={[
+            ...(phone && m.folder !== 'trash' && m.folder !== 'spam' ? [
+              ...(m.folder !== 'sent' ? [{ value: 'spam', label: <span className="flex items-center gap-3"><Sym name="report" />Report spam</span> }] : []),
+              { value: 'important', label: <span className="flex items-center gap-3"><Sym name="label_important" />{m.important ? 'Not important' : 'Mark important'}</span> },
+            ] : []),
             ...(m.folder !== 'trash' && m.folder !== 'spam' ? [
               { value: 'star', label: <span className="flex items-center gap-3"><Sym name="star" />{m.starred ? 'Remove star' : 'Add star'}</span> },
               { value: 'mute', label: <span className="flex items-center gap-3"><Sym name="volume_off" />{m.muted ? 'Unmute' : 'Mute'}</span> },
@@ -665,7 +672,9 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
             { value: 'original', label: <span className="flex items-center gap-3"><Sym name="code" />Show original</span> },
           ]}
           onChange={(v) => {
-            if (v === 'star') onPatch({ starred: !m.starred })
+            if (v === 'spam') onBulk('spam')
+            else if (v === 'important') onPatch({ important: !m.important }, m.important ? 'Marked not important' : 'Marked important')
+            else if (v === 'star') onPatch({ starred: !m.starred })
             else if (v === 'mute') onPatch({ muted: !m.muted }, m.muted ? 'Conversation unmuted' : 'Muted: new replies skip the Inbox', () => onPatch({ muted: m.muted }))
             else if (v === 'block') onBulk('spam')
             else if (v === 'print') printMail(m)

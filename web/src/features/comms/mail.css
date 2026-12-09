@@ -76,8 +76,9 @@ html.dark .gm .gm-icon-btn:hover { background: rgba(227, 227, 227, .08); }
   padding: 0 12px 0 6px; gap: 6px; transition: background-color .15s ease, box-shadow .15s ease;
 }
 .gm .gm-search:focus-within { background: var(--gm-surface); box-shadow: 0 1px 3px 1px rgba(60, 64, 67, .15), 0 1px 2px 0 rgba(60, 64, 67, .25); }
-.gm .gm-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--gm-text); outline: none; }
+.gm .gm-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-appearance: none; appearance: none; border-radius: 0; background: transparent !important; font: inherit; font-size: 16px; color: var(--gm-text); outline: none; }
 @media (min-width: 640px) { .gm .gm-search input { font-size: 14px; } }
+.gm .gm-search input::-webkit-search-cancel-button { display: none; }
 .gm .gm-search input::placeholder { color: var(--gm-text2); }
 .gm .gm-topbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .gm .gm-account {
@@ -220,4 +221,9 @@ html.dark .gm .gm-nav-item:hover:not(.active) { background: rgba(227, 227, 227, 
   .gm .gm-nav-item { height: 48px; }
   .gm .gm-icon-btn { width: 48px; height: 48px; }
   .gm .gm-sym { font-size: 24px; width: 24px; height: 24px; }
+}
+@media (max-width: 639px) {
+  .gm .gm-reader-bar { padding: 0 4px; gap: 0; }
+  .gm .gm-reader-bar .gm-sep { display: none; }
+  .gm .gm-reader-bar > :last-child { margin-left: auto; }
 }
