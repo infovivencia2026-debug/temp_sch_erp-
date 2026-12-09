@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, KeyRound, Printer, RotateCcw, Sliders, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Copy, KeyRound, Printer, RotateCcw, Sliders, X } from 'lucide-react'
 import { api, type List } from '@/lib/api'
 import {
   Badge, Button, Card, CardHeader, CellGrid, Checkbox, Dialog, Field, FormNotice, Input, Select, Stat, Table, Td,
@@ -82,7 +82,15 @@ interface Row {
    its own rule, so the screen only has to know which to call. */
 const ROUTE = { students: 'students', guardians: 'guardians', staff: 'employees' } as const
 
-export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'students' | 'guardians' | 'staff'; signedIn?: number; initialStatus?: string }) {
+/* Staff rows open in place to show their roles and features (owner,
+   2026-12-09: one table, "when click it should open there itself"). */
+export interface RosterAccess {
+  rolesOf: (r: { signIn: string; loginCode: string }) => string[]
+  render: (r: { name: string; signIn: string; loginCode: string }, close: () => void) => ReactNode
+}
+
+export function RosterLogins({ kind, signedIn, initialStatus = '', access }: { kind: 'students' | 'guardians' | 'staff'; signedIn?: number; initialStatus?: string; access?: RosterAccess }) {
+  const [openId, setOpenId] = useState('')
   const qc = useQueryClient()
   const [target, setTarget] = useState('')
   const [needle, setNeedle] = useState('')
@@ -667,9 +675,17 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
       >
         {shown.map((r) => {
           const got = issued[r.id]
+          const opens = !!access && kind === 'staff'
+          const isOpen = opens && openId === r.id
+          const roleNames = opens ? access!.rolesOf(r) : []
           return (
-            <tr key={r.id}>
-              <Td>
+            <Fragment key={r.id}>
+            <tr
+              className={opens ? 'cursor-pointer hover:bg-muted/40' + (isOpen ? ' bg-muted/40' : '') : undefined}
+              onClick={opens ? () => setOpenId(isOpen ? '' : r.id) : undefined}
+              aria-expanded={opens ? isOpen : undefined}
+            >
+              <Td onClick={(e) => e.stopPropagation()}>
                 <Checkbox
                   checked={!!picked[r.id]}
                   onChange={() =>
@@ -685,8 +701,16 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
                 />
               </Td>
               <Td>
-                <div className="font-medium">{r.name}</div>
+                <div className="flex items-center gap-1.5 font-medium">
+                  {r.name}
+                  {opens && (isOpen ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />)}
+                </div>
                 <div className="text-[12px] text-muted-foreground">{r.under}</div>
+                {roleNames.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {roleNames.map((n) => <Badge key={n} tone="info">{n}</Badge>)}
+                  </div>
+                )}
               </Td>
               {WORDS.id !== '' && (
                 <Td className="font-mono text-[12.5px]">{r.code || '—'}</Td>
@@ -706,7 +730,7 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
                 )}
               </Td>
               <Td className="text-[12.5px] text-muted-foreground">{r.context}</Td>
-              <Td className="whitespace-nowrap">
+              <Td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center gap-1.5">
                   <Button
                     size="sm"
@@ -743,6 +767,14 @@ export function RosterLogins({ kind, signedIn, initialStatus = '' }: { kind: 'st
                 </div>
               </Td>
             </tr>
+            {isOpen && (
+              <tr>
+                <td colSpan={99} className="bg-muted/20 p-3 sm:p-4">
+                  {access!.render(r, () => setOpenId(''))}
+                </td>
+              </tr>
+            )}
+            </Fragment>
           )
         })}
       </Table>

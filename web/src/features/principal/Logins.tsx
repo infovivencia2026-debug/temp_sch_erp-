@@ -16,7 +16,7 @@ import { useRoleCatalog, type Role } from '../super_admin/RolePicker'
 import { useOpenState } from '@/lib/motion'
 import { SessionActivityDesk } from './SessionActivityDesk'
 import { StudentLoginsCard, IssueLoginsCard, IssueOneStaffCard, downloadLogins, printSlips } from './StudentLoginsCard'
-import { RosterLogins } from './RosterLogins'
+import { RosterLogins, type RosterAccess } from './RosterLogins'
 import { FeatureAccess, type FeatureItem } from './featureCatalog'
 
 /* Who can sign in to this school.
@@ -311,6 +311,25 @@ export default function Logins() {
      filtering the one list keeps the headline number and the rows below it
      describing the same thing. */
   const users = record ? all.filter((u) => u.record === record) : all
+  /* The staff roll and the accounts list were two tables; now the roll opens
+     each person's roles and features in place (owner, 2026-12-09). Matched
+     by the account's own code, then by what they sign in as. */
+  const staffByKey = new Map<string, AdminUser>()
+  for (const u of all) if (u.record === 'staff') {
+    if (u.login_code) staffByKey.set('c:' + u.login_code, u)
+    if (u.sign_in_as) staffByKey.set('s:' + u.sign_in_as, u)
+  }
+  const accountOf = (r: { signIn: string; loginCode: string }) =>
+    (r.loginCode ? staffByKey.get('c:' + r.loginCode) : undefined) ?? (r.signIn ? staffByKey.get('s:' + r.signIn) : undefined)
+  const staffAccess: RosterAccess = {
+    rolesOf: (r) => accountOf(r)?.roles ?? [],
+    render: (r, close) => {
+      const u = accountOf(r)
+      return u
+        ? <AccountForm key={u.id} roles={roles} user={u} onClose={close} />
+        : <p className="text-[14px] text-muted-foreground">{r.name} has no login yet. Press Issue now first, then open them again to give roles and features.</p>
+    },
+  }
   /* A tab about children or families. Their rows carry less, and the actions
      that only make sense for staff are not offered. */
   const simple = record === 'student' || record === 'guardian'
@@ -412,7 +431,7 @@ export default function Logins() {
             had no login were on no list at all and the tab read "no staff".
             Same component, third audience: the roll first, the issue cards
             underneath it. */}
-        {record === 'staff' && <RosterLogins key={'staff' + rollFilter} kind="staff" signedIn={signedIn} initialStatus={rollFilter} />}
+        {record === 'staff' && <RosterLogins key={'staff' + rollFilter} kind="staff" signedIn={signedIn} initialStatus={rollFilter} access={staffAccess} />}
         {/* Each tile opens the rows it counts. Pressing the open one again
             closes it, so there is always a way back to the whole list without
             hunting for a separate control that says 'clear'. */}
@@ -589,7 +608,7 @@ export default function Logins() {
             a list nobody could see, so the answer was that nothing happened.
             An opened tile brings the table back for exactly as long as it is
             open, which is the only moment anybody wants it there. */}
-        {record !== 'sessions' && (!simple || lens !== '') && (
+        {record !== 'sessions' && ((!simple && record !== 'staff') || lens !== '') && (
         <Card>
           <CardHeader
             /* One heading whatever card is pressed: the owner found the text
@@ -1609,6 +1628,9 @@ function PermissionOverrides({
   roleEditor: ReactNode
 }) {
   const [rolesOpen, setRolesOpen] = useState(false)
+  /* Feature changes wait for Save (owner, 2026-12-09: "there is no save
+     button, direct giving"). Null = nothing changed yet. */
+  const [draft, setDraft] = useState<Set<string> | null>(null)
   const qc = useQueryClient()
   const current = useQuery({
     queryKey: ['user-permissions', user.id],
@@ -1632,6 +1654,7 @@ function PermissionOverrides({
   const save = useMutation({
     mutationFn: (keys: string[]) => api.put(`/api/v1/admin/users/${user.id}/permissions`, { permission_keys: keys }),
     onSuccess: () => {
+      setDraft(null)
       qc.invalidateQueries({ queryKey: ['user-permissions', user.id] })
       qc.invalidateQueries({ queryKey: ['school-logins'] })
     },
@@ -1644,12 +1667,14 @@ function PermissionOverrides({
     return <div className="border-t pt-5"><FormNotice error={current.error ?? features.error} /></div>
   }
 
-  const direct = new Set(current.data?.direct_keys ?? [])
+  const saved = new Set(current.data?.direct_keys ?? [])
+  const direct = draft ?? saved
   const change = (keys: string[], on: boolean) => {
     const next = new Set(direct)
     for (const k of keys) if (on) next.add(k); else next.delete(k)
-    save.mutate([...next])
+    setDraft(next)
   }
+  const dirty = draft !== null && (draft.size !== saved.size || [...draft].some((k) => !saved.has(k)))
   const roleName = (k: string) => roles.find((r) => r.key === k)?.name ?? k
   const header = (held: number, total: number) => (
     <Card className="min-w-0">
@@ -1682,9 +1707,15 @@ function PermissionOverrides({
   return (
     <div className="space-y-3">
       <FeatureAccess items={features.data?.items ?? []} roleGrants={roleGrants} direct={direct} busy={save.isPending} onChange={change} header={header} />
-      <p className="text-[13px] text-muted-foreground">
-        {save.isPending ? 'Saving…' : save.isSuccess ? 'Saved. Takes effect the next time they sign in.' : 'Turning a feature on or off saves at once.'}
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => save.mutate([...direct])} disabled={!dirty || save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save features'}
+        </Button>
+        <Button variant="ghost" onClick={() => setDraft(null)} disabled={!dirty || save.isPending}>Undo changes</Button>
+        <span className="text-[13px] text-muted-foreground">
+          {dirty ? 'Not saved yet.' : save.isSuccess ? 'Saved. Takes effect the next time they sign in.' : ''}
+        </span>
+      </div>
       {save.isError && <FormNotice error={save.error} />}
     </div>
   )

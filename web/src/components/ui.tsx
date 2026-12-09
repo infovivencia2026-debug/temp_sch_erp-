@@ -1862,16 +1862,20 @@ export function Td({
   className,
   colSpan,
   label,
+  onClick,
 }: {
   children?: ReactNode
   className?: string
   colSpan?: number
+  /** For a cell inside a clickable row that must not open it (a checkbox). */
+  onClick?: (e: { stopPropagation(): void }) => void
   /** Injected by Table; surfaced as the field name in the stacked layout. */
   label?: string
 }) {
   return (
     <td
       colSpan={colSpan}
+      onClick={onClick}
       data-label={label}
       className={cn('px-[var(--card-pad)] [padding-block:var(--row-py)]', NARROW_PAD, className)}
     >
