@@ -1,0 +1,82 @@
+/* FULL OFFLINE: EVERY SCREEN'S DATA, NOT ONLY THE ONES OPENED (owner,
+   2026-12-09).
+
+   A screen's code is saved after install (sw-src.js, erp-warm-all), but its
+   data is only saved once it has been opened online. Each screen asks the
+   server in its own way, so rather than keep a second list of every screen's
+   requests, a hidden copy of the app opens each menu screen once, in a frame
+   nobody sees, and the answers land in the same per-person store.
+
+   The hidden copy only READS. It cannot send, save, mark anything read or
+   report screen visits: every write is refused in lib/api.ts, and the
+   activity beacon, the live stream and the service worker stay off in it. */
+import type { QueryClient } from '@tanstack/react-query'
+
+const FLAG = 'erp-warm'
+
+/** True inside the hidden copy. Read once at load: its navigation drops the query. */
+export const isWarmFrame: boolean = (() => {
+  try {
+    return window.top !== window && new URLSearchParams(window.location.search).has(FLAG)
+  } catch {
+    return false
+  }
+})()
+
+interface WarmProbe { idle(): boolean }
+
+/** Inside the hidden copy: lets the page that opened it see when a screen has loaded. */
+export function exposeWarmProbe(qc: QueryClient) {
+  if (!isWarmFrame) return
+  ;(window as unknown as { __erpWarm?: WarmProbe }).__erpWarm = { idle: () => qc.isFetching() === 0 }
+}
+
+const LAST = 'erp.warm.at:'
+const EVERY_MS = 12 * 60 * 60 * 1000
+const PER_SCREEN_MS = 12_000
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Opens each path in a hidden frame, one at a time, at most twice a day per person. */
+export async function warmScreens(userId: string, paths: string[]): Promise<boolean> {
+  if (isWarmFrame || !paths.length) return false
+  try {
+    const last = Number(localStorage.getItem(LAST + userId) ?? 0)
+    if (Date.now() - last < EVERY_MS) return false
+  } catch { /* private mode: warm anyway */ }
+
+  const frame = document.createElement('iframe')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.tabIndex = -1
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;border:0;visibility:hidden;pointer-events:none'
+  frame.src = paths[0] + (paths[0].includes('?') ? '&' : '?') + FLAG + '=1'
+  document.body.appendChild(frame)
+  try {
+    await new Promise<void>((res) => { frame.onload = () => res(); setTimeout(res, 20_000) })
+    const win = frame.contentWindow as (Window & { __erpWarm?: WarmProbe }) | null
+    const settle = async () => {
+      const until = Date.now() + PER_SCREEN_MS
+      await wait(800)
+      while (Date.now() < until) {
+        if (navigator.onLine === false) throw new Error('offline')
+        if (win?.__erpWarm?.idle()) { await wait(400); if (win.__erpWarm.idle()) return }
+        await wait(300)
+      }
+    }
+    await settle()
+    for (const p of paths.slice(1)) {
+      if (!win || navigator.onLine === false) break
+      win.history.pushState(null, '', p)
+      win.dispatchEvent(new PopStateEvent('popstate'))
+      await settle()
+    }
+    // The frame writes its store at most once a second; let the last write land.
+    await wait(1500)
+    try { localStorage.setItem(LAST + userId, String(Date.now())) } catch { /* fine */ }
+    return true
+  } catch {
+    return false
+  } finally {
+    frame.remove()
+  }
+}

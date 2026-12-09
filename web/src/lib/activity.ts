@@ -1,3 +1,4 @@
+import { isWarmFrame } from './warm-frame'
 import { useEffect } from 'react'
 
 /* Telling the server which screen this session is on.
@@ -10,7 +11,8 @@ import { useEffect } from 'react'
    an idempotency key and queues writes for replay when offline, and a
    "you were on this screen" note is not worth replaying tomorrow. keepalive
    lets it complete when the tab is closing. Every failure is ignored. */
-export function useScreenBeacon(screen: string | undefined) {
+export function useScreenBeacon(screenIn: string | undefined) {
+  const screen = isWarmFrame ? undefined : screenIn
   useEffect(() => {
     if (!screen) return
     try {
@@ -87,7 +89,9 @@ function unwire() {
   clearInterval(timer)
 }
 
-export function useActivityTracker(screen: string | undefined, on: boolean) {
+export function useActivityTracker(screenIn: string | undefined, onIn: boolean) {
+  const screen = isWarmFrame ? undefined : screenIn
+  const on = isWarmFrame ? false : onIn
   useEffect(() => {
     if (!on || !screen) return
     wire()

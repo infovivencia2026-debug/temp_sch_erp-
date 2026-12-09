@@ -5,6 +5,10 @@ import type { CatalogResponse } from '@/lib/catalog'
 import { componentFor } from '@/features/registry'
 import { preloadScreen } from '@/lib/screen'
 import { isNavPending as navPending } from '@/lib/nav-pending'
+import { hydrate } from '@tanstack/react-query'
+import { isWarmFrame, warmScreens } from '@/lib/warm-frame'
+import { perUserPersister } from '@/lib/query-persist-idb'
+import { featurePath } from '@/lib/catalog'
 
 /* WARM WHAT THIS PERSON WILL NEED, WHILE THE SIGNAL IS STILL THERE.
 
@@ -63,10 +67,10 @@ let warmedFor: string | null = null
 
 interface Child { student_id: string }
 
-export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: string | undefined) {
+export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: string | undefined, institutionId?: string) {
   const qc = useQueryClient()
   useEffect(() => {
-    if (!catalog || !userId) return
+    if (!catalog || !userId || isWarmFrame) return
     if (warmedFor === userId) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     warmedFor = userId
@@ -74,12 +78,14 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
     // Every live, in-scope screen on the menu, de-duplicated by component.
     const seen = new Set<object>()
     const toLoad: object[] = []
+    const paths: string[] = []
     let isParent = false
     for (const role of catalog.roles) {
       if (role.key === 'parent') isParent = true
       for (const section of role.sections) {
         for (const f of section.features) {
           if (!f.live || !f.in_scope) continue
+          paths.push(featurePath(role.key, section.slug, f.slug))
           const comp = componentFor(f.key) as object | undefined
           if (!comp || seen.has(comp)) continue
           seen.add(comp)
@@ -99,6 +105,14 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
       while (queue.length && navigator.onLine !== false) {
         await nextIdle()
         await preloadScreen(queue.shift())
+      }
+      /* Every menu screen's data, through a hidden read-only copy of the app
+         (lib/warm-frame.ts); then this tab takes in what it saved. */
+      if (navigator.onLine !== false && await warmScreens(userId, [...new Set(paths)].slice(0, 80))) {
+        try {
+          const saved = await perUserPersister(userId, institutionId).restoreClient()
+          if (saved?.clientState) hydrate(qc, saved.clientState)
+        } catch { /* the next sign-in restores it anyway */ }
       }
       if (!isParent || navigator.onLine === false) return
       // Data: the family's four everyday screens, per child.

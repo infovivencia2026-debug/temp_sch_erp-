@@ -1,3 +1,4 @@
+import { isWarmFrame } from './lib/warm-frame'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { listenForClientErrors } from './lib/diagnostics'
@@ -377,7 +378,7 @@ try {
   }, true)
 })()
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !isWarmFrame) {
   /* The bundle is imported by the page's loader script after a polyfill
      check, so by the time this runs 'load' has usually fired already and a
      plain listener never ran: no service worker, no offline (found

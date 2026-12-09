@@ -1,3 +1,4 @@
+import { isWarmFrame } from './warm-frame'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -404,6 +405,7 @@ export function useLiveStream() {
       let opened = false
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
       try {
+        if (isWarmFrame) return
         ws = new WebSocket(`${proto}//${window.location.host}/api/v1/live/socket?topics=transport,timetable`)
       } catch { ws = null; wsFailures = 99; openSSE(); return }
       ws.onopen = () => {

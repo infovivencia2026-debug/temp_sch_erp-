@@ -5,6 +5,7 @@
 // automatically. The one thing worth centralising is the error envelope, which
 // the server guarantees is always {error:{code,message,request_id}}.
 
+import { isWarmFrame } from './warm-frame'
 import type { Api } from '@shared/api'
 import type { PathParams, QueryValue } from '@shared/api/contract'
 import { takeOffline } from './outbox'
@@ -174,6 +175,9 @@ async function send<T>(path: string, init?: RequestInit): Promise<T> {
    * than the intent, and the server has nothing to recognise. Minted before
    * the first send and reused by the outbox for every later one, it names
    * what the person asked for, which is the thing that must happen once. */
+  /* The hidden warming copy (lib/warm-frame.ts) only reads: nothing it does
+     may save, send or mark anything. */
+  if (isWarmFrame && method !== 'GET' && method !== 'HEAD') throw new ApiError(0, 'warm_read_only', 'Read-only copy.')
   const idem = method === 'GET' || method === 'HEAD' ? undefined : crypto.randomUUID()
 
   let res: Response

@@ -56,6 +56,7 @@ import NeedsAttention from '@/components/NeedsAttention'
 import HomeExact from '@/features/principal/HomeExact'
 import { I18nProvider } from '@/lib/i18n'
 import { bootedOffline, rememberBootQueries } from '@/lib/offline-boot'
+import { exposeWarmProbe } from '@/lib/warm-frame'
 import { onSent } from '@/lib/outbox'
 import { shell } from '@/lib/shell'
 import { NavSettled, useNavPending } from '@/lib/nav-pending'
@@ -169,6 +170,7 @@ const queryClient = new QueryClient({
    and a queued write reaching the server refetches what is on screen, so the
    server's copy replaces the guess and any conflict shows as it really is. */
 rememberBootQueries(queryClient)
+exposeWarmProbe(queryClient)
 onSent(() => void queryClient.invalidateQueries())
 /* The app-icon badge follows the bell's unread count (lib/shell.ts). */
 queryClient.getQueryCache().subscribe((ev) => {
