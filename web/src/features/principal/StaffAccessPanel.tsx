@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { X } from 'lucide-react'
+import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { api, type List } from '@/lib/api'
 import { Badge, Button, FormNotice, Select, SEG_BAR, segClass } from '@/components/ui'
 import { SearchBox } from '@/components/rows'
@@ -38,6 +38,7 @@ export function StaffAccessPanel({ user, roles, onClose }: {
   const [directDraft, setDirectDraft] = useState<Set<string> | null>(null)
   const [find, setFind] = useState('')
   const [adding, setAdding] = useState('')
+  const [openF, setOpenF] = useState('')
   const [done, setDone] = useState(false)
 
   const savedRoles = user.role_keys ?? []
@@ -99,7 +100,7 @@ export function StaffAccessPanel({ user, roles, onClose }: {
   const setRoles = (next: string[]) => { setRoleDraft(next); setDone(false) }
 
   return (
-    <div className="space-y-5">
+    <div className="sticky left-0 max-w-[min(100%,calc(100vw-2rem))] space-y-5 lg:max-w-[min(100%,calc(100vw-20rem))]">
       <section>
         <p className="eyebrow mb-2">Roles</p>
         <div className="flex flex-wrap gap-1.5">
@@ -126,46 +127,69 @@ export function StaffAccessPanel({ user, roles, onClose }: {
       </section>
 
       <section>
-        <p className="eyebrow mb-2">What they can open ({held.length})</p>
-        <SearchBox value={find} onChange={setFind} placeholder="Search their features" className="w-full sm:max-w-sm" />
-        <ul className="mt-2 divide-y rounded-xl border bg-card">
-          {shown.length === 0 && <li className="px-3 py-3 text-[14px] text-muted-foreground">{held.length ? 'None match.' : 'Nothing yet. Add a role or give a feature below.'}</li>}
+        {/* Give a feature beside the list, at the top; both searchable
+            (owner, 2026-12-09). */}
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1 sm:min-w-[220px]">
+            <p className="eyebrow mb-2">What they can open ({held.length})</p>
+            <SearchBox value={find} onChange={setFind} placeholder="Search their features" className="w-full" />
+          </div>
+          <div className="w-full sm:w-auto sm:min-w-[260px] sm:flex-1">
+            <p className="eyebrow mb-2">Give a feature</p>
+            <Select
+              value={adding}
+              placeholder="Type to search all features"
+              onChange={give}
+              options={notHeld.map((e) => ({ value: e.id, label: `${e.name} · ${e.workspace}` }))}
+            />
+          </div>
+        </div>
+        <ul className="mt-3 divide-y overflow-hidden rounded-xl border bg-card">
+          {shown.length === 0 && <li className="px-3 py-3 text-[14px] text-muted-foreground">{held.length ? 'None match.' : 'Nothing yet. Add a role or give a feature.'}</li>}
           {shown.map((e) => {
             const by = fromRoles(e)
             const action = editActionFor(e.keys[0] ?? e.id, e.workspace)
             const editByRole = action ? (roleGrants.get(action.editKey) ?? []).length > 0 : false
             const canChange = action ? editByRole || direct.has(action.editKey) : false
+            const isOpen = openF === e.id
             return (
-              <li key={e.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-medium">{e.name}</span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">
-                    {by.length ? `From ${by.join(', ')}` : 'Given to them'} · {e.workspace}
+              <li key={e.id}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenF(isOpen ? '' : e.id)}
+                  className={cn('flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/40', isOpen && 'bg-muted/40')}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-medium">{e.name}</span>
+                    <span className="block truncate text-[12.5px] text-muted-foreground">{e.workspace}</span>
                   </span>
-                </span>
-                {action && (
-                  <div className={SEG_BAR} role="group" aria-label={`${e.name}: see only or can change`}>
-                    <button type="button" aria-pressed={!canChange} disabled={editByRole} onClick={() => edit([action.editKey], false)} className={cn(segClass(!canChange), 'whitespace-nowrap')}>See only</button>
-                    <button type="button" aria-pressed={canChange} disabled={editByRole} onClick={() => edit([action.editKey], true)} className={cn(segClass(canChange), 'whitespace-nowrap')}>Can change</button>
+                  {action && <Badge tone={canChange ? 'primary' : 'neutral'}>{canChange ? 'Can change' : 'See only'}</Badge>}
+                  {isOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                </button>
+                {isOpen && (
+                  <div className="space-y-2 px-3 pb-3 text-[13px]">
+                    {e.summary && <p className="text-muted-foreground">{e.summary}</p>}
+                    <p className="text-muted-foreground">{by.length ? `Comes from their role: ${by.join(', ')}. Take the role away to remove it.` : 'Given to them directly.'}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {action && (
+                        <div className={SEG_BAR} role="group" aria-label={`${e.name}: see only or can change`}>
+                          <button type="button" aria-pressed={!canChange} disabled={editByRole} onClick={() => edit([action.editKey], false)} className={cn(segClass(!canChange), 'whitespace-nowrap')}>See only</button>
+                          <button type="button" aria-pressed={canChange} disabled={editByRole} onClick={() => edit([action.editKey], true)} className={cn(segClass(canChange), 'whitespace-nowrap')}>Can change</button>
+                        </div>
+                      )}
+                      {by.length === 0 && (
+                        <Button size="sm" variant="secondary" onClick={() => { edit(e.keys, false); setOpenF('') }}>
+                          <X className="h-3.5 w-3.5" /> Take away
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                )}
-                {by.length === 0 && (
-                  <Button size="sm" variant="ghost" title={`Take away ${e.name}`} onClick={() => edit(e.keys, false)}>
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
                 )}
               </li>
             )
           })}
         </ul>
-        <div className="mt-2 sm:max-w-sm">
-          <Select
-            value={adding}
-            placeholder="Give a feature (type to search)"
-            onChange={give}
-            options={notHeld.map((e) => ({ value: e.id, label: `${e.name} · ${e.workspace}` }))}
-          />
-        </div>
       </section>
 
       {save.error && <FormNotice error={save.error} />}
