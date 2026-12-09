@@ -152,7 +152,7 @@ export function StaffAccessPanel({ user, roles, onClose }: {
                   const canChange = action ? editByRole || direct.has(action.editKey) : false
                   return (
                     <tr key={e.id}>
-                      <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span><span className="mt-0.5 line-clamp-2 block text-[12.5px] text-muted-foreground sm:hidden">{e.summary}</span></Td>
+                      <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span><span className="mt-0.5 line-clamp-2 text-[12.5px] font-normal text-muted-foreground sm:hidden">{e.summary}</span></Td>
                       <Td className="hidden text-muted-foreground sm:table-cell"><span className="line-clamp-2" title={e.summary}>{e.summary || '—'}</span></Td>
                       <Td>
                         {action ? (
@@ -179,7 +179,7 @@ export function StaffAccessPanel({ user, roles, onClose }: {
               <FTable head={['Feature', 'What it is', '', '']} empty={!toGive.length ? 'None match.' : ''}>
                 {toGive.map((e) => (
                   <tr key={e.id}>
-                    <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span><span className="mt-0.5 line-clamp-2 block text-[12.5px] text-muted-foreground sm:hidden">{e.summary}</span></Td>
+                    <Td><span className="font-medium">{e.name}</span><span className="block text-[12px] text-muted-foreground">{e.workspace}</span><span className="mt-0.5 line-clamp-2 text-[12.5px] font-normal text-muted-foreground sm:hidden">{e.summary}</span></Td>
                     <Td className="hidden text-muted-foreground sm:table-cell"><span className="line-clamp-2" title={e.summary}>{e.summary || '—'}</span></Td>
                     <Td />
                     <Td className="whitespace-nowrap text-right">
