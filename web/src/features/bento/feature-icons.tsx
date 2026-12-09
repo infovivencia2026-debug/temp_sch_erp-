@@ -72,6 +72,8 @@ export const FEATURE_ICONS: Record<string, string> = {
   year_end_payout: 'savings', // Year-end payout
   all_messages: 'forum', // All messages
   class_status: 'photo_camera', // Class Status
+  gallery_albums: 'video_library', // Gallery albums
+  albums: 'photo_library', // Albums
   school_gallery: 'photo_library', // School Gallery
   school_activity: 'browse_activity', // School activity
   scheduled_digests: 'schedule', // Scheduled digests

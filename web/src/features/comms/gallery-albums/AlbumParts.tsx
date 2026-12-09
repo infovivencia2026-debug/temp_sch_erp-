@@ -134,10 +134,10 @@ export function Viewer({ items, index, onIndex, onClose, review }: {
           {review && f.status && f.status !== 'pending' && <span className="ml-auto"><StatusBadge status={f.status} /></span>}
         </div>
       }>
-      <div className="flex min-h-[50vh] w-full items-center justify-center bg-black/90 sm:rounded-lg">
+      <div className="flex min-h-[50dvh] w-full items-center justify-center bg-black/90 sm:rounded-lg">
         {f.media_kind === 'video'
-          ? <video key={f.id} src={f.url} controls playsInline autoPlay className="max-h-[70vh] w-full object-contain" />
-          : <img key={f.id} src={f.url} alt={f.name ?? ''} className="max-h-[70vh] w-full object-contain" />}
+          ? <video key={f.id} src={f.url} controls playsInline autoPlay className="max-h-[70dvh] w-full object-contain" />
+          : <img key={f.id} src={f.url} alt={f.name ?? ''} className="max-h-[70dvh] w-full object-contain" />}
       </div>
     </Dialog>
   )
