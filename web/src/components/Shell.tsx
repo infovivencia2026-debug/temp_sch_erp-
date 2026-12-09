@@ -343,7 +343,7 @@ export function Shell({
   /* Fetch this person's own screens and, for a family, their everyday data
      while the phone is idle and online — so the next dead spot still paints.
      See lib/offline-warm.ts. */
-  useOfflineWarm(catalog, session.user?.id, session.institution?.id)
+  useOfflineWarm(catalog, session.user?.id)
   /* The parent's menu as the owner laid it out (features/portal/parent-nav.ts). */
   const role = useParentNavRole(useActiveRole())
   /* Whether this person may look into every office in the building. Held by

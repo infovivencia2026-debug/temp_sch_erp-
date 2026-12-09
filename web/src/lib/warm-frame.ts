@@ -10,7 +10,7 @@
    The hidden copy only READS. It cannot send, save, mark anything read or
    report screen visits: every write is refused in lib/api.ts, and the
    activity beacon, the live stream and the service worker stay off in it. */
-import type { QueryClient } from '@tanstack/react-query'
+import { dehydrate, hydrate, type DehydratedState, type QueryClient } from '@tanstack/react-query'
 
 const FLAG = 'erp-warm'
 
@@ -23,12 +23,12 @@ export const isWarmFrame: boolean = (() => {
   }
 })()
 
-interface WarmProbe { idle(): boolean }
+interface WarmProbe { idle(): boolean; dump(): DehydratedState }
 
 /** Inside the hidden copy: lets the page that opened it see when a screen has loaded. */
 export function exposeWarmProbe(qc: QueryClient) {
   if (!isWarmFrame) return
-  ;(window as unknown as { __erpWarm?: WarmProbe }).__erpWarm = { idle: () => qc.isFetching() === 0 }
+  ;(window as unknown as { __erpWarm?: WarmProbe }).__erpWarm = { idle: () => qc.isFetching() === 0, dump: () => dehydrate(qc) }
 }
 
 const LAST = 'erp.warm.at:'
@@ -38,7 +38,9 @@ const PER_SCREEN_MS = 15_000
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Opens each path in a hidden frame, one at a time, at most twice a day per person. */
-export async function warmScreens(userId: string, paths: string[]): Promise<boolean> {
+/* Hands the copy's answers straight to this tab's cache when it is done
+   (going through the shared store lost them to this tab's own writes). */
+export async function warmScreens(userId: string, paths: string[], into: QueryClient): Promise<boolean> {
   if (isWarmFrame || !paths.length) return false
   try {
     const last = Number(localStorage.getItem(LAST + userId) ?? 0)
@@ -76,8 +78,8 @@ export async function warmScreens(userId: string, paths: string[]): Promise<bool
       win.dispatchEvent(new PopStateEvent('popstate'))
       await settle()
     }
-    // The frame writes its store at most once a second; let the last write land.
-    await wait(1500)
+    const dump = win?.__erpWarm?.dump()
+    if (dump) hydrate(into, dump)
     try { localStorage.setItem(LAST + userId, String(Date.now())) } catch { /* fine */ }
     return true
   } catch {
