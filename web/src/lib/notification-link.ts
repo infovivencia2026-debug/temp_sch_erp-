@@ -48,6 +48,9 @@ export function noteDestination(n: { kind: string; link?: string | null }, hrefs
   const post = statusPostIdOf({ kind: n.kind, link: n.link ?? undefined })
   if (post) return hrefs.status ? `${hrefs.status}?status=${post}` : undefined
   const link = n.link ?? ''
+  /* "/?note=<id>" is for the phone's notification: it opens the bell at this
+     entry. Pressed in the bell itself, the entry is already there to read. */
+  if (link.startsWith('/?note=')) return undefined
   /* "/portal/..." is the API's shape, written by the digests: no screen lives
      there, so the kind names the screen instead. */
   if (link && !link.startsWith('/portal/') && n.kind !== 'status') {

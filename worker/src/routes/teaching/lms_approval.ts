@@ -84,15 +84,15 @@ async function announce(c: Ctx, kind: LmsKind, id: string): Promise<D1PreparedSt
   if (kind === 'course') return []
   const roll = async (sec: string) => (await c.db.prepare(`SELECT student_id FROM enrollments WHERE section_id = ? AND status = 'active'`).bind(sec).all<{ student_id: string }>()).results.map((x) => x.student_id)
   if (kind === 'lesson') {
-    const l = await c.db.prepare(`SELECT l.title, l.section_id, l.is_published, l.publish_at, cs.class_id, sub.name AS subject FROM lms_lessons l
+    const l = await c.db.prepare(`SELECT l.title, l.section_id, l.is_published, l.publish_at, cs.class_id, cs.id AS cs, sub.name AS subject FROM lms_lessons l
         JOIN syllabus_units su ON su.id = l.unit_id JOIN class_subjects cs ON cs.id = su.class_subject_id JOIN subjects sub ON sub.id = cs.subject_id WHERE l.id = ?`)
-      .bind(id).first<{ title: string; section_id: string | null; is_published: number; publish_at: string | null; class_id: string; subject: string | null }>()
+      .bind(id).first<{ title: string; section_id: string | null; is_published: number; publish_at: string | null; class_id: string; cs: string; subject: string | null }>()
     /* A scheduled or draft lesson is announced by nobody, as at creation. */
     if (!l || !l.is_published || (l.publish_at && l.publish_at > now())) return []
     const secs = l.section_id ? [l.section_id] : (await c.db.prepare(`SELECT id FROM sections WHERE class_id = ?`).bind(l.class_id).all<{ id: string }>()).results.map((x) => x.id)
     const kids: string[] = []
     for (const sec of secs) kids.push(...await roll(sec))
-    return notifyMany(c, await recipients(c, kids, 'students'), 'lms_lesson', `New lesson in ${l.subject ?? 'your course'}`, l.title, '/go/e_learning_resource_hub', 'lms_lesson', id)
+    return notifyMany(c, await recipients(c, kids, 'students'), 'lms_lesson', `New lesson in ${l.subject ?? 'your course'}`, l.title, `/go/e_learning_resource_hub?cs=${l.cs}&item=lesson:${id}`, 'lms_lesson', id)
   }
   if (kind === 'assignment') {
     const h = await c.db.prepare(`SELECT h.title, h.kind, h.due_on, h.section_id, h.is_published, sub.name AS subject FROM homework h

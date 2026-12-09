@@ -553,7 +553,7 @@ export function registerCounter(r: Router): void {
     const amountText = '₹' + rupeesFixed(amount)
     const body = pdc ? `${amountText} taken by ${mode}, receipt ${number.text}. It counts once it clears.` : `${amountText} received, receipt ${number.text}.`
     for (const u of await householdUserIds(c, req.student_id)) {
-      stmts.push(notifyStmt(c, u, req.student_id, 'fee_receipt', 'Fee received', body, '/go/fee_receipts', 'payment', paymentId))
+      stmts.push(notifyStmt(c, u, req.student_id, 'fee_receipt', 'Fee received', body, `/go/fee_receipts?tab=receipts&receipt=${paymentId}`, 'payment', paymentId))
     }
     try { await c.db.batch(stmts) } catch (e) {
       if (isBatchGuardFailure(e)) throw new HttpError(409, 'another receipt was issued at the same moment; try again')

@@ -373,10 +373,12 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
     for (const h of holders.results) {
       const nid = crypto.randomUUID()
       stmts.push(t.db.prepare(`INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, source_kind, source_id, created_at)
-          SELECT ?1, ?2, ?3, 'website_form', CASE WHEN c = 0 THEN ?4 ELSE (c + 1) || ?5 END, ?6, '/go/website_forms', 'website_form_response', ?7, ?8
+          SELECT ?1, ?2, ?3, 'website_form', CASE WHEN c = 0 THEN ?4 ELSE (c + 1) || ?5 END, ?6, CASE WHEN c = 0 THEN ?10 ELSE ?9 END, 'website_form_response', ?7, ?8
           FROM (SELECT COALESCE(SUM(CASE WHEN title = ?4 THEN 1 ELSE CAST(title AS INTEGER) END), 0) c FROM notifications
                 WHERE user_id = ?3 AND kind = 'website_form' AND dismissed_at IS NULL AND (title = ?4 OR title LIKE '%' || ?5))`)
-        .bind(nid, inst, h.id, one, many, `Latest: ${who} filled the ${f.title} form on the website.`, respId, ts))
+        .bind(nid, inst, h.id, one, many, `Latest: ${who} filled the ${f.title} form on the website.`, respId, ts,
+          // One response opens it; several open the form's responses (2026-12-09).
+          `/go/website_forms?form=${f.id}&tab=responses`, `/go/website_forms?form=${f.id}&tab=responses&r=${respId}`))
       stmts.push(t.db.prepare(`UPDATE notifications SET dismissed_at = ?3, read_at = COALESCE(read_at, ?3)
           WHERE user_id = ?1 AND kind = 'website_form' AND dismissed_at IS NULL AND id <> ?2 AND (title = ?4 OR title LIKE '%' || ?5)`)
         .bind(h.id, nid, ts, one, many))

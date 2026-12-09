@@ -649,7 +649,7 @@ export function registerLMS(r: Router) {
       const kids: string[] = []
       for (const sec of secs) if (reachesSection(s, sec)) kids.push(...await sectionRoll(c, sec))
       const subj = await c.db.prepare(`SELECT sub.name FROM class_subjects cs JOIN subjects sub ON sub.id = cs.subject_id WHERE cs.id = ?`).bind(u.class_subject_id).first<{ name: string }>()
-      stmts.push(...notifyMany(c, await recipients(c, kids, 'students'), 'lms_lesson', `New lesson in ${subj?.name ?? 'your course'}`, title, '/go/e_learning_resource_hub', 'lms_lesson', id))
+      stmts.push(...notifyMany(c, await recipients(c, kids, 'students'), 'lms_lesson', `New lesson in ${subj?.name ?? 'your course'}`, title, `/go/e_learning_resource_hub?cs=${u.class_subject_id}&item=lesson:${id}`, 'lms_lesson', id))
     }
     await c.db.batch(stmts)
     if (b.open_now === true) await c.db.prepare(`UPDATE lms_lessons SET open_now = 1 WHERE id = ?`).bind(id).run()

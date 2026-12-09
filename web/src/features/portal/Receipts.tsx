@@ -66,7 +66,8 @@ interface ReceiptDetail {
 
 export default function Receipts() {
   const t = useT()
-  const [open, setOpen] = useOpenState<string | null>(null)
+  // ?receipt=<payment id>: a phone notification opens that receipt (2026-12-09).
+  const [open, setOpen] = useOpenState<string | null>(new URLSearchParams(window.location.search).get('receipt'))
   const receipts = useQuery({
     queryKey: ['portal-receipts'],
     queryFn: () => api.get<List<ReceiptRow>>('/api/v1/portal/receipts'),

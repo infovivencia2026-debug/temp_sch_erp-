@@ -403,6 +403,20 @@ export default function Notifications() {
   const shown = useShownNotes()
   const items = shown.items
 
+  /* "/?note=<id>": a phone notification with no screen of its own (the
+     report digest) opens the bell at that entry, read in full (2026-12-09). */
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('note')
+    if (!id) return
+    const n = items.find((x) => x.id === id)
+    if (!n) return
+    const u = new URL(window.location.href)
+    u.searchParams.delete('note')
+    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash)
+    setOpen(true)
+    setViewing(n)
+  }, [items, setOpen])
+
   /* Work owed (n.pending) stays until it is done, whatever is pressed. */
   const openNote = (n: Note, keepPending = false) => {
     const drop = () => { if (!(keepPending && n.pending)) dismissOne.mutate(n.id) }
