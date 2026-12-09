@@ -176,6 +176,10 @@ export default function Inbox() {
       qc.setQueriesData<MailPage>({ queryKey: ['mail', 'list'] }, (old) => old && { ...old, items: old.items.filter((m) => !ids.includes(m.id)) })
       if (openId && ids.includes(openId)) setOpenId(null)
     }
+    if (action === 'read' || action === 'unread') {
+      qc.setQueriesData<MailPage>({ queryKey: ['mail', 'list'] }, (old) => old && { ...old, items: old.items.map((m) => (ids.includes(m.id) ? { ...m, read: action === 'read' } : m)) })
+      if (action === 'unread' && openId && ids.includes(openId)) setOpenId(null)
+    }
     try {
       const r = await api.call('POST /comms/mail/bulk', { body: { ids, action, threads: threaded } })
       setPicked(new Set())
@@ -224,7 +228,10 @@ export default function Inbox() {
   }
   /* A draft or a scheduled mail opens in the editor, not the reader. */
   const open = async (s: MailSummary) => {
-    if (s.folder !== 'drafts' && s.folder !== 'scheduled') { setOpenId(s.id); return }
+    if (s.folder !== 'drafts' && s.folder !== 'scheduled') {
+      if (!s.read) qc.setQueriesData<MailPage>({ queryKey: ['mail', 'list'] }, (old) => old && { ...old, items: old.items.map((x) => (x.id === s.id ? { ...x, read: true } : x)) })
+      setOpenId(s.id); return
+    }
     try {
       if (s.folder === 'scheduled') await api.call('POST /comms/mail/{id}/unschedule', { params: { id: s.id } })
       const m = await api.call('GET /comms/mail/{id}', { params: { id: s.id } })
@@ -296,7 +303,7 @@ export default function Inbox() {
     <nav aria-label="Mail folders" className="gm-sidebar">
       <button type="button" className="gm-back" onClick={backToErp}><Sym name="arrow_back" /><span>Back to ERP</span></button>
       {phone && addressSwitch}
-      <button type="button" className="gm-compose" onClick={() => { compose(); setDrawer(false) }} disabled={!canSend}><Sym name="edit" /><span>Write</span></button>
+      <button type="button" className="gm-compose" onClick={() => { compose(); setDrawer(false) }} disabled={!canSend}><Sym name="edit" className="gm-compose-icon" /><span>Compose</span></button>
       <div className="gm-nav">
         {FOLDERS.map((f) => {
           const on = view === f.key
@@ -312,7 +319,7 @@ export default function Inbox() {
       </div>
       <div className="gm-labels-head">
         <span>LABELS</span>
-        <button type="button" className="gm-icon-btn small" title="New label" aria-label="New label" onClick={() => setNewLabel(true)}><Sym name="add" /></button>
+        <button type="button" className="gm-icon-btn small" data-tip="New label" aria-label="New label" onClick={() => setNewLabel(true)}><Sym name="add" /></button>
       </div>
       <div className="gm-nav">
         {labelList.map((l, i) => {
@@ -335,11 +342,11 @@ export default function Inbox() {
   const allPicked = items.length > 0 && items.every((m) => picked.has(m.id))
   const ids = [...picked]
   const tool = (title: string, name: string, onClick: () => void, disabled = false) => (
-    <button type="button" className="gm-icon-btn" title={title} aria-label={title} onClick={onClick} disabled={disabled}><Sym name={name} /></button>
+    <button type="button" className="gm-icon-btn" data-tip={title} aria-label={title} onClick={onClick} disabled={disabled}><Sym name={name} /></button>
   )
   const toolbar = (
     <div className="gm-toolbar">
-      {!phone && <input type="checkbox" className="gm-check" aria-label="Select all" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? new Set(items.map((m) => m.id)) : new Set())} />}
+      {!phone && <label className="gm-tbtn" data-tip="Select every message on this page"><input type="checkbox" className="gm-check" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? new Set(items.map((m) => m.id)) : new Set())} />Select all</label>}
       {ids.length ? (
         <>
           {view === 'trash' || view === 'spam' ? tool('Move to Inbox', 'undo', () => void bulk(ids, view === 'spam' ? 'not_spam' : 'restore')) : (
@@ -357,8 +364,10 @@ export default function Inbox() {
         </>
       ) : (
         <>
-          <ReloadMail />
-          {tool('Mark all read', 'done_all', () => readAll.mutate(), readAll.isPending)}
+          <ReloadMail label={!phone} />
+          {phone ? tool('Mark all as read', 'done_all', () => readAll.mutate(), readAll.isPending) : (
+            <button type="button" className="gm-tbtn" data-tip="Mark every message here as read" onClick={() => readAll.mutate()} disabled={readAll.isPending}><Sym name="done_all" />Mark all as read</button>
+          )}
           <span className="meta">{page.data ? (page.data.total ? `1–${page.data.items.length} of ${page.data.total}` : `0 in ${viewName}`) : ''}</span>
         </>
       )}
@@ -411,15 +420,15 @@ export default function Inbox() {
       <header className="gm-topbar">
         <div className="gm-topbar-left">
           {phone
-            ? <button type="button" className="gm-icon-btn" title="Folders" aria-label="Folders" onClick={() => setDrawer(true)}><Sym name="menu" /></button>
-            : <span className="gm-brand ps-2">Mail</span>}
+            ? <button type="button" className="gm-icon-btn" data-tip="Folders" aria-label="Folders" onClick={() => setDrawer(true)}><Sym name="menu" /></button>
+            : <span className="gm-brand ps-2"><Sym name="mail" className="gm-brand-icon" />Mail</span>}
         </div>
         <div className="gm-search-wrap" id="mail-search">
           <label className="gm-search">
             <span className="gm-icon-btn small"><Sym name="search" /></span>
             <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (openId) setOpenId(null) }} aria-label="Search mail"
-              placeholder={phone ? 'Search mail' : 'Search mail  (from:  to:  has:attachment  before:2026-12-01)'} />
-            {q && <button type="button" className="gm-icon-btn small" title="Clear search" aria-label="Clear search" onClick={() => setQ('')}><Sym name="close" /></button>}
+              placeholder="Search mail" />
+            {q && <button type="button" className="gm-icon-btn small" data-tip="Clear search" aria-label="Clear search" onClick={() => setQ('')}><Sym name="close" /></button>}
           </label>
         </div>
         <div className="gm-topbar-right">
@@ -434,7 +443,7 @@ export default function Inbox() {
         <main className="gm-panel">{body}</main>
       </div>
       {phone && !openId && canSend && (
-        <button type="button" className="gm-compose fab" onClick={compose}><Sym name="edit" /><span>Write</span></button>
+        <button type="button" className="gm-compose fab" onClick={compose}><Sym name="edit" className="gm-compose-icon" /><span>Compose</span></button>
       )}
       {phone && drawer && (
         <div className="gm-drawer">
@@ -471,7 +480,7 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
         const read = m.read || outgoing
         const when = m.scheduled_at ? `Sends ${formatDateTime(m.scheduled_at)}` : ago(m.scheduled_at ?? m.received_at)
         const star = (
-          <button type="button" className={cn('gm-star', m.starred && 'on')} title={m.starred ? 'Unstar' : 'Star'} aria-label={m.starred ? 'Unstar' : 'Star'} onClick={() => onStar(m)}>
+          <button type="button" className={cn('gm-star', m.starred && 'on')} data-tip={m.starred ? 'Unstar' : 'Star'} aria-label={m.starred ? 'Unstar' : 'Star'} onClick={() => onStar(m)}>
             <Sym name="star" fill={m.starred} />
           </button>
         )
@@ -505,9 +514,9 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
             </button>
             {!outgoing && view !== 'trash' && view !== 'spam' && (
               <span className="hover-actions">
-                <button type="button" className="gm-icon-btn small" title={view === 'archive' ? 'Move to Inbox' : 'Archive'} aria-label="Archive" onClick={() => onAct(m, view === 'archive' ? 'inbox' : 'archive')}><Sym name={view === 'archive' ? 'move_to_inbox' : 'archive'} /></button>
-                <button type="button" className="gm-icon-btn small" title="Delete" aria-label="Delete" onClick={() => onAct(m, 'trash')}><Sym name="delete" /></button>
-                <button type="button" className="gm-icon-btn small" title={m.read ? 'Mark unread' : 'Mark read'} aria-label={m.read ? 'Mark unread' : 'Mark read'} onClick={() => onAct(m, m.read ? 'unread' : 'read')}><Sym name={m.read ? 'mark_email_unread' : 'drafts'} /></button>
+                <button type="button" className="gm-icon-btn small" data-tip={view === 'archive' ? 'Move to Inbox' : 'Archive'} aria-label="Archive" onClick={() => onAct(m, view === 'archive' ? 'inbox' : 'archive')}><Sym name={view === 'archive' ? 'move_to_inbox' : 'archive'} /></button>
+                <button type="button" className="gm-icon-btn small" data-tip="Delete" aria-label="Delete" onClick={() => onAct(m, 'trash')}><Sym name="delete" /></button>
+                <button type="button" className="gm-icon-btn small" data-tip={m.read ? 'Mark unread' : 'Mark read'} aria-label={m.read ? 'Mark unread' : 'Mark read'} onClick={() => onAct(m, m.read ? 'unread' : 'read')}><Sym name={m.read ? 'mark_email_unread' : 'drafts'} /></button>
               </span>
             )}
             <span className="date">{when}</span>
@@ -592,7 +601,7 @@ function printMail(m: MailMessage) {
   if (!w) return
   w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(m.subject || 'Mail')}</title>
 <body style="font:14px/1.6 system-ui,sans-serif;margin:32px;max-width:760px"><h2>${esc(m.subject || '(no subject)')}</h2>
-<p><b>From:</b> ${esc(people([m.from]))}<br><b>To:</b> ${esc(people(m.to))}${m.cc.length ? `<br><b>Cc:</b> ${esc(people(m.cc))}` : ''}<br><b>Date:</b> ${esc(formatDateTime(m.received_at))}</p><hr>
+<p><b>From:</b> ${esc(people([m.from]))}<br><b>To:</b> ${esc(people(m.to) || m.delivered_to || "")}${m.cc.length ? `<br><b>Cc:</b> ${esc(people(m.cc))}` : ''}<br><b>Date:</b> ${esc(formatDateTime(m.received_at))}</p><hr>
 <div style="white-space:pre-wrap">${esc(m.text)}</div>${m.attachments.length ? `<hr><p>${m.attachments.map((a) => esc(a.filename)).join('<br>')}</p>` : ''}</body>`)
   w.document.close()
   w.focus()
@@ -615,7 +624,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
   const out = m.folder !== 'trash' && m.folder !== 'spam' && canSend
   const earlier = m.thread.filter((t) => t.id !== m.id)
   const icon = (title: string, name: string, onClick: () => void, on = false) => (
-    <button type="button" title={title} aria-label={title} onClick={onClick} className={cn('gm-icon-btn', on && 'on')}>
+    <button type="button" data-tip={title} aria-label={title} onClick={onClick} className={cn('gm-icon-btn', on && 'on')}>
       <Sym name={name} fill={on} />
     </button>
   )
@@ -644,7 +653,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
             <span className="gm-sep" />
             {icon('Mark unread', 'mark_email_unread', () => onBulk('unread'))}
             <PickerMenu<string> ariaLabel="Snooze until" value="" options={LATER()} onChange={(v) => onPatch({ snoozed_until: v }, `Snoozed until ${formatDateTime(v)}`, () => onPatch({ snoozed_until: null }))}>
-              <span title="Snooze" className="gm-icon-btn"><Sym name="schedule" /></span>
+              <span data-tip="Snooze" className="gm-icon-btn"><Sym name="schedule" /></span>
             </PickerMenu>
             <span className="gm-sep" />
             {!phone && icon(m.important ? 'Not important' : 'Mark important', 'label_important', () => onPatch({ important: !m.important }, m.important ? 'Marked not important' : 'Marked important'), m.important)}
@@ -652,7 +661,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
               <PickerMenu<string> ariaLabel="Label" value=""
                 options={labels.map((l) => ({ value: l.id, label: <span className="flex items-center gap-2"><Sym name={m.labels.includes(l.id) ? 'check_box' : 'check_box_outline_blank'} />{l.name}</span> }))}
                 onChange={(id) => onPatch({ label_ids: m.labels.includes(id) ? m.labels.filter((x) => x !== id) : [...m.labels, id] }, m.labels.includes(id) ? 'Label removed' : 'Label added')}>
-                <span title="Label" className="gm-icon-btn"><Sym name="label" /></span>
+                <span data-tip="Label" className="gm-icon-btn"><Sym name="label" /></span>
               </PickerMenu>
             )}
           </>
@@ -680,7 +689,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
             else if (v === 'print') printMail(m)
             else onOriginal()
           }}>
-          <span title="More" className="gm-icon-btn"><Sym name="more_vert" /></span>
+          <span data-tip="More" className="gm-icon-btn"><Sym name="more_vert" /></span>
         </PickerMenu>
       </div>
       <div className="gm-reader-body">
@@ -710,7 +719,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
         <span className="gm-avatar big">{initials(who(m.from))}</span>
         <div className="who">
           <p className="truncate"><span className="name">{who(m.from)}</span> <span className="addr">&lt;{m.from.address}&gt;</span></p>
-          <p className="to break-words">to {people(m.to) || 'nobody'}{m.cc.length > 0 && `, cc ${people(m.cc)}`}</p>
+          <p className="to break-words">to {people(m.to) || m.delivered_to || 'me'}{m.cc.length > 0 && `, cc ${people(m.cc)}`}</p>
         </div>
         <span className="when">{formatDateTime(m.received_at)}</span>
       </div>
@@ -1074,7 +1083,7 @@ function toBase64(f: File): Promise<string> {
 
 /* Reload: a connected mailbox first copies new mail from the school's mail
    server, then the lists and the open message are read again. */
-function ReloadMail() {
+function ReloadMail({ label = false }: { label?: boolean }) {
   const qc = useQueryClient()
   const reload = useMutation({
     mutationFn: async () => {
@@ -1086,8 +1095,8 @@ function ReloadMail() {
     },
   })
   return (
-    <button type="button" className="gm-icon-btn" title="Reload mail" aria-label="Reload mail" onClick={() => reload.mutate()} disabled={reload.isPending}>
-      <Sym name="refresh" className={cn(reload.isPending && 'animate-spin motion-reduce:animate-none')} />
+    <button type="button" className={label ? 'gm-tbtn' : 'gm-icon-btn'} data-tip="Check for new mail" aria-label="Refresh" onClick={() => reload.mutate()} disabled={reload.isPending}>
+      <Sym name="refresh" className={cn(reload.isPending && 'animate-spin motion-reduce:animate-none')} />{label && 'Refresh'}
     </button>
   )
 }

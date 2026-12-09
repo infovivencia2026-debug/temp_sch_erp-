@@ -59,7 +59,8 @@ html.dark .gm {
 /* Top bar */
 .gm .gm-topbar { height: 64px; padding: 8px 16px; display: flex; align-items: center; gap: 16px; background: var(--gm-bg); flex-shrink: 0; }
 .gm .gm-topbar-left { display: flex; align-items: center; gap: 12px; min-width: 208px; }
-.gm .gm-brand { font-size: 21px; font-weight: 500; color: var(--gm-text2); letter-spacing: -.2px; }
+.gm .gm-brand { font-size: 22px; line-height: 28px; font-weight: 400; color: var(--gm-text2); display: inline-flex; align-items: center; gap: 10px; }
+.gm .gm-brand .gm-brand-icon { font-size: 28px; width: 28px; height: 28px; color: #c5221f; }
 .gm .gm-icon-btn {
   width: 40px; height: 40px; border-radius: 999px; border: 0; background: transparent; color: var(--gm-text2);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
@@ -104,7 +105,7 @@ html.dark .gm .gm-avatar { color: #062e6f; }
 }
 .gm .gm-back:hover { background: var(--gm-hover); border-color: #c7d0dd; color: var(--gm-text); }
 .gm .gm-compose {
-  height: 54px; padding: 0 22px 0 18px; border-radius: 16px; border: 0; background: var(--gm-compose); color: var(--gm-active-text);
+  height: 56px; padding: 0 24px 0 18px; border-radius: 16px; border: 0; background: var(--gm-compose); color: var(--gm-active-text);
   font: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; align-self: flex-start;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transition: background-color .15s ease, box-shadow .18s ease, transform .12s ease;
 }
@@ -145,9 +146,9 @@ html.dark .gm .gm-nav-item:hover:not(.active) { background: rgba(227, 227, 227, 
 .gm .gm-list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
 .gm .gm-row {
   display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 10px; gap: 12px; border-bottom: 1px solid var(--gm-line);
-  background: var(--gm-unread-row); cursor: pointer; position: relative; transition: background-color .14s ease, box-shadow .14s ease;
+  background: var(--gm-surface); cursor: pointer; position: relative; transition: background-color .14s ease, box-shadow .14s ease;
 }
-.gm .gm-row.read { background: var(--gm-surface); }
+.gm .gm-row.read { background: var(--gm-unread-row); }
 .gm .gm-row:hover { box-shadow: var(--gm-shadow-row); z-index: 2; }
 .gm .gm-row.selected { background: var(--gm-selected); }
 .gm .gm-row .controls { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
@@ -161,7 +162,7 @@ html.dark .gm .gm-nav-item:hover:not(.active) { background: rgba(227, 227, 227, 
 .gm .gm-row .content { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
 .gm .gm-row .subject { color: var(--gm-text); font-weight: 700; flex-shrink: 0; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
 .gm .gm-row.read .subject { font-weight: 400; color: var(--gm-text2); }
-.gm .gm-row .snippet { color: var(--gm-muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gm .gm-row .snippet { color: #5f6368; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .gm .gm-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 6px; background: var(--gm-hover); color: var(--gm-text2); font-size: 12px; flex-shrink: 0; }
 .gm .gm-row .hover-actions { display: none; align-items: center; gap: 2px; flex-shrink: 0; }
 .gm .gm-row .date { width: 68px; text-align: right; font-size: 12px; color: var(--gm-text2); flex-shrink: 0; white-space: nowrap; }
@@ -227,3 +228,25 @@ html.dark .gm .gm-nav-item:hover:not(.active) { background: rgba(227, 227, 227, 
   .gm .gm-reader-bar .gm-sep { display: none; }
   .gm .gm-reader-bar > :last-child { margin-left: auto; }
 }
+
+.gm .gm-compose .gm-compose-icon { font-size: 18px; width: 18px; height: 18px; }
+html.dark .gm .gm-row .snippet { color: #9aa0a6; }
+/* Labelled toolbar buttons (owner): icon and word, Gmail's dark tooltip. */
+.gm .gm-tbtn {
+  height: 36px; padding: 0 12px 0 8px; border-radius: 18px; border: 0; background: transparent; color: var(--gm-text2);
+  font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap;
+  transition: background-color .15s ease;
+}
+.gm .gm-tbtn:hover { background: rgba(68, 71, 70, .08); }
+.gm .gm-tbtn:disabled { opacity: .5; cursor: default; }
+.gm label.gm-tbtn .gm-check { margin: 0; }
+.gm [data-tip] { position: relative; }
+.gm [data-tip]::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  background: #3c4043; color: #fff; font-size: 12px; line-height: 16px; font-weight: 500; padding: 4px 8px; border-radius: 4px;
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s ease .4s; z-index: 30;
+}
+@media (hover: hover) { .gm [data-tip]:hover::after { opacity: 1; } }
+@media (hover: none) { .gm [data-tip]:active::after { opacity: 1; transition-delay: .5s; } }
+.gm .gm-reader-bar [data-tip]:first-child::after { left: 0; transform: none; }
+.gm .gm-topbar-right [data-tip]::after, .gm .gm-reader-bar > :last-child [data-tip]::after, .gm .gm-reader-bar > [data-tip]:last-child::after { left: auto; right: 0; transform: none; }
