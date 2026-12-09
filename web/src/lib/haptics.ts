@@ -120,3 +120,23 @@ export function buzz(kind: Haptic) {
 export function silenceHaptics(on: boolean) {
   quiet = on
 }
+
+/* TAP TICKS (owner, 2026-12-09, after trying styles on a phone: "1 okay",
+   a light tick on every press, like iPhone). This reverses the earlier
+   "decisions only" rule for presses: every button, switch, tab, menu or
+   dropdown pick and row that opens something ticks once, lightly. Text,
+   empty space, scrolling and typing stay silent, and the decision pulses
+   above keep their own stronger feel. Phones only (a touch press), and the
+   Haptics switch in Settings turns these off with the rest. */
+const PRESSABLE = 'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="link"], summary, label, input[type="checkbox"], input[type="radio"], select'
+
+export function installTapTicks() {
+  if (typeof document === 'undefined') return
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !e.isPrimary) return
+    const el = (e.target as Element | null)?.closest?.(PRESSABLE) as HTMLElement | null
+    if (!el) return
+    if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return
+    buzz('tap')
+  }, { passive: true, capture: true })
+}

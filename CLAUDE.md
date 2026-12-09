@@ -145,8 +145,8 @@ gallery (`?elements=1`) is the living checklist: add every new variant to it.
   bottom padding for the dock, tab bar or assistant.
 - **Motion.** From the kit only; transform and opacity; never cut off part-way;
   entrances once per mount, not on refetch; instant under reduced motion.
-- **Haptics.** `buzz()` only at decisions (long-press, drop, page landing, sheet
-  commit, destructive confirm, Saved). Never on plain taps.
+- **Haptics.** A light tick on every press on phones (lib/haptics installTapTicks, owner 2026-12-09); `buzz()` at decisions (long-press, drop, page landing, sheet
+  commit, destructive confirm, Saved). Text, empty space, scrolling and typing stay silent.
 - **Saving.** Show the result at once with `lib/optimistic.ts` for low-risk
   actions, with rollback and Retry. Money, logins, publishing and admissions
   wait for the server.
