@@ -531,7 +531,8 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
         if (sa == null || sb == null) return sa == null && sb == null ? 0 : sa == null ? 1 : -1
         return fScore === 'desc' ? sb - sa : sa - sb
       }
-      return Number(a.data.applying_for_grade || 0) - Number(b.data.applying_for_grade || 0) || (sb ?? -1) - (sa ?? -1)
+      /* Newest first by default (owner, 2026-12-09). */
+      return b.created_at.localeCompare(a.created_at)
     })
   const pcts = done.map((r) => num(r, 'pct') ?? 0)
   const top = done.reduce((m, r) => Math.max(m, num(r, 'score') ?? 0), 0)
