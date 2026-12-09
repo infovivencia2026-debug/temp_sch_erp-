@@ -17,12 +17,13 @@ import 'material-symbols/outlined.css'
 import '@fontsource/roboto/400.css'
 import '@fontsource/roboto/500.css'
 import '@fontsource/roboto/700.css'
+import './mail.css'
+import { createPortal } from 'react-dom'
 
 /* Mail's own look (owner, 2026-12-09): Gmail's type and icons, in Mail only.
    Material Symbols Outlined (Apache 2.0) and Roboto, bundled. */
-const MAIL_FONT = '"Google Sans", Roboto, system-ui, sans-serif'
 function Sym({ name, fill = false, className }: { name: string; fill?: boolean; className?: string }) {
-  return <span aria-hidden className={cn('material-symbols-outlined select-none !text-[20px] leading-none', className)} style={{ fontVariationSettings: `'FILL' ${fill ? 1 : 0}` }}>{name}</span>
+  return <span aria-hidden className={cn('gm-sym', className)} style={{ fontVariationSettings: `'FILL' ${fill ? 1 : 0}` }}>{name}</span>
 }
 
 /* A member of staff's own school email (worker/src/routes/comms/inbox.ts),
@@ -87,7 +88,7 @@ interface Draft {
 /* The sender's HTML, made inert: no scripts (sandbox), no reach into the app,
    nothing fetched from outside (CSP), links open in a new tab. */
 function inertHtml(html: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;font:15px/1.6 system-ui,sans-serif;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;font:14px/20px Roboto,Arial,sans-serif;color:#1f1f1f;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
 }
 
 function ago(iso: string) {
@@ -274,161 +275,174 @@ export default function Inbox() {
   const viewName = isLabel ? (labelList.find((l) => `label:${l.id}` === view)?.name ?? 'Label') : FOLDERS.find((f) => f.key === view)?.label ?? 'Inbox'
   const me = session.user?.full_name || b?.address || ''
 
-  const addressSwitch = b?.address && (b.aliases?.length ?? 0) > 0 && (
-    <div className="w-60 min-w-0 shrink">
-      <Select value={addr || b.address} onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null); setDrawer(false) }}
-        options={[b.address, ...(b.aliases ?? [])].map((a) => { const n = b.unread_by?.[a.toLowerCase()] ?? 0; return { value: a, label: n ? `${a} (${n})` : a } })} />
-    </div>
+  const here = addr || b?.address || ''
+  const addressSwitch = b?.address && (
+    (b.aliases?.length ?? 0) > 0 ? (
+      <PickerMenu<string> ariaLabel="Show mail for" value={here}
+        options={[b.address, ...(b.aliases ?? [])].map((a) => { const n = b.unread_by?.[a.toLowerCase()] ?? 0; return { value: a, label: n ? `${a} (${n})` : a } })}
+        onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null); setDrawer(false) }}>
+        <span className="gm-account" title={here}>
+          <span className="gm-avatar">{initials(here.split('@')[0] ?? '')}</span>
+          <span className="truncate">{here}</span>
+          <Sym name="arrow_drop_down" />
+        </span>
+      </PickerMenu>
+    ) : (
+      <span className="gm-account" title={me}><span className="gm-avatar">{initials(me)}</span><span className="truncate">{b.address}</span></span>
+    )
   )
 
   const rail = (
-    <nav aria-label="Mail folders" className="flex h-full min-h-0 flex-col gap-1 overflow-y-auto p-3">
-      <Button variant="ghost" className="justify-start" onClick={backToErp}><Sym name="arrow_back" className="h-4 w-4" /> Back to ERP</Button>
-      {phone && addressSwitch && <div className="py-2 [&>div]:w-full">{addressSwitch}</div>}
-      <Button className="my-2 h-12 justify-start rounded-2xl px-5 text-[15px]" onClick={() => { compose(); setDrawer(false) }} disabled={!canSend}>
-        <Sym name="edit" className="h-4 w-4" /> Write
-      </Button>
-      {FOLDERS.map((f) => {
-        const on = view === f.key
-        return (
-          <button key={f.key} type="button" aria-current={on ? 'page' : undefined}
-            onClick={() => { setView(f.key); setOpenId(null); setDrawer(false) }}
-            className={cn('flex min-h-[var(--control-h)] items-center gap-3 rounded-full px-4 text-[14px] transition-colors',
-              on ? 'bg-primary/15 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted')}>
-            <Sym name={f.icon} fill={on} />
-            <span className="min-w-0 flex-1 truncate text-left">{f.label}</span>
-            {f.key === 'inbox' && unreadHere > 0 && <span className="text-[12px] font-semibold">{unreadHere}</span>}
-          </button>
-        )
-      })}
-      <div className="mt-4 flex items-center justify-between px-4 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-        Labels
-        <Button variant="ghost" size="sm" title="New label" onClick={() => setNewLabel(true)}><Sym name="add" className="h-4 w-4" /></Button>
+    <nav aria-label="Mail folders" className="gm-sidebar">
+      <button type="button" className="gm-back" onClick={backToErp}><Sym name="arrow_back" /><span>Back to ERP</span></button>
+      {phone && addressSwitch}
+      <button type="button" className="gm-compose" onClick={() => { compose(); setDrawer(false) }} disabled={!canSend}><Sym name="edit" /><span>Write</span></button>
+      <div className="gm-nav">
+        {FOLDERS.map((f) => {
+          const on = view === f.key
+          return (
+            <button key={f.key} type="button" aria-current={on ? 'page' : undefined} className={cn('gm-nav-item', on && 'active')}
+              onClick={() => { setView(f.key); setOpenId(null); setDrawer(false) }}>
+              <Sym name={f.icon} fill={on} />
+              <span className="name">{f.label}</span>
+              {f.key === 'inbox' && unreadHere > 0 && <span className="gm-nav-count">{unreadHere}</span>}
+            </button>
+          )
+        })}
       </div>
-      {labelList.map((l, i) => {
-        const on = view === `label:${l.id}`
-        return (
-          <button key={l.id} type="button" aria-current={on ? 'page' : undefined}
-            onClick={() => { setView(`label:${l.id}`); setOpenId(null); setDrawer(false) }}
-            className={cn('flex min-h-[var(--control-h)] items-center gap-3 rounded-full px-4 text-[14px]', on ? 'bg-primary/15 font-semibold' : 'text-muted-foreground hover:bg-muted')}>
-            <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', DOTS[i % DOTS.length])} />
-            <span className="min-w-0 flex-1 truncate text-left">{l.name}</span>
-            {l.count > 0 && <span className="text-[12px]">{l.count}</span>}
-          </button>
-        )
-      })}
-      {!labelList.length && <p className="px-4 text-[12.5px] text-muted-foreground">No labels yet.</p>}
+      <div className="gm-labels-head">
+        <span>LABELS</span>
+        <button type="button" className="gm-icon-btn small" title="New label" aria-label="New label" onClick={() => setNewLabel(true)}><Sym name="add" /></button>
+      </div>
+      <div className="gm-nav">
+        {labelList.map((l, i) => {
+          const on = view === `label:${l.id}`
+          return (
+            <button key={l.id} type="button" aria-current={on ? 'page' : undefined} className={cn('gm-nav-item', on && 'active')}
+              onClick={() => { setView(`label:${l.id}`); setOpenId(null); setDrawer(false) }}>
+              <span className={cn('gm-dot', DOTS[i % DOTS.length])} />
+              <span className="name">{l.name}</span>
+              {l.count > 0 && <span className="gm-nav-count">{l.count}</span>}
+            </button>
+          )
+        })}
+      </div>
+      {!labelList.length && <p className="gm-labels-empty">No labels yet.</p>}
+      {phone && <button type="button" className="gm-nav-item" onClick={() => { setSettings(true); setDrawer(false) }}><Sym name="settings" /><span className="name">Mail settings</span></button>}
     </nav>
   )
 
   const allPicked = items.length > 0 && items.every((m) => picked.has(m.id))
   const ids = [...picked]
+  const tool = (title: string, name: string, onClick: () => void, disabled = false) => (
+    <button type="button" className="gm-icon-btn" title={title} aria-label={title} onClick={onClick} disabled={disabled}><Sym name={name} /></button>
+  )
   const toolbar = (
-    <div className="flex min-h-[52px] items-center gap-1 border-b px-2">
-      <div className="px-2"><Checkbox label="" srLabel="Select all" checked={allPicked} onChange={(v) => setPicked(v ? new Set(items.map((m) => m.id)) : new Set())} /></div>
+    <div className="gm-toolbar">
+      {!phone && <input type="checkbox" className="gm-check" aria-label="Select all" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? new Set(items.map((m) => m.id)) : new Set())} />}
       {ids.length ? (
         <>
-          <span className="px-1 text-[13px] text-muted-foreground">{ids.length}</span>
-          {view === 'trash' || view === 'spam' ? (
-            <Button variant="ghost" size="sm" title="Move to Inbox" onClick={() => void bulk(ids, view === 'spam' ? 'not_spam' : 'restore')}><Sym name="undo" className="h-4 w-4" /></Button>
-          ) : (
+          {view === 'trash' || view === 'spam' ? tool('Move to Inbox', 'undo', () => void bulk(ids, view === 'spam' ? 'not_spam' : 'restore')) : (
             <>
-              <Button variant="ghost" size="sm" title={view === 'archive' ? 'Move to Inbox' : 'Archive'} onClick={() => void bulk(ids, view === 'archive' ? 'inbox' : 'archive')}><Sym name="archive" className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="sm" title="Report spam" onClick={() => void bulk(ids, 'spam')}><Sym name="report" className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="sm" title="Delete" onClick={() => void bulk(ids, 'trash')}><Sym name="delete" className="h-4 w-4" /></Button>
+              {tool(view === 'archive' ? 'Move to Inbox' : 'Archive', view === 'archive' ? 'move_to_inbox' : 'archive', () => void bulk(ids, view === 'archive' ? 'inbox' : 'archive'))}
+              {tool('Report spam', 'report', () => void bulk(ids, 'spam'))}
+              {tool('Delete', 'delete', () => void bulk(ids, 'trash'))}
             </>
           )}
-          <Button variant="ghost" size="sm" title="Mark read" onClick={() => void bulk(ids, 'read')}><Sym name="drafts" className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="sm" title="Mark unread" onClick={() => void bulk(ids, 'unread')}><Sym name="move_to_inbox" className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="sm" title="Mark important" onClick={() => void bulk(ids, 'important')}><Sym name="label_important" className="h-4 w-4" /></Button>
+          <span className="gm-sep" />
+          {tool('Mark read', 'drafts', () => void bulk(ids, 'read'))}
+          {tool('Mark unread', 'mark_email_unread', () => void bulk(ids, 'unread'))}
+          {tool('Mark important', 'label_important', () => void bulk(ids, 'important'))}
+          <span className="meta">{ids.length} selected</span>
         </>
       ) : (
         <>
           <ReloadMail />
-          <Button variant="ghost" size="sm" title="Mark all read" onClick={() => readAll.mutate()} disabled={readAll.isPending}><Sym name="done_all" className="h-4 w-4" /></Button>
-          <span className="min-w-0 flex-1 truncate px-2 text-right text-[12.5px] text-muted-foreground">{page.data ? `${page.data.total} in ${viewName}` : ''}</span>
+          {tool('Mark all read', 'done_all', () => readAll.mutate(), readAll.isPending)}
+          <span className="meta">{page.data ? (page.data.total ? `1–${page.data.items.length} of ${page.data.total}` : `0 in ${viewName}`) : ''}</span>
         </>
       )}
     </div>
   )
 
   const listPane = (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <>
       {toolbar}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <MailList page={page.data} error={page.error} loading={page.isLoading} openId={openId} view={view} labels={labelList} phone={phone}
-          picked={picked} onPick={(id, v) => setPicked((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n })}
-          onOpen={(s) => void open(s)} onStar={(s) => void bulk([s.id], s.starred ? 'unstar' : 'star', false)} />
-      </div>
-    </div>
+      <MailList page={page.data} error={page.error} loading={page.isLoading} openId={openId} view={view} labels={labelList} phone={phone}
+        picked={picked} onPick={(id, v) => setPicked((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n })}
+        onOpen={(s) => void open(s)} onStar={(s) => void bulk([s.id], s.starred ? 'unstar' : 'star', false)}
+        onAct={(s, a) => void bulk([s.id], a)} />
+    </>
   )
 
   const m = msg.data
   const readerPane = (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {!m && (
-        <div className="flex h-12 shrink-0 items-center border-b px-2">
-          <Button variant="ghost" size="sm" title="Back to the list" onClick={() => setOpenId(null)}><Sym name="arrow_back" className="h-4 w-4" /></Button>
-        </div>
+    <div className="gm-reader">
+      {msg.isError || !m ? (
+        <>
+          <div className="gm-reader-bar">{tool('Back to the list', 'arrow_back', () => setOpenId(null))}</div>
+          <div className="p-4">{msg.isError ? <ErrorState error={msg.error} /> : <Loading shape="cards" />}</div>
+        </>
+      ) : (
+        <Reader key={m.id} m={m} canSend={canSend} labels={labelList} onBack={() => setOpenId(null)}
+          onReply={(all) => reply(m, all)} onForward={() => forward(m)}
+          onBulk={(a) => void bulk([m.id], a)}
+          onPatch={(body, done, undo) => void patch(m.id, body, done, undo)}
+          onOriginal={async () => { try { setOriginal((await api.call('GET /comms/mail/{id}/original', { params: { id: m.id } })).headers) } catch (e) { toast.error(`Couldn't read the original. ${e instanceof Error ? e.message : ''}`) } }}
+          onDeleted={() => { setOpenId(null); qc.invalidateQueries({ queryKey: ['mail'] }) }}
+        />
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {msg.isError ? <div className="p-4"><ErrorState error={msg.error} /></div> : !m ? <div className="p-4"><Loading shape="cards" /></div> : (
-          <Reader key={m.id} m={m} canSend={canSend} labels={labelList} onBack={() => setOpenId(null)}
-            onReply={(all) => reply(m, all)} onForward={() => forward(m)}
-            onBulk={(a) => void bulk([m.id], a)}
-            onPatch={(body, done, undo) => void patch(m.id, body, done, undo)}
-            onOriginal={async () => { try { setOriginal((await api.call('GET /comms/mail/{id}/original', { params: { id: m.id } })).headers) } catch (e) { toast.error(`Couldn't read the original. ${e instanceof Error ? e.message : ''}`) } }}
-            onDeleted={() => { setOpenId(null); qc.invalidateQueries({ queryKey: ['mail'] }) }}
-          />
-        )}
-      </div>
     </div>
   )
 
+  /* A message opens across the whole panel, list hidden, Back returns
+     (owner: like Gmail, no split screen). */
   let body: ReactNode
   if (box.isError) body = <div className="p-6"><ErrorState error={box.error} /></div>
   else if (!b) body = <div className="p-6"><Loading shape="page" /></div>
   else if (!b.address) body = <div className="p-6"><EmptyState title="You have no school email address yet." body="The office gives one on Communication > Mail addresses." /></div>
-  else if (phone) body = openId ? readerPane : listPane
-  /* A message opens across the whole pane, list hidden, Back returns (owner:
-     like Gmail, no split screen). */
-  else body = <div className="flex min-h-0 flex-1 flex-col">{openId ? readerPane : listPane}</div>
+  else body = openId ? readerPane : listPane
 
-  return (
-    <div className="fixed inset-0 z-[65] flex flex-col bg-background text-foreground" style={{ fontFamily: MAIL_FONT }}>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:gap-3 sm:px-4">
-        {phone
-          ? <Button variant="ghost" title="Folders" onClick={() => setDrawer(true)}><Sym name="menu" className="h-5 w-5" /></Button>
-          : <span className="w-[228px] shrink-0 px-3 text-[20px] font-semibold">Mail</span>}
-        <div id="mail-search" className="min-w-0 max-w-2xl flex-1">
-          <Input value={q} onChange={(v) => { setQ(v); if (openId && phone) setOpenId(null) }} type="search" srLabel="Search mail"
-            placeholder={phone ? 'Search mail' : 'Search mail   from:  to:  has:attachment  before:2026-12-01'} />
+  /* Drawn on the body, not inside the page: the page's entrance animation
+     uses a transform, which would pin a fixed layer to the page instead of
+     the screen. */
+  return createPortal(
+    <div className="gm fixed inset-0 z-[65] flex flex-col">
+      <header className="gm-topbar">
+        <div className="gm-topbar-left">
+          {phone
+            ? <button type="button" className="gm-icon-btn" title="Folders" aria-label="Folders" onClick={() => setDrawer(true)}><Sym name="menu" /></button>
+            : <span className="gm-brand ps-2">Mail</span>}
         </div>
-        {!phone && addressSwitch}
-        {!phone && <Button variant="ghost" title="Mail settings" onClick={() => setSettings(true)}><Sym name="settings" className="h-5 w-5" /></Button>}
-        <span title={me} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/15 text-[13px] font-semibold">{initials(me) || 'M'}</span>
+        <div className="gm-search-wrap" id="mail-search">
+          <label className="gm-search">
+            <span className="gm-icon-btn small"><Sym name="search" /></span>
+            <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (openId) setOpenId(null) }} aria-label="Search mail"
+              placeholder={phone ? 'Search mail' : 'Search mail  (from:  to:  has:attachment  before:2026-12-01)'} />
+            {q && <button type="button" className="gm-icon-btn small" title="Clear search" aria-label="Clear search" onClick={() => setQ('')}><Sym name="close" /></button>}
+          </label>
+        </div>
+        <div className="gm-topbar-right">
+          {!phone && addressSwitch}
+          {!phone && tool('Mail settings', 'settings', () => setSettings(true))}
+          {phone && <span className="gm-avatar" title={me}>{initials(me) || 'M'}</span>}
+        </div>
       </header>
-      {b?.address && !canSend && <p className="border-b px-4 py-1.5 text-[13px] text-muted-foreground">{b.address} <Badge tone="warning" className="ms-2">Switched off by the office</Badge></p>}
-      <div className="flex min-h-0 flex-1">
-        {!phone && b?.address && <aside className="w-[260px] shrink-0">{rail}</aside>}
-        {!phone && !b?.address && <aside className="w-[260px] shrink-0 p-3"><Button variant="ghost" onClick={backToErp}><Sym name="arrow_back" className="h-4 w-4" /> Back to ERP</Button></aside>}
-        {body}
+      {b?.address && !canSend && <p className="gm-sub px-6 pb-2 text-[13px]">{b.address} <Badge tone="warning" className="ms-2">Switched off by the office</Badge></p>}
+      <div className="gm-workspace">
+        {!phone && (b?.address ? rail : <nav className="gm-sidebar"><button type="button" className="gm-back" onClick={backToErp}><Sym name="arrow_back" /><span>Back to ERP</span></button></nav>)}
+        <main className="gm-panel">{body}</main>
       </div>
       {phone && !openId && canSend && (
-        <Button className="!fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-10 h-14 rounded-2xl px-5 shadow-lg" onClick={compose}>
-          <Sym name="edit" className="h-5 w-5" /> Write
-        </Button>
+        <button type="button" className="gm-compose fab" onClick={compose}><Sym name="edit" /><span>Write</span></button>
       )}
       {phone && drawer && (
-        <div className="fixed inset-0 z-20" role="presentation">
-          <button type="button" aria-label="Close folders" className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[296px] max-w-[85vw] flex-col bg-background shadow-xl">
-            {rail}
-            <div className="border-t p-3"><Button variant="ghost" className="w-full justify-start" onClick={() => { setSettings(true); setDrawer(false) }}><Sym name="settings" className="h-4 w-4" /> Mail settings</Button></div>
-          </div>
+        <div className="gm-drawer">
+          <button type="button" aria-label="Close folders" className="scrim" onClick={() => setDrawer(false)} />
+          <div className="sheet">{rail}</div>
         </div>
       )}
-      {draft && <Compose draft={draft} from={addr || b?.address || ''} onClose={() => setDraft(null)} onReopen={setDraft} />}
+      {draft && <Compose draft={draft} from={here} onClose={() => setDraft(null)} onReopen={setDraft} />}
       {settings && <MailSettingsDialog labels={labelList} onClose={() => setSettings(false)} />}
       {newLabel && <NewLabel onClose={() => setNewLabel(false)} />}
       {original !== null && (
@@ -436,73 +450,72 @@ export default function Inbox() {
           <pre className="max-h-[60dvh] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted p-3 font-mono text-[12px]">{original || 'No headers were kept for this message.'}</pre>
         </Dialog>
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
 
-function MailList({ page, error, loading, openId, view, labels, phone, picked, onPick, onOpen, onStar }: {
+function MailList({ page, error, loading, openId, view, labels, phone, picked, onPick, onOpen, onStar, onAct }: {
   page?: MailPage; error: unknown; loading: boolean; openId: string | null; view: View; labels: MailLabel[]; phone: boolean
   picked: Set<string>; onPick: (id: string, v: boolean) => void; onOpen: (m: MailSummary) => void; onStar: (m: MailSummary) => void
+  onAct: (m: MailSummary, a: MailBulkAction) => void
 }) {
   if (error) return <div className="p-4"><ErrorState error={error} /></div>
   if (loading || !page) return <div className="p-4"><Loading shape="inline" /></div>
-  if (!page.items.length) return <p className="p-6 text-center text-[13px] text-muted-foreground">No messages here.</p>
+  if (!page.items.length) return <p className="gm-empty">No messages here.</p>
   const outgoing = view === 'sent' || view === 'drafts' || view === 'scheduled'
   return (
-    <ul className="divide-y">
+    <ul className="gm-list">
       {page.items.map((m) => {
-        const name = outgoing ? `To ${m.to.map(who).join(', ') || '(nobody yet)'}` : who(m.from)
-        const unread = !m.read && !outgoing
-        const when = m.scheduled_at ?? m.received_at
-        return (
-          <li key={m.id} className={cn('group flex items-start gap-2 px-2 py-2 transition-colors sm:items-center',
-            m.id === openId ? 'bg-primary/10' : picked.has(m.id) ? 'bg-primary/5' : unread ? 'bg-card' : 'hover:bg-muted/60')}>
-            {phone ? (
-              <span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-[14px] font-semibold">{initials(name.replace(/^To /, ''))}</span>
-            ) : (
-              <>
-                <div className="shrink-0"><Checkbox label="" srLabel={`Select ${m.subject || 'message'}`} checked={picked.has(m.id)} onChange={(v) => onPick(m.id, v)} /></div>
-                <button type="button" title={m.starred ? 'Unstar' : 'Star'} onClick={() => onStar(m)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-muted">
-                  <Sym name="star" fill={m.starred} className={m.starred ? 'text-amber-500' : 'text-muted-foreground'} />
-                </button>
-              </>
-            )}
-            <button type="button" onClick={() => onOpen(m)} aria-current={m.id === openId}
-              className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 text-left">
-              <span className="flex w-full min-w-0 items-baseline gap-2">
-                <span className={cn('min-w-0 truncate text-[14px]', unread ? 'font-semibold' : 'font-medium text-foreground/85', phone ? 'flex-1' : 'w-44 shrink-0 xl:w-52')}>
-                  {name}{m.thread_count > 1 && <span className="ms-1 text-[12px] font-normal text-muted-foreground">{m.thread_count}</span>}
-                </span>
-                {!phone && (
-                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-[13.5px]">
-                    {m.important && <Sym name="label_important" fill className="shrink-0 self-center text-amber-500" />}
-                    {m.labels.map((id) => { const l = labels.find((x) => x.id === id); return l && <span key={id} className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px]"><span className={cn('h-1.5 w-1.5 rounded-full', dotOf(labels, id))} />{l.name}</span> })}
-                    <span className={cn('truncate', unread && 'font-semibold')}>{m.subject || '(no subject)'}</span>
-                    <span className="truncate text-muted-foreground">- {m.snippet}</span>
-                  </span>
-                )}
-                {m.has_attachments && <Sym name="attach_file" className="h-3.5 w-3.5 shrink-0 self-center text-muted-foreground" />}
-                <span className={cn('shrink-0 text-[12px]', unread ? 'font-semibold' : 'text-muted-foreground')}>
-                  {m.scheduled_at ? `Sends ${formatDateTime(m.scheduled_at)}` : ago(when)}
-                </span>
-              </span>
-              {phone && (
-                <>
-                  <span className={cn('block truncate text-[14px]', unread && 'font-semibold')}>{m.subject || '(no subject)'}</span>
-                  <span className="block truncate text-[13px] text-muted-foreground">{m.snippet}</span>
-                </>
-              )}
+        const name = outgoing ? `To: ${m.to.map(who).join(', ') || '(nobody yet)'}` : who(m.from)
+        const read = m.read || outgoing
+        const when = m.scheduled_at ? `Sends ${formatDateTime(m.scheduled_at)}` : ago(m.scheduled_at ?? m.received_at)
+        const star = (
+          <button type="button" className={cn('gm-star', m.starred && 'on')} title={m.starred ? 'Unstar' : 'Star'} aria-label={m.starred ? 'Unstar' : 'Star'} onClick={() => onStar(m)}>
+            <Sym name="star" fill={m.starred} />
+          </button>
+        )
+        const chips = m.labels.map((id) => { const l = labels.find((x) => x.id === id); return l && <span key={id} className="gm-chip"><span className={cn('h-1.5 w-1.5 rounded-full', dotOf(labels, id))} />{l.name}</span> })
+        if (phone) return (
+          <li key={m.id} className={cn('gm-row phone', read && 'read')}>
+            <span className="gm-avatar big">{initials(name.replace(/^To: /, ''))}</span>
+            <button type="button" className="open" onClick={() => onOpen(m)} aria-current={m.id === openId}>
+              <span className="line"><span className="sender truncate">{name}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span><span className="date">{when}</span></span>
+              <span className="subject">{m.subject || '(no subject)'}</span>
+              <span className="line"><span className="snippet flex-1 truncate">{m.snippet}</span>{m.has_attachments && <Sym name="attach_file" className="gm-sub" />}</span>
             </button>
-            {phone && (
-              <button type="button" title={m.starred ? 'Unstar' : 'Star'} onClick={() => onStar(m)} className="grid h-12 w-10 shrink-0 place-items-center">
-                <Sym name="star" fill={m.starred} className={m.starred ? 'text-amber-500' : 'text-muted-foreground'} />
-              </button>
+            {star}
+          </li>
+        )
+        return (
+          <li key={m.id} className={cn('gm-row', read && 'read', picked.has(m.id) && 'selected')}>
+            <span className="controls">
+              <input type="checkbox" className="gm-check" aria-label={`Select ${m.subject || 'message'}`} checked={picked.has(m.id)} onChange={(e) => onPick(m.id, e.target.checked)} />
+              {star}
+            </span>
+            <button type="button" className="open" onClick={() => onOpen(m)} aria-current={m.id === openId}>
+              <span className="sender">{name}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span>
+              <span className="content">
+                {m.important && <Sym name="label_important" fill className="text-[#f4b400]" />}
+                {chips}
+                <span className="subject">{m.subject || '(no subject)'}</span>
+                <span className="snippet">- {m.snippet}</span>
+              </span>
+              {m.has_attachments && <Sym name="attach_file" className="gm-sub" />}
+            </button>
+            {!outgoing && view !== 'trash' && view !== 'spam' && (
+              <span className="hover-actions">
+                <button type="button" className="gm-icon-btn small" title={view === 'archive' ? 'Move to Inbox' : 'Archive'} aria-label="Archive" onClick={() => onAct(m, view === 'archive' ? 'inbox' : 'archive')}><Sym name={view === 'archive' ? 'move_to_inbox' : 'archive'} /></button>
+                <button type="button" className="gm-icon-btn small" title="Delete" aria-label="Delete" onClick={() => onAct(m, 'trash')}><Sym name="delete" /></button>
+                <button type="button" className="gm-icon-btn small" title={m.read ? 'Mark unread' : 'Mark read'} aria-label={m.read ? 'Mark unread' : 'Mark read'} onClick={() => onAct(m, m.read ? 'unread' : 'read')}><Sym name={m.read ? 'mark_email_unread' : 'drafts'} /></button>
+              </span>
             )}
+            <span className="date">{when}</span>
           </li>
         )
       })}
       {page.total > page.items.length && (
-        <li className="px-4 py-3 text-[12.5px] text-muted-foreground">Showing the newest {page.items.length} of {page.total}. Search to find older mail.</li>
+        <li className="gm-empty text-[12px]">Showing the newest {page.items.length} of {page.total}. Search to find older mail.</li>
       )}
     </ul>
   )
@@ -534,19 +547,19 @@ function MailFrame({ doc }: { doc: string }) {
 
 function Body({ text, html }: { text: string; html: string | null }) {
   const doc = useMemo(() => (html ? inertHtml(html) : ''), [html])
-  return html ? <MailFrame doc={doc} /> : <pre className="whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed">{text || '(no text)'}</pre>
+  return html ? <MailFrame doc={doc} /> : <pre className="whitespace-pre-wrap break-words text-[14px] leading-[20px]" style={{ fontFamily: 'inherit' }}>{text || '(no text)'}</pre>
 }
 
 function Files({ id, files }: { id: string; files: MailMessage['attachments'] }) {
   if (!files.length) return null
   const images = files.filter((a) => isImage(a.content_type))
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div className="space-y-3 border-t border-[color:var(--gm-line)] pt-4">
       <div className="flex items-center gap-3 text-[13px]">
         <span className="font-medium">{files.length} {files.length === 1 ? 'attachment' : 'attachments'}</span>
         {files.length > 1 && (
-          <a className="inline-flex items-center gap-1 text-primary hover:underline" href={`/api/v1/comms/mail/${encodeURIComponent(id)}/attachments.zip`} download>
-            <Sym name="download" className="h-4 w-4" /> Download all
+          <a className="gm-link" href={`/api/v1/comms/mail/${encodeURIComponent(id)}/attachments.zip`} download>
+            <Sym name="download" />Download all
           </a>
         )}
       </div>
@@ -554,8 +567,8 @@ function Files({ id, files }: { id: string; files: MailMessage['attachments'] })
         <div className="flex flex-wrap gap-2">
           {images.map((a) => (
             <a key={a.id} href={attUrl(id, a.id, true)} target="_blank" rel="noreferrer" title={a.filename}
-              className="block h-28 w-36 overflow-hidden rounded-lg border bg-muted">
-              <img src={attUrl(id, a.id, true)} alt={a.filename} loading="lazy" className="h-full w-full object-cover" />
+              className="gm-thumb">
+              <img src={attUrl(id, a.id, true)} alt={a.filename} loading="lazy" />
             </a>
           ))}
         </div>
@@ -563,10 +576,10 @@ function Files({ id, files }: { id: string; files: MailMessage['attachments'] })
       <div className="flex flex-wrap gap-2">
         {files.map((a) => (
           <a key={a.id} download={a.filename} href={attUrl(id, a.id)}
-            className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border px-3 text-[13px] hover:bg-muted">
-            <Sym name="attach_file" className="h-3.5 w-3.5 shrink-0" />
+            className="gm-file">
+            <Sym name="attach_file" />
             <span className="min-w-0 truncate font-medium">{a.filename}</span>
-            <span className="shrink-0 text-muted-foreground">{size(a.size_bytes)}</span>
+            <span className="gm-sub shrink-0 text-[12px]">{size(a.size_bytes)}</span>
           </a>
         ))}
       </div>
@@ -599,15 +612,15 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
   const out = m.folder !== 'trash' && m.folder !== 'spam' && canSend
   const earlier = m.thread.filter((t) => t.id !== m.id)
   const icon = (title: string, name: string, onClick: () => void, on = false) => (
-    <button type="button" title={title} aria-label={title} onClick={onClick} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-muted">
-      <Sym name={name} fill={on} className={on ? 'text-amber-500' : undefined} />
+    <button type="button" title={title} aria-label={title} onClick={onClick} className={cn('gm-icon-btn', on && 'on')}>
+      <Sym name={name} fill={on} />
     </button>
   )
   return (
-    <article className="mx-auto max-w-4xl px-4 pb-10 sm:px-6">
-      <div className="sticky top-0 z-[1] -mx-4 flex items-center gap-0.5 border-b bg-background/95 px-2 py-1 backdrop-blur sm:-mx-6 sm:px-4">
+    <article>
+      <div className="gm-reader-bar">
         {icon('Back to the list', 'arrow_back', onBack)}
-        <span className="mx-1 h-5 w-px bg-border" />
+        <span className="gm-sep" />
         {m.folder === 'trash' ? (
           <>
             {icon('Move back', 'restore_from_trash', () => onBulk('restore'))}
@@ -625,18 +638,18 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
             {m.folder === 'archive' ? icon('Move to Inbox', 'move_to_inbox', () => onBulk('inbox')) : icon('Archive (e)', 'archive', () => onBulk('archive'))}
             {m.folder !== 'sent' && icon('Report spam', 'report', () => onBulk('spam'))}
             {icon('Delete (#)', 'delete', () => onBulk('trash'))}
-            <span className="mx-1 h-5 w-px bg-border" />
+            <span className="gm-sep" />
             {icon('Mark unread', 'mark_email_unread', () => onBulk('unread'))}
             <PickerMenu<string> ariaLabel="Snooze until" value="" options={LATER()} onChange={(v) => onPatch({ snoozed_until: v }, `Snoozed until ${formatDateTime(v)}`, () => onPatch({ snoozed_until: null }))}>
-              <span title="Snooze" className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"><Sym name="schedule" /></span>
+              <span title="Snooze" className="gm-icon-btn"><Sym name="schedule" /></span>
             </PickerMenu>
-            <span className="mx-1 h-5 w-px bg-border" />
+            <span className="gm-sep" />
             {icon(m.important ? 'Not important' : 'Mark important', 'label_important', () => onPatch({ important: !m.important }, m.important ? 'Marked not important' : 'Marked important'), m.important)}
             {labels.length > 0 && (
               <PickerMenu<string> ariaLabel="Label" value=""
                 options={labels.map((l) => ({ value: l.id, label: <span className="flex items-center gap-2"><Sym name={m.labels.includes(l.id) ? 'check_box' : 'check_box_outline_blank'} />{l.name}</span> }))}
                 onChange={(id) => onPatch({ label_ids: m.labels.includes(id) ? m.labels.filter((x) => x !== id) : [...m.labels, id] }, m.labels.includes(id) ? 'Label removed' : 'Label added')}>
-                <span title="Label" className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"><Sym name="label" /></span>
+                <span title="Label" className="gm-icon-btn"><Sym name="label" /></span>
               </PickerMenu>
             )}
           </>
@@ -658,50 +671,52 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
             else if (v === 'print') printMail(m)
             else onOriginal()
           }}>
-          <span title="More" className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"><Sym name="more_vert" /></span>
+          <span title="More" className="gm-icon-btn"><Sym name="more_vert" /></span>
         </PickerMenu>
       </div>
+      <div className="gm-reader-body">
       <FormNotice error={remove.error} />
-      <h1 className="mt-5 flex flex-wrap items-center gap-2 break-words text-[22px] font-semibold leading-tight">
+      <h1 className="gm-subject">
         {m.subject || '(no subject)'}
-        {m.labels.map((id) => { const l = labels.find((x) => x.id === id); return l && <span key={id} className="inline-flex items-center gap-1 rounded-full border px-2 text-[12px] font-normal"><span className={cn('h-1.5 w-1.5 rounded-full', dotOf(labels, id))} />{l.name}</span> })}
+        {m.labels.map((id) => { const l = labels.find((x) => x.id === id); return l && <span key={id} className="gm-chip"><span className={cn('h-1.5 w-1.5 rounded-full', dotOf(labels, id))} />{l.name}</span> })}
         {m.muted && <Badge>Muted</Badge>}
       </h1>
       {m.send_error && <p className="mt-2 text-[13px] text-destructive">Not sent: {m.send_error}</p>}
 
       {earlier.map((t) => (
-        <section key={t.id} className="mt-4 rounded-xl border px-4 py-3">
-          <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setShown((s) => { const n = new Set(s); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n })}>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">{initials(who(t.from))}</span>
+        <section key={t.id} className="gm-earlier">
+          <button type="button" onClick={() => setShown((s) => { const n = new Set(s); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n })}>
+            <span className="gm-avatar">{initials(who(t.from))}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium">{who(t.from)}</span>
-              {!shown.has(t.id) && <span className="block truncate text-[13px] text-muted-foreground">{t.text.split('\n').find((l) => l.trim() && !l.startsWith('>')) ?? ''}</span>}
+              <span className="block truncate font-medium">{who(t.from)}</span>
+              {!shown.has(t.id) && <span className="gm-sub block truncate">{t.text.split('\n').find((l) => l.trim() && !l.startsWith('>')) ?? ''}</span>}
             </span>
-            <span className="shrink-0 text-[12px] text-muted-foreground">{ago(t.received_at)}</span>
+            <span className="gm-sub shrink-0 text-[12px]">{ago(t.received_at)}</span>
           </button>
           {shown.has(t.id) && <div className="mt-3 space-y-3"><Body text={t.text} html={t.html} /><Files id={t.id} files={t.attachments} /></div>}
         </section>
       ))}
 
-      <div className="mt-5 flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-[14px] font-semibold">{initials(who(m.from))}</span>
-        <div className="min-w-0 flex-1 text-[13px]">
-          <p className="truncate"><span className="text-[15px] font-semibold">{who(m.from)}</span> <span className="text-muted-foreground">&lt;{m.from.address}&gt;</span></p>
-          <p className="break-words text-muted-foreground">to {people(m.to) || 'nobody'}{m.cc.length > 0 && `, cc ${people(m.cc)}`}</p>
+      <div className="gm-from mt-4">
+        <span className="gm-avatar big">{initials(who(m.from))}</span>
+        <div className="who">
+          <p className="truncate"><span className="name">{who(m.from)}</span> <span className="addr">&lt;{m.from.address}&gt;</span></p>
+          <p className="to break-words">to {people(m.to) || 'nobody'}{m.cc.length > 0 && `, cc ${people(m.cc)}`}</p>
         </div>
-        <span className="shrink-0 text-[12.5px] text-muted-foreground">{formatDateTime(m.received_at)}</span>
+        <span className="when">{formatDateTime(m.received_at)}</span>
       </div>
       <div className="mt-5 space-y-5">
         <Body text={m.text} html={m.html} />
         <Files id={m.id} files={m.attachments} />
       </div>
       {out && (
-        <div className="mt-8 flex flex-wrap gap-2">
-          <Button variant="outline" className="rounded-full" onClick={() => onReply(false)}><Sym name="reply" className="h-4 w-4" /> Reply</Button>
-          {many && <Button variant="outline" className="rounded-full" onClick={() => onReply(true)}><Sym name="reply_all" className="h-4 w-4" /> Reply all</Button>}
-          <Button variant="outline" className="rounded-full" onClick={onForward}><Sym name="forward" className="h-4 w-4" /> Forward</Button>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <button type="button" className="gm-pill" onClick={() => onReply(false)}><Sym name="reply" />Reply</button>
+          {many && <button type="button" className="gm-pill" onClick={() => onReply(true)}><Sym name="reply_all" />Reply all</button>}
+          <button type="button" className="gm-pill" onClick={onForward}><Sym name="forward" />Forward</button>
         </div>
       )}
+      </div>
     </article>
   )
 }
@@ -1062,8 +1077,8 @@ function ReloadMail() {
     },
   })
   return (
-    <Button variant="ghost" size="sm" title="Reload mail" onClick={() => reload.mutate()} disabled={reload.isPending}>
+    <button type="button" className="gm-icon-btn" title="Reload mail" aria-label="Reload mail" onClick={() => reload.mutate()} disabled={reload.isPending}>
       <Sym name="refresh" className={cn(reload.isPending && 'animate-spin motion-reduce:animate-none')} />
-    </Button>
+    </button>
   )
 }
