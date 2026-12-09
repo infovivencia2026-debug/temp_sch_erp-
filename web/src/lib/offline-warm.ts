@@ -5,9 +5,7 @@ import type { CatalogResponse } from '@/lib/catalog'
 import { componentFor } from '@/features/registry'
 import { preloadScreen } from '@/lib/screen'
 import { isNavPending as navPending } from '@/lib/nav-pending'
-import { hydrate } from '@tanstack/react-query'
 import { isWarmFrame, warmScreens } from '@/lib/warm-frame'
-import { perUserPersister } from '@/lib/query-persist-idb'
 import { featurePath } from '@/lib/catalog'
 
 /* WARM WHAT THIS PERSON WILL NEED, WHILE THE SIGNAL IS STILL THERE.
@@ -67,7 +65,7 @@ let warmedFor: string | null = null
 
 interface Child { student_id: string }
 
-export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: string | undefined, institutionId?: string) {
+export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: string | undefined) {
   const qc = useQueryClient()
   useEffect(() => {
     if (!catalog || !userId || isWarmFrame) return
@@ -108,12 +106,7 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
       }
       /* Every menu screen's data, through a hidden read-only copy of the app
          (lib/warm-frame.ts); then this tab takes in what it saved. */
-      if (navigator.onLine !== false && await warmScreens(userId, [...new Set(paths)].slice(0, 80))) {
-        try {
-          const saved = await perUserPersister(userId, institutionId).restoreClient()
-          if (saved?.clientState) hydrate(qc, saved.clientState)
-        } catch { /* the next sign-in restores it anyway */ }
-      }
+      if (navigator.onLine !== false) await warmScreens(userId, [...new Set(paths)].slice(0, 80), qc)
       if (!isParent || navigator.onLine === false) return
       // Data: the family's four everyday screens, per child.
       try {
