@@ -33,7 +33,7 @@ export function exposeWarmProbe(qc: QueryClient) {
 
 const LAST = 'erp.warm.at:'
 const EVERY_MS = 12 * 60 * 60 * 1000
-const PER_SCREEN_MS = 12_000
+const PER_SCREEN_MS = 15_000
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -54,13 +54,19 @@ export async function warmScreens(userId: string, paths: string[]): Promise<bool
   try {
     await new Promise<void>((res) => { frame.onload = () => res(); setTimeout(res, 20_000) })
     const win = frame.contentWindow as (Window & { __erpWarm?: WarmProbe }) | null
+    /* A screen's code loads first and its requests start after, so "nothing
+       loading" right after the switch means "not started yet", not "done".
+       Wait for the screen to have started, then for it to be quiet for a
+       full second (found 2026-12-09: 80 screens in 160s, none saved). */
     const settle = async () => {
       const until = Date.now() + PER_SCREEN_MS
-      await wait(800)
+      await wait(2500)
+      let quiet = 0
       while (Date.now() < until) {
         if (navigator.onLine === false) throw new Error('offline')
-        if (win?.__erpWarm?.idle()) { await wait(400); if (win.__erpWarm.idle()) return }
-        await wait(300)
+        quiet = win?.__erpWarm?.idle() ? quiet + 1 : 0
+        if (quiet >= 4) return
+        await wait(250)
       }
     }
     await settle()
