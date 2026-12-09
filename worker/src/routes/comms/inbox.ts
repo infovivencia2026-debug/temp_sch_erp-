@@ -691,7 +691,13 @@ async function removeMessage(c: Ctx, user: string, id: string) {
     c.db.prepare('DELETE FROM mail_message_labels WHERE message_id = ?').bind(id),
     c.db.prepare('DELETE FROM mail_messages WHERE id = ? AND user_id = ?').bind(id, user),
   ])
-  if (keys.results.length) await c.env.FILES_WRITE.delete(keys.results.map((k) => k.r2_key))
+  // A file shared with another copy (mail sent to oneself) stays until its last copy goes.
+  const gone: string[] = []
+  for (const k of keys.results) {
+    const left = await c.db.prepare('SELECT 1 AS x FROM mail_attachments WHERE r2_key = ? LIMIT 1').bind(k.r2_key).first()
+    if (!left) gone.push(k.r2_key)
+  }
+  if (gone.length) await c.env.FILES_WRITE.delete(gone)
 }
 
 /** Writes a draft (insert or update in place); files, when given, are added to it. */

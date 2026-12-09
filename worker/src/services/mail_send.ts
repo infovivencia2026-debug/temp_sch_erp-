@@ -154,7 +154,31 @@ export async function sendAndStore(env: Env, db: D1Database, inst: string, user:
         f.count ? 1 : 0, at, at, at),
     ...f.rows,
   ])
+  await selfCopy(db, user, id, [...o.to, ...(o.cc ?? [])])
   return id
+}
+
+/* Mail to one's own address (or another address of the same inbox) also
+   lands in the Inbox, as in Gmail: a copy is made here, nothing goes out for
+   it. Files are shared with the Sent copy, not copied. */
+export async function selfCopy(db: D1Database, user: string, sentId: string, recipients: string[]): Promise<void> {
+  try {
+    const own = (await db.prepare('SELECT address FROM mail_addresses WHERE user_id = ? UNION SELECT address FROM mail_aliases WHERE user_id = ?').bind(user, user)
+      .all<{ address: string }>()).results.map((r) => r.address.toLowerCase())
+    const hit = recipients.map((r) => r.trim().toLowerCase()).find((r) => own.includes(r))
+    if (!hit) return
+    const id = uuid(), at = new Date().toISOString()
+    const primary = (await db.prepare('SELECT address FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string }>())?.address.toLowerCase()
+    await db.batch([
+      db.prepare(`INSERT INTO mail_messages (id, user_id, folder, from_address, from_name, to_list, cc_list, subject, snippet, text_body, html_body,
+          message_id, in_reply_to, references_list, thread_key, has_attachments, read_at, received_at, created_at)
+        SELECT ?, user_id, 'inbox', from_address, from_name, to_list, cc_list, subject, snippet, text_body, html_body,
+          message_id, in_reply_to, references_list, thread_key, has_attachments, NULL, ?, ? FROM mail_messages WHERE id = ? AND user_id = ?`).bind(id, at, at, sentId, user),
+      db.prepare(`INSERT INTO mail_attachments (id, message_id, user_id, filename, content_type, size_bytes, r2_key, created_at)
+        SELECT lower(hex(randomblob(16))), ?, user_id, filename, content_type, size_bytes, r2_key, ? FROM mail_attachments WHERE message_id = ? AND user_id = ?`).bind(id, at, sentId, user),
+      ...(hit !== primary ? [db.prepare('INSERT OR IGNORE INTO mail_deliveries (mail_id, address) VALUES (?, ?)').bind(id, hit)] : []),
+    ])
+  } catch (e) { console.error('mail self copy', (e as Error).message) }
 }
 
 /* SCHEDULED SEND. A message in folder 'scheduled' whose time has come is
@@ -187,6 +211,7 @@ export async function sendDueScheduled(env: Env, db: D1Database, inst: string): 
           thread_key = ?, html_body = ?, send_status = 'sent', scheduled_at = NULL, draft_meta = NULL, received_at = ?, read_at = ? WHERE id = ?`)
         .bind(t.fromAddress, t.messageId, t.parent?.message_id ?? null, t.refs.length ? t.refs.join(' ') : null,
           t.parent?.thread_key ?? t.parent?.message_id ?? t.messageId, t.html, at, at, r.id).run()
+      await selfCopy(db, r.user_id, r.id, [...to, ...(meta.cc ?? [])])
       sent++
     } catch (e) {
       await db.prepare(`UPDATE mail_messages SET folder = 'drafts', send_status = 'failed', send_error = ?, scheduled_at = NULL WHERE id = ?`)
