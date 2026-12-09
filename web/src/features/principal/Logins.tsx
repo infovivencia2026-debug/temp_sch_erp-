@@ -17,6 +17,7 @@ import { useOpenState } from '@/lib/motion'
 import { SessionActivityDesk } from './SessionActivityDesk'
 import { StudentLoginsCard, IssueLoginsCard, IssueOneStaffCard, downloadLogins, printSlips } from './StudentLoginsCard'
 import { RosterLogins, type RosterAccess } from './RosterLogins'
+import { StaffAccessPanel } from './StaffAccessPanel'
 import { FeatureAccess, type FeatureItem } from './featureCatalog'
 
 /* Who can sign in to this school.
@@ -326,7 +327,7 @@ export default function Logins() {
     render: (r, close) => {
       const u = accountOf(r)
       return u
-        ? <AccountForm key={u.id} roles={roles} user={u} onClose={close} />
+        ? <StaffAccessPanel key={u.id} roles={roles} user={u} onClose={close} />
         : <p className="text-[14px] text-muted-foreground">{r.name} has no login yet. Press Issue now first, then open them again to give roles and features.</p>
     },
   }
