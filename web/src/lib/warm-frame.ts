@@ -74,7 +74,7 @@ export async function warmScreens(userId: string, paths: string[], into: QueryCl
     await settle()
     for (const p of paths.slice(1)) {
       if (!win || navigator.onLine === false) break
-      win.history.pushState(null, '', p)
+      win.history.replaceState(null, '', p)
       win.dispatchEvent(new PopStateEvent('popstate'))
       await settle()
     }
