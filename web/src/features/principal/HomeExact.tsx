@@ -333,7 +333,7 @@ export default function HomeExact() {
               {[25, 50, 75, 100].map((n) => <g key={n}><line x1={P} x2={W - P} y1={y(n)} y2={y(n)} stroke="var(--hx-grid)" /><text x="2" y={y(n) + 4} fontSize="10" fill="var(--hx-muted)">{n}</text></g>)}
               <line x1={P} x2={W - P} y1={y(90)} y2={y(90)} stroke="var(--hx-target)" strokeDasharray="5 5" />
               <path d={`${line} L${x(trend.length - 1)},${H - P} L${P},${H - P}Z`} fill="url(#hxf)" />
-              <path d={line} fill="none" stroke="url(#hxg)" strokeWidth="3.5" strokeLinecap="round" />
+              <path d={line} fill="none" stroke="url(#hxg)" strokeWidth="1.5" strokeLinecap="round" />
               {pts.map(([a, b], i) => (
                 <circle key={i} cx={a} cy={b} r={5} fill="var(--hx-card)" stroke="#4f7cf7" strokeWidth="2.5" style={{ cursor: 'pointer' }}
                   onMouseEnter={() => setTip({ x: a / W, y: b / H, t: `${new Date(trend[i].date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${Math.round(trend[i].pct)}% present` })} />
