@@ -607,6 +607,8 @@ export function Stat({
       className={cn(
         'cell',
         onClick && !rich && 'w-full cursor-pointer text-left transition-colors',
+        /* A pressable card is a white card like the rest, never a grey slab (owner 2026-12-10: "see ui greyyyy"). */
+        onClick && !active && 'bg-card',
         /* Lit in the primary colour where a screen asks (Lesson plan, owner
            2026-11-02: "only for that screen"); grey everywhere else. */
         onClick && !rich && (tint ? 'hover:bg-primary/[0.06]' : 'hover:bg-accent'),

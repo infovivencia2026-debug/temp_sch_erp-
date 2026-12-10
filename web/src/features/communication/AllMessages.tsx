@@ -184,15 +184,15 @@ export default function AllMessages() {
             the rounded cards under it. Rounded here, where the grid is. */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 [&>*]:overflow-hidden [&>*]:rounded-[14px]">
           <Stat label="Parent → teacher waiting" value={counts?.parent_teacher ?? '–'} icon={MessageSquare}
-            active={channel === 'parent_teacher'} onClick={tile('parent_teacher')} />
+            active={channel === 'parent_teacher'} onClick={tile('parent_teacher')} tint />
           <Stat label="Staff → parent unread" value={counts?.staff_parent ?? '–'} icon={Send}
-            active={channel === 'staff_parent'} onClick={tile('staff_parent')} />
+            active={channel === 'staff_parent'} onClick={tile('staff_parent')} tint />
           <Stat label="Concerns waiting" value={counts?.concerns ?? '–'} icon={ShieldAlert}
-            active={channel === 'concern'} onClick={tile('concern')} />
+            active={channel === 'concern'} onClick={tile('concern')} tint />
           <Stat label="Staff waiting" value={counts?.staff ?? '–'} icon={Users}
-            active={channel === 'staff'} onClick={tile('staff')} />
+            active={channel === 'staff'} onClick={tile('staff')} tint />
           <Stat label="Circulars awaiting ack" value={counts?.circulars ?? '–'} icon={Megaphone}
-            active={channel === 'circular'} onClick={tile('circular')} />
+            active={channel === 'circular'} onClick={tile('circular')} tint />
         </div>
         <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card px-4 py-3">
           <Field label="From">
