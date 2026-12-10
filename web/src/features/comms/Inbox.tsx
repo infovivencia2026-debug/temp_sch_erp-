@@ -919,11 +919,14 @@ function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; 
     if (idRef.current) toast.ok('Saved in Drafts')
     onClose()
   }
-  const discard = async () => {
-    if (idRef.current) await api.call('DELETE /comms/mail/drafts/{id}', { params: { id: idRef.current } }).catch(() => {})
-    qc.invalidateQueries({ queryKey: ['mail'] })
-    toast.ok('Draft discarded')
+  /* Closes at once; the stored draft is removed behind it. */
+  const discard = () => {
+    const id = idRef.current
+    dirty.current = false
+    idRef.current = undefined
     onClose()
+    toast.ok('Draft discarded')
+    if (id) void api.call('DELETE /comms/mail/drafts/{id}', { params: { id } }).catch(() => {}).finally(() => qc.invalidateQueries({ queryKey: ['mail'] }))
   }
   /* Android back closes Compose like the window's own close: kept as a draft. */
   const closeByBack = useOverlayHistory(true, () => void close())
