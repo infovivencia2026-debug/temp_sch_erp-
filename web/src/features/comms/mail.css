@@ -285,7 +285,7 @@ html.dark .gm .gm-row .draft-tag { color: #f28b82; }
   font-family: Roboto, Arial, sans-serif; font-size: 14px; color: var(--gm-text);
 }
 .gm .gm-cwin.min { height: 40px; width: 280px; }
-.gm .gm-cwin.full { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(1100px, calc(100vw - 160px)); height: min(820px, calc(100dvh - 80px)); border-radius: 8px; z-index: 67; }
+.gm .gm-cwin.full { inset: 0; margin: auto; width: min(1100px, calc(100vw - 160px)); height: min(820px, calc(100dvh - 80px)); border-radius: 8px; z-index: 67; }
 .gm .gm-cscrim { position: fixed; inset: 0; z-index: 66; background: rgba(0, 0, 0, .5); border: 0; }
 .gm .gm-cwin-bar { height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 15px; background: #404040; color: #fff; font-size: 14px; font-weight: 500; }
 .gm .gm-cwin.min .gm-cwin-bar { cursor: pointer; }
