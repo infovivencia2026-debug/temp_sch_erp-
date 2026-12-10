@@ -148,7 +148,7 @@ export function SearchBox({
         /* On a touch screen the magnifier grows to its 44px floor, which
            moves its glyph right onto the first letter of the placeholder;
            the text steps over by the same amount. */
-        srLabel={placeholder} className="pl-9 [@media(pointer:coarse)]:pl-12" />
+        srLabel={placeholder} className="pl-9 max-sm:pl-12 [@media(pointer:coarse)]:pl-12" />
     </div>
   )
 }
