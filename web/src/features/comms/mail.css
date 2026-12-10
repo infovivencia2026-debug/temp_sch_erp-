@@ -178,6 +178,8 @@ html.dark .gm .gm-avatar { color: #062e6f; }
 .gm .gm-row.phone { align-items: flex-start; padding: 10px 8px 10px 16px; gap: 12px; }
 .gm .gm-row.phone .open { flex-direction: column; align-items: stretch; gap: 2px; min-height: 0; }
 .gm .gm-row.phone .line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.gm .gm-row.phone .line:has(> .gm-sym) { align-items: center; }
+.gm .gm-row.phone .line .gm-sym { font-size: 18px; line-height: 1; }
 .gm .gm-row.phone .sender { width: auto; flex: 1; font-size: 16px; }
 .gm .gm-row.phone .subject { max-width: none; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm .gm-row.phone .snippet { font-size: 14px; white-space: nowrap; }

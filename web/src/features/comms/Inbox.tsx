@@ -23,6 +23,9 @@ import { createPortal } from 'react-dom'
 
 /* Mail's own look (owner, 2026-12-09): Gmail's type and icons, in Mail only.
    Material Symbols Outlined (Apache 2.0) and Roboto, bundled. */
+/* Older mail stored CSS from a text part as its snippet; hide it in the list. */
+const cleanSnippet = (s: string | null | undefined) => (s ?? '').replace(/[^\s{}][^{}\n]*\{[^{}]*\}/g, ' ').replace(/\s+/g, ' ').trim()
+
 function Sym({ name, fill = false, className }: { name: string; fill?: boolean; className?: string }) {
   return <span aria-hidden className={cn('gm-sym', className)} style={{ fontVariationSettings: `'FILL' ${fill ? 1 : 0}` }}>{name}</span>
 }
@@ -272,6 +275,8 @@ export default function Inbox() {
     const t = e.target as HTMLElement
     if (e.ctrlKey || e.metaKey || e.altKey || draft || settings || newLabel || original !== null) return
     if (t.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return
+    /* An open menu owns Esc and the arrow keys: Esc closes the menu, not the mail. */
+    if (e.defaultPrevented || document.querySelector('[role="listbox"], [role="menu"]')) return
     const m = msg.data
     const i = items.findIndex((x) => x.id === openId)
     const go = (k: number) => { const n = items[Math.min(items.length - 1, Math.max(0, i + k))]; if (n) void open(n) }
@@ -518,7 +523,7 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
             <button type="button" className="open" onClick={() => onOpen(m)} aria-current={m.id === openId}>
               <span className="line"><span className="sender truncate">{name}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span><span className="date">{when}</span></span>
               <span className="subject">{m.subject || '(no subject)'}</span>
-              <span className="line"><span className="snippet flex-1 truncate">{m.snippet}</span>{m.has_attachments && <Sym name="attach_file" className="gm-sub" />}</span>
+              <span className="line"><span className="snippet flex-1 truncate">{cleanSnippet(m.snippet)}</span>{m.has_attachments && <Sym name="attach_file" className="gm-sub" />}</span>
             </button>
             {star}
           </li>
@@ -535,7 +540,7 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
                 {m.important && <Sym name="label_important" fill className="text-[#f4b400]" />}
                 {chips}
                 <span className="subject">{m.subject || '(no subject)'}</span>
-                <span className="snippet">- {m.snippet}</span>
+                <span className="snippet">- {cleanSnippet(m.snippet)}</span>
               </span>
               {m.has_attachments && <Sym name="attach_file" className="gm-sub" />}
             </button>
@@ -1043,7 +1048,7 @@ function Filters({ labels }: { labels: MailLabel[] }) {
       <div className="space-y-3 rounded-xl border p-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="From has"><Input value={f.from_has} onChange={(v) => setF({ ...f, from_has: v })} placeholder="name or address" /></Field>
-          <Field label="Subject has"><Input value={f.subject_has} onChange={(v) => setF({ ...f, subject_has: v })} /></Field>
+          <Field label="Subject has"><Input value={f.subject_has} onChange={(v) => setF({ ...f, subject_has: v })} placeholder="word or phrase" /></Field>
         </div>
         {labels.length > 0 && (
           <Field label="Add label">

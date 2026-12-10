@@ -71,7 +71,8 @@ export function htmlToText(html: string): string {
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*/g, '\n\n').trim()
 }
 
-export const snippetOf = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 160)
+/** CSS that leaked into a text part (`p { margin: 0 }`, `*{box-sizing:...}`) is dropped from the snippet. */
+export const snippetOf = (text: string) => text.replace(/[^\s{}][^{}\n]*\{[^{}]*\}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
 
 /** "<a@b>" -> "a@b"; Message-IDs are kept bare. */
 const bareId = (v: string | undefined | null) => (v ?? '').trim().replace(/^<|>$/g, '') || null
