@@ -76,7 +76,9 @@ function serviceWorker(): Plugin {
           '__ALL_ASSETS__',
           JSON.stringify(
             Object.keys(bundle)
-              .filter((f) => /^assets\/.+\.(?:js|css)$/.test(f) && !/maplibre/.test(f))
+              .filter((f) => (/^assets\/.+\.(?:js|css)$/.test(f) && !/maplibre/.test(f))
+                // Mail's fonts (owner, 2026-12-10): icons and Roboto from the device on every open.
+                || /^assets\/(?:material-symbols-outlined-mail|roboto-latin-(?:400|500|700)-normal)-.+\.woff2$/.test(f))
               .map((f) => '/' + f)
               .filter((f) => !assets.includes(f)),
           ),
