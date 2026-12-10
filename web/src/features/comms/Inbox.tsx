@@ -121,6 +121,9 @@ export default function Inbox() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<Draft | null>(null)
   const [addr, setAddr] = useState('')
+  // Which page of 50 the list shows; a new folder, address or search starts again at the newest.
+  const [pageAt, setPageAt] = useState(0)
+  useEffect(() => { setPageAt(0) }, [view, addr, dq])
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [drawer, setDrawer] = useState(false)
   const [settings, setSettings] = useState(false)
@@ -164,7 +167,7 @@ export default function Inbox() {
   const boxParam = addr || (box.data?.aliases?.length ? box.data.address ?? undefined : undefined)
   const query = {
     folder: isLabel ? undefined : (view as MailView), label: isLabel ? view.slice(6) : undefined,
-    box: boxParam, q: dq || undefined, threads: threaded || undefined, limit: 50,
+    box: boxParam, q: dq || undefined, threads: threaded || undefined, limit: 50, offset: pageAt || undefined,
   }
   const page = useQuery({ queryKey: ['mail', 'list', query], queryFn: () => api.call('GET /comms/mail', { query }), enabled: !!box.data?.address })
   const msg = useQuery({
@@ -400,7 +403,13 @@ export default function Inbox() {
           {phone ? tool('Mark all as read', 'done_all', () => readAll.mutate(), readAll.isPending) : (
             <button type="button" className="gm-tbtn" data-tip="Mark every message here as read" onClick={() => readAll.mutate()} disabled={readAll.isPending}><Sym name="done_all" />Mark all as read</button>
           )}
-          <span className="meta">{page.data ? (page.data.total ? `1–${page.data.items.length} of ${page.data.total}` : `0 in ${viewName}`) : ''}</span>
+          <span className="meta">{page.data ? (page.data.total ? `${pageAt + 1}–${pageAt + page.data.items.length} of ${page.data.total}` : `0 in ${viewName}`) : ''}</span>
+          {!!page.data?.total && page.data.total > 50 && (
+            <span className="flex items-center">
+              <button type="button" className="gm-icon-btn" data-tip="Newer" aria-label="Newer" disabled={pageAt === 0} onClick={() => setPageAt(Math.max(0, pageAt - 50))}><Sym name="chevron_left" /></button>
+              <button type="button" className="gm-icon-btn" data-tip="Older" aria-label="Older" disabled={pageAt + 50 >= page.data.total} onClick={() => setPageAt(pageAt + 50)}><Sym name="chevron_right" /></button>
+            </span>
+          )}
         </>
       )}
     </div>
@@ -559,9 +568,6 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
           </li>
         )
       })}
-      {page.total > page.items.length && (
-        <li className="gm-empty text-[12px]">Showing the newest {page.items.length} of {page.total}. Search to find older mail.</li>
-      )}
     </ul>
   )
 }
