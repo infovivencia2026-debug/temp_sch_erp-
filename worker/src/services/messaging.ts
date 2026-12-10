@@ -1088,7 +1088,10 @@ export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<voi
       .all<{ user_id: string; token: string }>()).results
     for (const t of ts) tokens.set(t.user_id, [...(tokens.get(t.user_id) ?? []), t.token])
   }
-  const base = s(env.PUBLIC_BASE_URL).replace(/\/+$/, '')
+  /* The school's own address first: the app only follows links into its own
+     portal, so a link on a shared or empty base opened nothing on tap. */
+  const school = inst ? await institutionById(env, inst).catch(() => null) : null
+  const base = school?.custom_domain ? `https://${school.custom_domain}` : s(env.PUBLIC_BASE_URL).replace(/\/+$/, '')
   const dead: string[] = []
   const unreached: string[] = []
   for (const r of rows) {
