@@ -205,3 +205,31 @@
 .hx-glow .bars,.hx-glow .split{min-height:48px;gap:4px;margin-top:10px}
 .hx-glow .axis{gap:4px;font-size:9.5px}
 }
+
+/* STATS CARDS IN COLOUR (owner, 2026-12-10): two colours blended corner to
+   corner, white text and white bars; plain white dots on the 30-day line. */
+.hx-stats .hx-panel,.hx-trendglow{--a:251 146 60;--b:236 72 153;position:relative;overflow:hidden;isolation:isolate;border:0;border-radius:28px!important;clip-path:inset(0 round 28px);color:#fff;
+  background:
+    radial-gradient(75% 70% at 90% 0%,rgb(var(--b) / .85),transparent 75%),
+    radial-gradient(80% 75% at 0% 100%,rgb(var(--a) / .85),transparent 75%),
+    linear-gradient(135deg,rgb(var(--a) / .8),rgb(var(--b) / .8));
+  box-shadow:0 26px 60px -30px rgb(var(--b) / .55),inset 0 0 60px rgba(255,255,255,.22)}
+.hx-stats .hx-panel::before,.hx-trendglow::before{content:"";position:absolute;z-index:-1;width:60%;aspect-ratio:1;right:-15%;top:-25%;border-radius:50%;background:rgba(255,255,255,.35);filter:blur(50px)}
+.hx-stats .hx-panel::after,.hx-trendglow::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.2),transparent 28%);pointer-events:none}
+.hx-stats .hx-panel:nth-child(1){--a:249 115 22;--b:236 72 153}
+.hx-stats .hx-panel:nth-child(2){--a:16 185 129;--b:6 182 212}
+.hx-stats .hx-panel:nth-child(3){--a:99 102 241;--b:168 85 247}
+.hx-trendglow{--a:59 130 246;--b:34 211 238}
+.hx-stats .hx-panel *,.hx-trendglow *{color:#fff!important}
+.hx-stats .hx-bars{border-bottom-color:rgba(255,255,255,.3)}
+.hx-stats .hx-bars .c i{background:rgba(255,255,255,.38)!important;border-radius:10px 10px 4px 4px;max-width:30px;backdrop-filter:blur(6px)}
+.hx-stats .hx-bars .c:last-child i{background:#fff!important;box-shadow:0 0 22px rgba(255,255,255,.8)}
+.hx-stats .hx-hb .t{background:rgba(255,255,255,.22);height:8px}.hx-stats .hx-hb .t i{background:#fff;box-shadow:0 0 10px rgba(255,255,255,.7)}
+.hx-stats .hx-tbl td{border-bottom-color:rgba(255,255,255,.25)}
+.hx-stats .hx-tbl .sh{opacity:.8}
+.hx-trendglow svg path[fill]:not([fill="none"]){fill:rgba(255,255,255,.16)}
+.hx-trendglow svg path[stroke]{stroke:#fff;filter:none}
+.hx-trendglow svg line{stroke:rgba(255,255,255,.3)}
+.hx-trendglow svg text{fill:rgba(255,255,255,.9)}
+.hx-trendglow svg circle{r:3.5px;fill:#fff;stroke:none;filter:none}
+.hx-trendglow .hx-legend i{background:#fff!important}
