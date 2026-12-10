@@ -453,9 +453,9 @@ export function registerInbox(r: Router): void {
     }
     let draft: MailDraft | null = null
     if (row.folder === 'drafts' || row.folder === 'scheduled') {
-      let meta: { cc?: string[]; reply_to_id?: string | null; forward_of?: string | null; from?: string | null; html?: string | null } = {}
+      let meta: { cc?: string[]; bcc?: string[]; reply_to_id?: string | null; forward_of?: string | null; from?: string | null; html?: string | null } = {}
       try { meta = JSON.parse(row.draft_meta ?? '{}') } catch { meta = {} }
-      draft = { to: people(row.to_list).map((p) => p.address), cc: meta.cc ?? [], subject: row.subject, text: row.text_body, html: meta.html ?? null,
+      draft = { to: people(row.to_list).map((p) => p.address), cc: meta.cc ?? [], bcc: meta.bcc ?? [], subject: row.subject, text: row.text_body, html: meta.html ?? null,
         reply_to_id: meta.reply_to_id ?? null, forward_of: meta.forward_of ?? null, from: meta.from ?? null }
     }
     let delivered_to: string | null = null
@@ -598,7 +598,8 @@ export function registerInbox(r: Router): void {
     const user = owner(c)
     const b = await readJSON<Partial<MailSendInput>>(c.req)
     const to = recipients(b.to, 'To'), cc = recipients(b.cc, 'Cc').filter((a) => !to.includes(a))
-    checkRecipients(to, cc)
+    const bcc = recipients(b.bcc, 'Bcc').filter((a) => !to.includes(a) && !cc.includes(a))
+    checkRecipients(to, cc, bcc)
     const subject = String(b.subject ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 998)
     const text = String(b.text ?? '')
     if (!subject && !text.trim()) throw badRequest('write a subject or a message')
@@ -626,7 +627,7 @@ export function registerInbox(r: Router): void {
         if (!(await c.db.prepare('SELECT 1 AS x FROM mail_messages WHERE id = ? AND user_id = ?').bind(String(b.forward_of), user).first())) throw notFound('the message being forwarded was not found')
         fwd = await storedFiles(c.env, c.db, user, String(b.forward_of))
       }
-      const id = await saveDraft(c, user, { to, cc, subject, text, html, reply_to_id: b.reply_to_id ?? null, forward_of: null, from: b.from ?? null },
+      const id = await saveDraft(c, user, { to, cc, bcc, subject, text, html, reply_to_id: b.reply_to_id ?? null, forward_of: null, from: b.from ?? null },
         draftId, [...fwd, ...files])
       await c.db.prepare(`UPDATE mail_messages SET folder = 'scheduled', scheduled_at = ?, send_status = NULL, send_error = NULL WHERE id = ? AND user_id = ?`)
         .bind(new Date(t).toISOString(), id, user).run()
@@ -634,7 +635,7 @@ export function registerInbox(r: Router): void {
     }
 
     const id = await sendAndStore(c.env, c.db, inst, user, c.id.fullName, {
-      to, cc, subject, text, html, from: b.from ?? null, reply_to_id: b.reply_to_id ? String(b.reply_to_id) : null,
+      to, cc, bcc, subject, text, html, from: b.from ?? null, reply_to_id: b.reply_to_id ? String(b.reply_to_id) : null,
       forward_of: b.forward_of ? String(b.forward_of) : null, files,
     })
     if (draftId) {
@@ -706,8 +707,14 @@ async function saveDraft(c: Ctx, user: string, b: Partial<MailDraft>, id: string
   const cc = (Array.isArray(b.cc) ? b.cc : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, MAX_RECIPIENTS)
   const subject = String(b.subject ?? '').replace(/[\r\n]+/g, ' ').slice(0, 998)
   const text = String(b.text ?? '').slice(0, MAX_TEXT)
-  const meta = JSON.stringify({ cc, reply_to_id: b.reply_to_id ?? null, forward_of: b.forward_of ?? null, from: b.from ?? null,
+  const bcc = (Array.isArray(b.bcc) ? b.bcc : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, MAX_RECIPIENTS)
+  const meta = JSON.stringify({ cc, bcc, reply_to_id: b.reply_to_id ?? null, forward_of: b.forward_of ?? null, from: b.from ?? null,
     html: typeof b.html === 'string' && b.html ? b.html.slice(0, 400_000) : null })
+  /* Like Gmail: a draft with nothing in it is not kept. An existing one that was emptied is removed. */
+  if (!to.length && !cc.length && !bcc.length && !subject.trim() && !text.trim() && !files.length) {
+    if (id) await removeMessage(c, user, id).catch(() => {})
+    return ''
+  }
   const box = await c.db.prepare('SELECT address FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string }>()
   const from = String(b.from || box?.address || '').toLowerCase()
   const at = new Date().toISOString()

@@ -72,6 +72,8 @@ export interface PersonalMail {
   fromName: string
   to: string[]
   cc: string[]
+  /** Hidden recipients: delivered to, never named in a header. */
+  bcc?: string[]
   /** Message-ID, In-Reply-To, References. */
   headers: Record<string, string>
   /** The same message with formatting, sent beside the text. */
@@ -137,6 +139,7 @@ function resendProvider(apiKey: string, from: string, fromName: string): Provide
         to: m.mail ? m.mail.to : [m.to], subject: m.subject.replace(/[\r\n]/g, ' '), text: m.body,
       }
       if (m.mail?.cc.length) body.cc = m.mail.cc
+      if (m.mail?.bcc?.length) body.bcc = m.mail.bcc
       if (m.mail?.html) body.html = m.mail.html
       if (m.mail && Object.keys(m.mail.headers).length) body.headers = m.mail.headers
       if (m.attachments?.length) body.attachments = m.attachments.map((a) => ({ filename: a.filename, content: b64(a.data), content_type: a.content_type || 'application/octet-stream' }))

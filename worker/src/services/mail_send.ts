@@ -20,7 +20,7 @@ export const MAX_SEND_BYTES = 15 * 1024 * 1024
 export interface OutFile { filename: string; content_type: string; data: Uint8Array }
 
 export interface Outgoing {
-  to: string[]; cc: string[]; subject: string; text: string; html: string | null
+  to: string[]; cc: string[]; bcc?: string[]; subject: string; text: string; html: string | null
   from?: string | null; reply_to_id?: string | null; forward_of?: string | null
   files: OutFile[]
 }
@@ -30,7 +30,7 @@ interface ParentRow { message_id: string | null; references_list: string | null;
 /* Formatting a person writes in Mail: bold, italic, underline, links, lists
    and line breaks only. Every other tag goes, every attribute but a link's
    http(s)/mailto href goes. */
-const KEEP = new Set(['b', 'strong', 'i', 'em', 'u', 'a', 'br', 'p', 'div', 'ul', 'ol', 'li', 'blockquote'])
+const KEEP = new Set(['b', 'strong', 'i', 'em', 'u', 'a', 'br', 'p', 'div', 'ul', 'ol', 'li', 'blockquote', 'font'])
 export function cleanHtml(html: string): string {
   return html
     .replace(/<(script|style|iframe|object|embed|template)[\s\S]*?<\/\1\s*>/gi, '')
@@ -43,6 +43,19 @@ export function cleanHtml(html: string): string {
         const href = /href\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs)
         const v = (href?.[2] ?? href?.[3] ?? href?.[4] ?? '').trim()
         return /^(https?:|mailto:)/i.test(v) ? `<a href="${v.replace(/"/g, '&quot;')}">` : '<a>'
+      }
+      if (t === 'font') {
+        // Font, size and colour from the formatting row, each from a fixed set.
+        const v = (n: string) => { const x = new RegExp(`${n}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(attrs); return (x?.[2] ?? x?.[3] ?? x?.[4] ?? '').trim() }
+        const out: string[] = []
+        const face = v('face').toLowerCase(); if (['sans-serif', 'serif', 'monospace'].includes(face)) out.push(`face="${face}"`)
+        const size = v('size'); if (/^[1-7]$/.test(size)) out.push(`size="${size}"`)
+        const color = v('color'); if (/^#[0-9a-f]{3,8}$/i.test(color)) out.push(`color="${color}"`)
+        return out.length ? `<font ${out.join(' ')}>` : '<font>'
+      }
+      if (t === 'div' || t === 'p') {
+        const al = /text-align\s*:\s*(left|center|right|justify)/i.exec(attrs)?.[1]?.toLowerCase()
+        return al ? `<${t} style="text-align:${al}">` : `<${t}>`
       }
       return t === 'br' ? '<br>' : `<${t}>`
     })
@@ -61,10 +74,10 @@ async function sender(db: D1Database, user: string, want?: string | null): Promi
   return w
 }
 
-export function checkRecipients(to: string[], cc: string[]) {
-  for (const a of [...to, ...cc]) if (!isAddress(a)) throw badRequest(`${a} is not an email address`)
+export function checkRecipients(to: string[], cc: string[], bcc: string[] = []) {
+  for (const a of [...to, ...cc, ...bcc]) if (!isAddress(a)) throw badRequest(`${a} is not an email address`)
   if (!to.length) throw badRequest('add at least one address in To')
-  if (to.length + cc.length > MAX_RECIPIENTS) throw badRequest(`at most ${MAX_RECIPIENTS} recipients in one message`)
+  if (to.length + cc.length + bcc.length > MAX_RECIPIENTS) throw badRequest(`at most ${MAX_RECIPIENTS} recipients in one message`)
 }
 
 /** The files of a stored message, read back from R2 (forward, scheduled send). */
@@ -81,7 +94,7 @@ export async function storedFiles(env: Env, db: D1Database, user: string, messag
 
 /** Sends one message as the person. Returns what the stored copy needs. */
 export async function transmit(env: Env, db: D1Database, inst: string, user: string, fromName: string, o: Outgoing) {
-  checkRecipients(o.to, o.cc)
+  checkRecipients(o.to, o.cc, o.bcc ?? [])
   const fromAddress = await sender(db, user, o.from)
   let parent: ParentRow | null = null
   if (o.reply_to_id) {
@@ -107,7 +120,7 @@ export async function transmit(env: Env, db: D1Database, inst: string, user: str
   const html = o.html ? cleanHtml(o.html) : null
   const atts: Attachment[] = files.map((f) => ({ filename: f.filename, content_type: f.content_type, data: f.data }))
   const out = { to: o.to[0], subject: o.subject, body: o.text, dlt: '', attachments: atts,
-    mail: { from: fromAddress, fromName, to: o.to, cc: o.cc, headers, ...(html ? { html } : {}) } }
+    mail: { from: fromAddress, fromName, to: o.to, cc: o.cc, bcc: o.bcc ?? [], headers, ...(html ? { html } : {}) } }
   try {
     const [server, password] = await Promise.all([mailServer(db), mailboxPassword(env, db, user)])
     const box = await db.prepare('SELECT address FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string }>()
@@ -154,7 +167,7 @@ export async function sendAndStore(env: Env, db: D1Database, inst: string, user:
         f.count ? 1 : 0, at, at, at),
     ...f.rows,
   ])
-  await selfCopy(db, user, id, [...o.to, ...(o.cc ?? [])])
+  await selfCopy(db, user, id, [...o.to, ...(o.cc ?? []), ...(o.bcc ?? [])])
   return id
 }
 
@@ -184,7 +197,7 @@ export async function selfCopy(db: D1Database, user: string, sentId: string, rec
 /* SCHEDULED SEND. A message in folder 'scheduled' whose time has come is
    sent and moves to Sent in place, keeping its files. A failure goes back to
    Drafts with the reason, so it is never lost and never sent twice. */
-interface DraftMeta { cc?: string[]; reply_to_id?: string | null; forward_of?: string | null; from?: string | null; html?: string | null; to?: string[] }
+interface DraftMeta { cc?: string[]; bcc?: string[]; reply_to_id?: string | null; forward_of?: string | null; from?: string | null; html?: string | null; to?: string[] }
 
 export async function sendDueScheduled(env: Env, db: D1Database, inst: string): Promise<number> {
   const now = new Date().toISOString()
@@ -203,7 +216,7 @@ export async function sendDueScheduled(env: Env, db: D1Database, inst: string): 
     try {
       const files = await storedFiles(env, db, r.user_id, r.id)
       const t = await transmit(env, db, inst, r.user_id, r.full_name, {
-        to, cc: meta.cc ?? [], subject: r.subject, text: r.text_body, html: meta.html ?? null,
+        to, cc: meta.cc ?? [], bcc: meta.bcc ?? [], subject: r.subject, text: r.text_body, html: meta.html ?? null,
         from: meta.from, reply_to_id: meta.reply_to_id, forward_of: null, files,
       })
       const at = new Date().toISOString()
@@ -211,7 +224,7 @@ export async function sendDueScheduled(env: Env, db: D1Database, inst: string): 
           thread_key = ?, html_body = ?, send_status = 'sent', scheduled_at = NULL, draft_meta = NULL, received_at = ?, read_at = ? WHERE id = ?`)
         .bind(t.fromAddress, t.messageId, t.parent?.message_id ?? null, t.refs.length ? t.refs.join(' ') : null,
           t.parent?.thread_key ?? t.parent?.message_id ?? t.messageId, t.html, at, at, r.id).run()
-      await selfCopy(db, r.user_id, r.id, [...to, ...(meta.cc ?? [])])
+      await selfCopy(db, r.user_id, r.id, [...to, ...(meta.cc ?? []), ...(meta.bcc ?? [])])
       sent++
     } catch (e) {
       await db.prepare(`UPDATE mail_messages SET folder = 'drafts', send_status = 'failed', send_error = ?, scheduled_at = NULL WHERE id = ?`)

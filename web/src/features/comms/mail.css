@@ -263,3 +263,88 @@ html.dark .gm .gm-row .snippet { color: #9aa0a6; }
 .gm .gm-label-row { display: flex; align-items: center; gap: 2px; }
 .gm .gm-label-row > .gm-nav-item { flex: 1; min-width: 0; }
 .gm .gm-label-row > :last-child { flex-shrink: 0; opacity: .7; }
+
+/* Rows never move: the app-wide press scale shifted a wide row's text. Every
+   row state keeps the same box; state shows in background and shadow only. */
+.gm .gm-row, .gm .gm-row .open, .gm .gm-row .open:active, .gm .gm-row:active { transform: none !important; }
+.gm .gm-row .open:focus-visible { outline: 2px solid var(--gm-accent, #0b57d0); outline-offset: -2px; }
+.gm .gm-row .draft-tag { color: #d93025; font-weight: 400; }
+html.dark .gm .gm-row .draft-tag { color: #f28b82; }
+
+/* ---------- Compose, desktop: Gmail's floating window ---------- */
+.gm .gm-cwin {
+  position: fixed; right: 24px; bottom: 0; z-index: 66; width: min(540px, calc(100vw - 48px)); height: min(600px, calc(100dvh - 72px));
+  display: flex; flex-direction: column; background: var(--gm-surface); border-radius: 8px 8px 0 0; overflow: hidden;
+  box-shadow: 0 8px 10px 1px rgba(0, 0, 0, .14), 0 3px 14px 2px rgba(0, 0, 0, .12), 0 5px 5px -3px rgba(0, 0, 0, .2);
+  font-family: Roboto, Arial, sans-serif; font-size: 14px; color: var(--gm-text);
+}
+.gm .gm-cwin.min { height: 40px; width: 280px; }
+.gm .gm-cwin.full { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(1100px, calc(100vw - 160px)); height: min(820px, calc(100dvh - 80px)); border-radius: 8px; z-index: 67; }
+.gm .gm-cscrim { position: fixed; inset: 0; z-index: 66; background: rgba(0, 0, 0, .5); border: 0; }
+.gm .gm-cwin-bar { height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 15px; background: #404040; color: #fff; font-size: 14px; font-weight: 500; }
+.gm .gm-cwin.min .gm-cwin-bar { cursor: pointer; }
+.gm .gm-cwin-bar button { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: #fff; cursor: pointer; }
+.gm .gm-cwin-bar button .gm-sym { font-size: 18px; }
+@media (hover: hover) { .gm .gm-cwin-bar button:hover { background: rgba(255, 255, 255, .16); } }
+.gm .gm-cscroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 16px; }
+.gm .gm-cfrom { padding: 10px 0 6px; border-bottom: 1px solid var(--gm-line); color: var(--gm-text2); font-size: 13px; }
+.gm .gm-cfrom b { font-weight: 500; color: var(--gm-text); }
+.gm .gm-cline { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--gm-line); }
+.gm .gm-cline-label { color: var(--gm-text2); min-width: 0; flex-shrink: 0; }
+.gm input.gm-cline-input, .gm .gm-cline-input {
+  flex: 1; min-width: 0; height: 38px; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important;
+  padding: 0 !important; font: inherit; font-size: 14px; color: var(--gm-text); border-radius: 0 !important; backdrop-filter: none !important;
+}
+.gm span.gm-cline-input { display: flex; align-items: center; }
+.gm .gm-cline-links { display: inline-flex; gap: 10px; flex-shrink: 0; }
+.gm .gm-cline-links button { border: 0; background: transparent; padding: 4px 0; color: var(--gm-text2); font: inherit; font-size: 14px; cursor: pointer; }
+@media (hover: hover) { .gm .gm-cline-links button:hover { text-decoration: underline; color: var(--gm-text); } }
+.gm .gm-suggest { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; background: var(--gm-surface); border-radius: 8px; padding: 6px 0;
+  box-shadow: 0 4px 8px 3px rgba(60, 64, 67, .15), 0 1px 3px rgba(60, 64, 67, .3); }
+.gm .gm-suggest button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px 16px; border: 0; background: transparent; font: inherit; color: var(--gm-text); text-align: left; cursor: pointer; }
+@media (hover: hover) { .gm .gm-suggest button:hover { background: var(--gm-hover); } }
+.gm .gm-suggest b { font-weight: 500; }
+.gm .gm-cbody { flex: 1; min-height: 160px; padding: 12px 0; outline: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.5; color: var(--gm-text); word-break: break-word; }
+.gm .gm-cbody a { color: #0b57d0; text-decoration: underline; }
+.gm .gm-cbody blockquote { margin: 0 0 0 .8ex; border-left: 1px solid #ccc; padding-left: 1ex; }
+.gm .gm-cbody ul, .gm .gm-cbody ol { padding-left: 24px; margin: 4px 0; }
+.gm .gm-cbody ul { list-style: disc; } .gm .gm-cbody ol { list-style: decimal; }
+.gm .gm-cnote { font-size: 12.5px; color: var(--gm-text2); padding: 4px 0; }
+.gm .gm-cnote.err { color: #d93025; }
+.gm .gm-cfiles { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gm .gm-cfiles li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 10px; border-radius: 4px; background: var(--gm-hover); font-size: 13px; }
+.gm .gm-cfiles li .gm-sym { font-size: 18px; }
+.gm .gm-cfoot { flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 12px 16px 14px; }
+.gm .gm-send { display: inline-flex; height: 36px; margin-right: 10px; border-radius: 18px; background: #0b57d0; color: #fff; overflow: hidden; }
+.gm .gm-send .main { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 500; padding: 0 16px 0 24px; cursor: pointer; }
+.gm .gm-send .caret { display: inline-flex; align-items: center; height: 36px; padding: 0 8px 0 6px; border-left: 1px solid rgba(255, 255, 255, .35); cursor: pointer; }
+.gm .gm-send.off { opacity: .5; }
+.gm .gm-send.off .caret { pointer-events: none; }
+@media (hover: hover) { .gm .gm-send:not(.off) .main:hover, .gm .gm-send:not(.off) .caret:hover { background: rgba(255, 255, 255, .12); } }
+.gm .gm-fbtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--gm-text2); cursor: pointer; flex-shrink: 0; }
+.gm .gm-fbtn .gm-sym { font-size: 20px; }
+.gm .gm-fbtn.wide { width: auto; padding: 0 2px 0 6px; }
+.gm .gm-fbtn .caret { font-size: 18px; margin-left: -2px; }
+.gm .gm-fbtn.on { background: rgba(11, 87, 208, .12); color: var(--gm-text); }
+@media (hover: hover) { .gm .gm-fbtn:hover { background: rgba(68, 71, 70, .08); color: var(--gm-text); } }
+.gm .gm-fmt { flex-shrink: 0; display: flex; align-items: center; gap: 1px; flex-wrap: wrap; margin: 0 16px; padding: 2px 4px; border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, .3), 0 1px 3px 1px rgba(60, 64, 67, .15); background: var(--gm-surface); }
+.gm .gm-fmt .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--gm-line); }
+.gm .gm-linkbar { flex-shrink: 0; display: flex; align-items: center; gap: 8px; margin: 0 16px 6px; padding: 4px 8px; border-radius: 4px; background: var(--gm-hover); }
+.gm .gm-linkbar input { flex: 1; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; font: inherit; color: var(--gm-text); }
+html.dark .gm .gm-cwin-bar { background: #1f1f1f; }
+html.dark .gm .gm-send { background: #a8c7fa; color: #062e6f; }
+
+/* ---------- Compose, phone: full screen like the Gmail app ---------- */
+.gm.gm-cphone { position: fixed; inset: 0; z-index: 66; display: flex; flex-direction: column; background: var(--gm-surface); font-family: Roboto, Arial, sans-serif; color: var(--gm-text); padding-bottom: env(safe-area-inset-bottom); }
+.gm.gm-cphone .gm-cphone-bar { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 4px; padding-top: env(safe-area-inset-top); }
+.gm.gm-cphone .gm-icon-btn { width: 48px; height: 48px; }
+.gm.gm-cphone .gm-send-icon { color: #0b57d0; }
+.gm.gm-cphone .gm-send-icon:disabled { color: var(--gm-muted); }
+html.dark .gm.gm-cphone .gm-send-icon { color: #a8c7fa; }
+.gm.gm-cphone .gm-cline { min-height: 52px; }
+.gm.gm-cphone .gm-cline-input, .gm.gm-cphone .gm-cline-label, .gm.gm-cphone .gm-cline-links button { font-size: 16px; }
+.gm.gm-cphone .gm-cline-input { height: 50px; }
+.gm.gm-cphone .gm-cbody { font-size: 16px; }
+.gm.gm-cphone .gm-fmt { margin: 0 8px 8px; overflow-x: auto; flex-wrap: nowrap; }
+.gm.gm-cphone .gm-fbtn { width: 40px; height: 40px; }

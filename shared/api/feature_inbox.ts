@@ -53,7 +53,7 @@ export interface MailMessage extends MailSummary {
 export interface MailMessageBrief { id: string; folder: MailFolder; from: MailPerson; to: MailPerson[]; received_at: string; text: string; html: string | null; attachments: MailAttachmentInfo[] }
 
 export interface MailDraft {
-  to: string[]; cc: string[]; subject: string; text: string; html: string | null
+  to: string[]; cc: string[]; bcc?: string[]; subject: string; text: string; html: string | null
   reply_to_id: string | null; forward_of: string | null; from: string | null
 }
 
@@ -99,6 +99,8 @@ export interface MailPage {
 export interface MailSendInput {
   to: string[]
   cc?: string[]
+  /** Hidden recipients. */
+  bcc?: string[]
   subject: string
   text: string
   /** The message being answered, from this mailbox. */

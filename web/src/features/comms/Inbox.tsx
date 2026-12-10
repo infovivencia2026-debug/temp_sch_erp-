@@ -85,7 +85,7 @@ const LATER = () => [
 ]
 
 interface Draft {
-  id?: string; to: string; cc: string; subject: string; html: string
+  id?: string; to: string; cc: string; bcc?: string; subject: string; html: string
   reply_to_id?: string; forward_of?: string; forward_files?: number
 }
 
@@ -261,7 +261,7 @@ export default function Inbox() {
       const m = await api.call('GET /comms/mail/{id}', { params: { id: s.id } })
       const d = m.draft
       setDraft({
-        id: m.id, to: (d?.to ?? m.to.map((p) => p.address)).join(', '), cc: (d?.cc ?? []).join(', '), subject: d?.subject ?? m.subject,
+        id: m.id, to: (d?.to ?? m.to.map((p) => p.address)).join(', '), cc: (d?.cc ?? []).join(', '), bcc: (d?.bcc ?? []).join(', '), subject: d?.subject ?? m.subject,
         html: d?.html ?? textToHtml(d?.text ?? m.text), reply_to_id: d?.reply_to_id ?? undefined, forward_of: d?.forward_of ?? undefined,
       })
       if (s.folder === 'scheduled') { toast.ok('Sending stopped. It is in Drafts.'); qc.invalidateQueries({ queryKey: ['mail'] }) }
@@ -483,7 +483,7 @@ export default function Inbox() {
           <div className="sheet">{rail}</div>
         </div>
       )}
-      {draft && <Compose draft={draft} from={here} onClose={() => setDraft(null)} onReopen={setDraft} />}
+      {draft && <Compose draft={draft} from={here} signature={settingsQ.data?.signature ?? ''} onClose={() => setDraft(null)} onReopen={setDraft} />}
       {settings && <MailSettingsDialog labels={labelList} onClose={() => setSettings(false)} />}
       {newLabel && <NewLabel onClose={() => setNewLabel(false)} />}
       {original !== null && (
@@ -508,7 +508,11 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
   return (
     <ul className="gm-list">
       {page.items.map((m) => {
-        const name = outgoing ? `To: ${m.to.map(who).join(', ') || '(nobody yet)'}` : who(m.from)
+        const isDraft = m.folder === 'drafts'
+        const toNames = m.to.map(who).join(', ')
+        const name = outgoing ? (toNames ? `To: ${toNames}` : isDraft ? 'Draft' : 'To: (no recipients)') : who(m.from)
+        /* Gmail: a draft's sender column says Draft in red, with whom it is to after it. */
+        const shown = isDraft ? <><span className="draft-tag">Draft</span>{toNames && <span className="gm-sub"> · {toNames}</span>}</> : name
         const read = m.read || outgoing
         const when = m.scheduled_at ? `Sends ${formatDateTime(m.scheduled_at)}` : ago(m.scheduled_at ?? m.received_at)
         const star = (
@@ -521,7 +525,7 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
           <li key={m.id} className={cn('gm-row phone', read && 'read')}>
             <span className="gm-avatar big">{initials(name.replace(/^To: /, ''))}</span>
             <button type="button" className="open" onClick={() => onOpen(m)} aria-current={m.id === openId}>
-              <span className="line"><span className="sender truncate">{name}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span><span className="date">{when}</span></span>
+              <span className="line"><span className="sender truncate">{shown}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span><span className="date">{when}</span></span>
               <span className="subject">{m.subject || '(no subject)'}</span>
               <span className="line"><span className="snippet flex-1 truncate">{cleanSnippet(m.snippet)}</span>{m.has_attachments && <Sym name="attach_file" className="gm-sub" />}</span>
             </button>
@@ -535,12 +539,12 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
               {star}
             </span>
             <button type="button" className="open" onClick={() => onOpen(m)} aria-current={m.id === openId}>
-              <span className="sender">{name}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span>
+              <span className="sender">{shown}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span>
               <span className="content">
                 {m.important && <Sym name="label_important" fill className="text-[#f4b400]" />}
                 {chips}
                 <span className="subject">{m.subject || '(no subject)'}</span>
-                <span className="snippet">- {cleanSnippet(m.snippet)}</span>
+                {cleanSnippet(m.snippet) && <span className="snippet">- {cleanSnippet(m.snippet)}</span>}
               </span>
               {m.has_attachments && <Sym name="attach_file" className="gm-sub" />}
             </button>
@@ -772,7 +776,9 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
 }
 
 /* Addresses typed or picked from people this mailbox has written with. */
-function Recipients({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+/* A recipient line like Gmail's: the label, a plain input, suggestions from
+   people already written to underneath. */
+function RecipientLine({ label, value, onChange, autoFocus, children }: { label: string; value: string; onChange: (v: string) => void; autoFocus?: boolean; children?: ReactNode }) {
   const last = value.split(/[,;]/).pop()?.trim() ?? ''
   const dl = useDeferredValue(last)
   const hits = useQuery({
@@ -788,29 +794,53 @@ function Recipients({ label, value, onChange }: { label: string; value: string; 
     onChange([...parts.map((x) => x.trim()).filter(Boolean), p.address].join(', ') + ', ')
   }
   return (
-    <Field label={label} hint={label === 'To' ? 'Separate addresses with commas.' : undefined}>
-      <Input value={value} onChange={onChange} autoComplete="off" />
+    <div className="gm-cline">
+      <label className="gm-cline-label">{label}</label>
+      <input className="gm-cline-input" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" autoFocus={autoFocus}
+        aria-label={label} type="text" inputMode="email" spellCheck={false} />
+      {children}
       {last.length >= 2 && list.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="gm-suggest">
           {list.map((p) => (
-            <button key={p.address} type="button" onClick={() => pick(p)} className="inline-flex min-h-9 max-w-full items-center rounded-full border px-3 text-[13px] hover:bg-muted">
-              <span className="truncate">{p.name ? `${p.name} <${p.address}>` : p.address}</span>
+            <button key={p.address} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)}>
+              <span className="gm-avatar">{initials(p.name || p.address)}</span>
+              <span className="min-w-0 truncate">{p.name ? <><b>{p.name}</b> {p.address}</> : p.address}</span>
             </button>
           ))}
         </div>
       )}
-    </Field>
+    </div>
   )
 }
 
-function Compose({ draft, from, onClose, onReopen }: { draft: Draft; from: string; onClose: () => void; onReopen: (d: Draft) => void }) {
+const FONTS = [{ value: 'sans-serif', label: 'Sans Serif' }, { value: 'serif', label: 'Serif' }, { value: 'monospace', label: 'Fixed width' }]
+const SIZES = [{ value: '1', label: 'Small' }, { value: '3', label: 'Normal' }, { value: '5', label: 'Large' }, { value: '6', label: 'Huge' }]
+const COLOURS = [
+  { value: '#000000', label: 'Black' }, { value: '#444746', label: 'Dark grey' }, { value: '#d93025', label: 'Red' }, { value: '#e37400', label: 'Orange' },
+  { value: '#188038', label: 'Green' }, { value: '#1a73e8', label: 'Blue' }, { value: '#9334e6', label: 'Purple' },
+]
+const ALIGN = [{ value: 'justifyLeft', label: 'Left' }, { value: 'justifyCenter', label: 'Centre' }, { value: 'justifyRight', label: 'Right' }]
+const EMOJI = ['😀', '😊', '🙂', '😉', '😍', '🙏', '👍', '👏', '🎉', '✅', '❤️', '📌', '📎', '📅', '⭐', '🌟', '💡', '📚', '✏️', '🏫']
+
+type WinMode = 'normal' | 'min' | 'full'
+
+function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; from: string; signature: string; onClose: () => void; onReopen: (d: Draft) => void }) {
   const qc = useQueryClient()
   const toast = useToast()
+  const phone = usePhone()
   const [d, setD] = useState(draft)
-  const set = (k: 'to' | 'cc' | 'subject') => (v: string) => setD((x) => ({ ...x, [k]: v }))
+  const set = (k: 'to' | 'cc' | 'bcc' | 'subject') => (v: string) => setD((x) => ({ ...x, [k]: v }))
+  const [showCc, setShowCc] = useState(!!draft.cc)
+  const [showBcc, setShowBcc] = useState(!!draft.bcc)
+  const [mode, setMode] = useState<WinMode>('normal')
+  const [fmtOn, setFmtOn] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [linkUrl, setLinkUrl] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
+  const imgRef = useRef<HTMLInputElement>(null)
   const ed = useRef<HTMLDivElement>(null)
+  const range = useRef<Range | null>(null)
   const idRef = useRef<string | undefined>(draft.id)
   const dirty = useRef(false)
   const [saved, setSaved] = useState<string | null>(null)
@@ -818,30 +848,54 @@ function Compose({ draft, from, onClose, onReopen }: { draft: Draft; from: strin
 
   useEffect(() => { if (ed.current) ed.current.innerHTML = draft.html }, [draft.html])
 
+  const bodyText = () => (ed.current?.innerText ?? '').replace(/\s+/g, ' ').trim()
+  const sigText = signature ? signature.replace(/\s+/g, ' ').trim() : ''
+  /* Nothing written: no recipient, subject or words beyond the signature. */
+  const empty = () => !d.to.trim() && !d.cc.trim() && !(d.bcc ?? '').trim() && !d.subject.trim() && !files.length
+    && (!bodyText() || bodyText() === `-- ${sigText}` || bodyText() === sigText)
+
   const snapshot = (): MailDraft => ({
-    to: addresses(d.to), cc: addresses(d.cc), subject: d.subject, text: ed.current?.innerText ?? '', html: ed.current?.innerHTML ?? '',
+    to: addresses(d.to), cc: addresses(d.cc), bcc: addresses(d.bcc ?? ''), subject: d.subject, text: ed.current?.innerText ?? '', html: ed.current?.innerHTML ?? '',
     reply_to_id: d.reply_to_id ?? null, forward_of: d.forward_of ?? null, from: from || null,
   })
   const save = useCallback(async () => {
     if (!dirty.current) return
     dirty.current = false
+    if (empty() && !idRef.current) return
     try {
       const r = await api.call('POST /comms/mail/drafts', { body: { ...snapshot(), id: idRef.current } })
-      idRef.current = r.id
-      setSaved(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
+      idRef.current = r.id || undefined
+      if (r.id) setSaved(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
       qc.invalidateQueries({ queryKey: ['mail', 'list'] })
     } catch { dirty.current = true }
-  }, [d, from]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d, from, files]) // eslint-disable-line react-hooks/exhaustive-deps
   const touch = () => { dirty.current = true }
-  useEffect(() => { touch() }, [d.to, d.cc, d.subject])
+  useEffect(() => { touch() }, [d.to, d.cc, d.bcc, d.subject])
   useEffect(() => { dirty.current = false }, [])
   useEffect(() => { const t = setInterval(() => void save(), 3000); return () => clearInterval(t) }, [save])
 
-  const fmt = (cmd: 'bold' | 'italic') => { ed.current?.focus(); document.execCommand(cmd); touch() }
-  const link = () => {
-    const url = window.prompt('Link address (https://...)')
-    if (!url || !/^(https?:|mailto:)/i.test(url.trim())) return
-    ed.current?.focus(); document.execCommand('createLink', false, url.trim()); touch()
+  /* The editor keeps its caret while a toolbar button or menu is used. */
+  const keep = () => { const s = window.getSelection(); if (s?.rangeCount && ed.current?.contains(s.anchorNode)) range.current = s.getRangeAt(0).cloneRange() }
+  const restore = () => {
+    ed.current?.focus()
+    const s = window.getSelection()
+    if (range.current && s) { s.removeAllRanges(); s.addRange(range.current) }
+  }
+  const cmd = (name: string, value?: string) => { restore(); document.execCommand(name, false, value); keep(); touch() }
+  const insertText = (t: string) => { restore(); document.execCommand('insertText', false, t); keep(); touch() }
+
+  const applyLink = () => {
+    const url = linkUrl.trim()
+    if (!/^(https?:|mailto:)/i.test(url)) { toast.error('Write a link that starts with https:// or mailto:'); return }
+    restore()
+    const s = window.getSelection()
+    if (s && s.isCollapsed) document.execCommand('insertHTML', false, `<a href="${url.replace(/"/g, '&quot;')}">${url.replace(/</g, '&lt;')}</a>`)
+    else document.execCommand('createLink', false, url)
+    keep(); touch(); setLinkOpen(false); setLinkUrl('')
+  }
+  const addSignature = () => {
+    if (!signature.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
+    restore(); document.execCommand('insertHTML', false, `<br>-- <br>${textToHtml(signature.trim())}`); keep(); touch()
   }
 
   const close = async () => {
@@ -855,15 +909,17 @@ function Compose({ draft, from, onClose, onReopen }: { draft: Draft; from: strin
     toast.ok('Draft discarded')
     onClose()
   }
+  /* Android back closes Compose like the window's own close: kept as a draft. */
+  const closeByBack = useOverlayHistory(true, () => void close())
 
   /* Send waits five seconds with Undo beside it; Undo puts the mail back in
-     the editor. Send later goes straight to Scheduled. */
+     the editor. Schedule send goes straight to Scheduled. */
   const go = async (sendAt?: string) => {
     const snap = snapshot()
     const atts = await Promise.all(files.map(async (f) => ({ filename: f.name, content_type: f.type || 'application/octet-stream', data: await toBase64(f) })))
     const back: Draft = { ...d, id: idRef.current, html: snap.html ?? '' }
     const body = {
-      to: snap.to, cc: snap.cc, subject: snap.subject, text: snap.text, html: snap.html ?? undefined, reply_to_id: d.reply_to_id, forward_of: d.forward_of,
+      to: snap.to, cc: snap.cc, bcc: snap.bcc, subject: snap.subject, text: snap.text, html: snap.html ?? undefined, reply_to_id: d.reply_to_id, forward_of: d.forward_of,
       from, draft_id: idRef.current, send_at: sendAt, attachments: atts,
     }
     const send = async () => {
@@ -883,59 +939,179 @@ function Compose({ draft, from, onClose, onReopen }: { draft: Draft; from: strin
     toast.ok('Sending', () => { undone = true; clearTimeout(timer); onReopen(back) })
   }
   const ready = addresses(d.to).length > 0 && !tooBig && files.length <= 10
+  const title = d.forward_of ? 'Forward' : d.reply_to_id ? 'Reply' : d.subject.trim() || 'New Message'
+
+  const fbtn = (tip: string, icon: string, run: () => void, on = false) => (
+    <button type="button" className={cn('gm-fbtn', on && 'on')} data-tip={tip} aria-label={tip} onMouseDown={(e) => e.preventDefault()} onClick={run}><Sym name={icon} /></button>
+  )
+  const fmenu = <T extends string>(tip: string, icon: string, options: { value: T; label: string }[], run: (v: T) => void) => (
+    <PickerMenu<T> ariaLabel={tip} value={'' as T} options={options} onChange={(v) => run(v)}>
+      <span className="gm-fbtn wide" data-tip={tip} onMouseDown={keep}><Sym name={icon} /><Sym name="arrow_drop_down" className="caret" /></span>
+    </PickerMenu>
+  )
+
+  const formatRow = (
+    <div className="gm-fmt" role="toolbar" aria-label="Formatting options">
+      {fbtn('Undo', 'undo', () => cmd('undo'))}
+      {fbtn('Redo', 'redo', () => cmd('redo'))}
+      <span className="sep" />
+      {fmenu('Font', 'match_case', FONTS, (v) => cmd('fontName', v))}
+      <span className="sep" />
+      {fmenu('Size', 'format_size', SIZES, (v) => cmd('fontSize', v))}
+      <span className="sep" />
+      {fbtn('Bold', 'format_bold', () => cmd('bold'))}
+      {fbtn('Italic', 'format_italic', () => cmd('italic'))}
+      {fbtn('Underline', 'format_underlined', () => cmd('underline'))}
+      {fmenu('Text colour', 'format_color_text', COLOURS, (v) => cmd('foreColor', v))}
+      <span className="sep" />
+      {fmenu('Align', 'format_align_left', ALIGN, (v) => cmd(v))}
+      {fbtn('Numbered list', 'format_list_numbered', () => cmd('insertOrderedList'))}
+      {fbtn('Bulleted list', 'format_list_bulleted', () => cmd('insertUnorderedList'))}
+      {fbtn('Indent less', 'format_indent_decrease', () => cmd('outdent'))}
+      {fbtn('Indent more', 'format_indent_increase', () => cmd('indent'))}
+      {fbtn('Quote', 'format_quote', () => cmd('formatBlock', 'blockquote'))}
+      <span className="sep" />
+      {fbtn('Remove formatting', 'format_clear', () => cmd('removeFormat'))}
+    </div>
+  )
+
+  const fields = (
+    <>
+      {phone && <div className="gm-cline"><span className="gm-cline-label">From</span><span className="gm-cline-input truncate">{from}</span></div>}
+      <RecipientLine label="To" value={d.to} onChange={set('to')} autoFocus={!draft.to}>
+        {(!showCc || !showBcc) && (
+          <span className="gm-cline-links">
+            {!showCc && <button type="button" onClick={() => setShowCc(true)}>Cc</button>}
+            {!showBcc && <button type="button" onClick={() => setShowBcc(true)}>Bcc</button>}
+          </span>
+        )}
+      </RecipientLine>
+      {showCc && <RecipientLine label="Cc" value={d.cc} onChange={set('cc')} />}
+      {showBcc && <RecipientLine label="Bcc" value={d.bcc ?? ''} onChange={set('bcc')} />}
+      <div className="gm-cline">
+        <input className="gm-cline-input" value={d.subject} onChange={(e) => set('subject')(e.target.value)} placeholder="Subject" aria-label="Subject" />
+      </div>
+    </>
+  )
+
+  const extras = (
+    <>
+      {!!d.forward_files && <p className="gm-cnote">{d.forward_files} {d.forward_files === 1 ? 'attachment' : 'attachments'} from the original mail go along.</p>}
+      {files.length > 0 && (
+        <ul className="gm-cfiles">
+          {files.map((f, i) => (
+            <li key={i}>
+              <Sym name={f.type.startsWith('image/') ? 'image' : 'draft'} />
+              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              <span className="gm-sub shrink-0">{size(f.size)}</span>
+              <button type="button" className="gm-icon-btn small" aria-label={`Remove ${f.name}`} data-tip="Remove" onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}><Sym name="close" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {tooBig && <p className="gm-cnote err">Attachments are over 15 MB together. Remove some to send.</p>}
+      {files.length > 10 && <p className="gm-cnote err">At most 10 attachments in one message.</p>}
+    </>
+  )
+
+  const editor = (
+    <div ref={ed} contentEditable role="textbox" aria-multiline="true" aria-label="Message Body" className="gm-cbody"
+      onInput={touch} onKeyUp={keep} onMouseUp={keep} onBlur={keep} />
+  )
+  const pickers = (
+    <>
+      <input ref={fileRef} type="file" multiple hidden onChange={(e) => { const add = Array.from(e.target.files ?? []); setFiles((xs) => [...xs, ...add]); e.target.value = '' }} />
+      <input ref={imgRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const add = Array.from(e.target.files ?? []); setFiles((xs) => [...xs, ...add]); e.target.value = '' }} />
+    </>
+  )
+  const linkBar = linkOpen && (
+    <div className="gm-linkbar">
+      <Sym name="link" />
+      <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://" aria-label="Link address"
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink() } if (e.key === 'Escape') setLinkOpen(false) }} />
+      <button type="button" className="gm-tbtn" onClick={applyLink}>Apply</button>
+      <button type="button" className="gm-icon-btn small" aria-label="Cancel link" data-tip="Cancel" onClick={() => setLinkOpen(false)}><Sym name="close" /></button>
+    </div>
+  )
+
+  if (phone) {
+    return createPortal(
+      <div className="gm gm-cphone" role="dialog" aria-label={title}>
+        <div className="gm-cphone-bar">
+          <button type="button" className="gm-icon-btn" aria-label="Back" data-tip="Back" onClick={closeByBack}><Sym name="arrow_back" /></button>
+          <span className="flex-1" />
+          <button type="button" className="gm-icon-btn" aria-label="Attach file" data-tip="Attach" onClick={() => fileRef.current?.click()}><Sym name="attach_file" /></button>
+          <PickerMenu<string> ariaLabel="More options" value="" options={[{ value: 'later', label: 'Schedule send' }, { value: 'fmt', label: fmtOn ? 'Hide formatting' : 'Formatting' }, { value: 'link', label: 'Insert link' }, { value: 'sig', label: 'Insert signature' }, { value: 'img', label: 'Insert photo' }, { value: 'discard', label: 'Discard' }]}
+            onChange={(v) => { if (v === 'fmt') setFmtOn((x) => !x); else if (v === 'link') { keep(); setLinkOpen(true) } else if (v === 'sig') addSignature(); else if (v === 'img') imgRef.current?.click(); else if (v === 'discard') void discard(); else if (v === 'later') setMode('full') }}>
+            <span className="gm-icon-btn" data-tip="More"><Sym name="more_vert" /></span>
+          </PickerMenu>
+          <button type="button" className="gm-icon-btn gm-send-icon" aria-label="Send" data-tip="Send" disabled={!ready} onClick={() => void go()}><Sym name="send" fill /></button>
+        </div>
+        {mode === 'full' && (
+          <div className="gm-linkbar">
+            <Sym name="schedule_send" />
+            <PickerMenu<string> ariaLabel="Schedule send" value="" options={LATER().slice(1)} onChange={(v) => { setMode('normal'); void go(v) }}>
+              <span className="gm-tbtn">Pick a time</span>
+            </PickerMenu>
+            <button type="button" className="gm-icon-btn small" aria-label="Cancel schedule" onClick={() => setMode('normal')}><Sym name="close" /></button>
+          </div>
+        )}
+        <div className="gm-cscroll">
+          {fields}
+          {editor}
+          {extras}
+        </div>
+        {linkBar}
+        {fmtOn && formatRow}
+        {pickers}
+      </div>,
+      document.body,
+    )
+  }
 
   return (
-    <Dialog
-      onClose={() => void close()}
-      title={d.forward_of ? 'Forward' : d.reply_to_id ? 'Reply' : 'New message'}
-      description={`From ${from}${saved ? ` · Draft saved ${saved}` : ''}`}
-      size="lg"
-      footer={
-        <>
-          <Button variant="ghost" title="Discard draft" onClick={() => void discard()}><Sym name="delete" className="h-4 w-4" /></Button>
-          <PickerMenu<string> ariaLabel="Send later" value="" options={LATER().slice(1)} onChange={(v) => void go(v)}>
-            <span className={cn('inline-flex h-[var(--control-h)] items-center gap-2 rounded-lg border px-3 text-[14px]', !ready && 'pointer-events-none opacity-50')}>
-              <Sym name="schedule" className="h-4 w-4" /> Send later
-            </span>
-          </PickerMenu>
-          <Button needsNetwork disabled={!ready} onClick={() => void go()}><Sym name="send" className="h-4 w-4" /> Send</Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Recipients label="To" value={d.to} onChange={set('to')} />
-        <Recipients label="Cc" value={d.cc} onChange={set('cc')} />
-        <Field label="Subject"><Input value={d.subject} onChange={set('subject')} /></Field>
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <div className="flex items-center gap-0.5 border-b px-1 py-1">
-            <Button variant="ghost" size="sm" title="Bold" onClick={() => fmt('bold')}><Sym name="format_bold" className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="sm" title="Italic" onClick={() => fmt('italic')}><Sym name="format_italic" className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="sm" title="Link" onClick={link}><Sym name="link" className="h-4 w-4" /></Button>
-          </div>
-          <div ref={ed} contentEditable role="textbox" aria-multiline="true" aria-label="Message" onInput={touch}
-            className="max-h-[45dvh] min-h-[200px] overflow-y-auto px-3 py-2.5 text-[15px] leading-relaxed outline-none [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground" />
+    <>
+      {mode === 'full' && <button type="button" aria-label="Exit full screen" className="gm-cscrim" onClick={() => setMode('normal')} />}
+      <div className={cn('gm-cwin', mode)} role="dialog" aria-label={title}>
+        <div className="gm-cwin-bar" onClick={() => mode === 'min' && setMode('normal')}>
+          <span className="flex-1 truncate">{title}</span>
+          <button type="button" aria-label={mode === 'min' ? 'Restore' : 'Minimise'} data-tip={mode === 'min' ? 'Restore' : 'Minimise'} onClick={(e) => { e.stopPropagation(); setMode(mode === 'min' ? 'normal' : 'min') }}><Sym name="remove" /></button>
+          <button type="button" aria-label={mode === 'full' ? 'Exit full screen' : 'Full screen'} data-tip={mode === 'full' ? 'Exit full screen' : 'Full screen'} onClick={(e) => { e.stopPropagation(); setMode(mode === 'full' ? 'normal' : 'full') }}><Sym name={mode === 'full' ? 'close_fullscreen' : 'open_in_full'} /></button>
+          <button type="button" aria-label="Save & close" data-tip="Save & close" onClick={(e) => { e.stopPropagation(); closeByBack() }}><Sym name="close" /></button>
         </div>
-        <div className="space-y-2">
-          <input ref={fileRef} type="file" multiple hidden onChange={(e) => { const add = Array.from(e.target.files ?? []); setFiles((xs) => [...xs, ...add]); e.target.value = '' }} />
-          <Button variant="outline" onClick={() => fileRef.current?.click()}><Sym name="attach_file" className="h-4 w-4" /> Attach files</Button>
-          {!!d.forward_files && <p className="text-sm text-muted-foreground">{d.forward_files} {d.forward_files === 1 ? 'attachment' : 'attachments'} from the original mail go along.</p>}
-          {files.length > 0 && (
-            <ul className="space-y-1">
-              {files.map((f, i) => (
-                <li key={i} className="flex items-center gap-2 rounded-lg border px-3 py-1 text-sm">
-                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                  <span className="shrink-0 text-muted-foreground">{size(f.size)}</span>
-                  <Button variant="ghost" size="sm" title={`Remove ${f.name}`} onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}><Sym name="close" className="h-4 w-4" /></Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {files.length > 0 && <p className="text-[12.5px] text-muted-foreground">Attached files are not kept in a draft; attach them again if you come back to it.</p>}
-          {tooBig && <p className="text-sm text-destructive">Attachments are over 15 MB together. Remove some to send.</p>}
-          {files.length > 10 && <p className="text-sm text-destructive">At most 10 attachments in one message.</p>}
-        </div>
+        {mode !== 'min' && (
+          <>
+            <div className="gm-cscroll">
+              {from && <div className="gm-cfrom">From <b>{from}</b>{saved && <span className="gm-sub"> · Draft saved {saved}</span>}</div>}
+              {fields}
+              {editor}
+              {extras}
+            </div>
+            {linkBar}
+            {fmtOn && formatRow}
+            <div className="gm-cfoot">
+              <div className={cn('gm-send', !ready && 'off')}>
+                <button type="button" className="main" disabled={!ready} onClick={() => void go()}>Send</button>
+                <PickerMenu<string> ariaLabel="Schedule send" value="" options={LATER().slice(1)} onChange={(v) => void go(v)}>
+                  <span className="caret" data-tip="Schedule send" aria-disabled={!ready}><Sym name="arrow_drop_down" /></span>
+                </PickerMenu>
+              </div>
+              {fbtn('Formatting options', 'text_format', () => setFmtOn((x) => !x), fmtOn)}
+              {fbtn('Attach files', 'attach_file', () => fileRef.current?.click())}
+              {fbtn('Insert link', 'link', () => { keep(); setLinkOpen((x) => !x) }, linkOpen)}
+              <PickerMenu<string> ariaLabel="Insert emoji" value="" options={EMOJI.map((e) => ({ value: e, label: e }))} onChange={insertText}>
+                <span className="gm-fbtn" data-tip="Insert emoji" onMouseDown={keep}><Sym name="mood" /></span>
+              </PickerMenu>
+              {fbtn('Insert photo', 'image', () => imgRef.current?.click())}
+              {fbtn('Insert signature', 'signature', addSignature)}
+              <span className="flex-1" />
+              {fbtn('Discard draft', 'delete', () => void discard())}
+            </div>
+            {pickers}
+          </>
+        )}
       </div>
-    </Dialog>
+    </>
   )
 }
 

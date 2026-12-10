@@ -130,7 +130,7 @@ export async function sendSMTP(cfg: SMTPSettings, m: Outbound): Promise<void> {
       await c.cmd('AUTH PLAIN ' + plain, [235], 'auth')
     }
     await c.cmd(`MAIL FROM:<${cfg.fromAddress}>`, [250], 'from')
-    for (const to of m.mail ? [...m.mail.to, ...m.mail.cc] : [m.to]) await c.cmd(`RCPT TO:<${to}>`, [250, 251], `rcpt ${to}`)
+    for (const to of m.mail ? [...m.mail.to, ...m.mail.cc, ...(m.mail.bcc ?? [])] : [m.to]) await c.cmd(`RCPT TO:<${to}>`, [250, 251], `rcpt ${to}`)
     await c.cmd('DATA', [354], 'data')
     await c.write(rfc822(cfg, m) + '.\r\n')
     const [dc, dt] = await c.reply()
