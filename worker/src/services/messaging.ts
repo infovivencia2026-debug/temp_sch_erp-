@@ -1088,10 +1088,21 @@ export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<voi
       .all<{ user_id: string; token: string }>()).results
     for (const t of ts) tokens.set(t.user_id, [...(tokens.get(t.user_id) ?? []), t.token])
   }
+<<<<<<< HEAD
   /* The school's own address first: the app only follows links into its own
      portal, so a link on a shared or empty base opened nothing on tap. */
   const school = inst ? await institutionById(env, inst).catch(() => null) : null
   const base = school?.custom_domain ? `https://${school.custom_domain}` : s(env.PUBLIC_BASE_URL).replace(/\/+$/, '')
+=======
+  /* The app opens only a full https link; a bare /go/... was dropped and every
+     tap landed on Home (Yajur, 2026-12-10). The school's own domain first. */
+  let base = s(env.PUBLIC_BASE_URL).replace(/\/+$/, '')
+  if (inst) {
+    const dom = await env.CONTROL.prepare('SELECT custom_domain FROM institutions WHERE id = ?').bind(inst)
+      .first<{ custom_domain: string | null }>().catch(() => null)
+    if (dom?.custom_domain) base = 'https://' + dom.custom_domain.replace(/^https?:\/\//, '').replace(/\/+$/, '')
+  }
+>>>>>>> 9f437922 (Push: full school link so a tap opens the exact page; reports open their notice)
   const dead: string[] = []
   const unreached: string[] = []
   for (const r of rows) {
@@ -1099,7 +1110,8 @@ export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<voi
     let delivered = false
     const held = tokens.get(r.user_id) ?? []
     for (const t of held) {
-      let link = r.link ?? ''
+      // No page of its own (a report digest): open that notice itself.
+      let link = r.link || '/?note=' + r.id
       if (link.startsWith('/')) link = base + link
       try {
         const res = await sendPush(env, t, { title: r.title, body: r.body ?? '', link, kind: r.kind, id: r.id })
