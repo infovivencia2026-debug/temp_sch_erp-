@@ -22,5 +22,17 @@
         "0C:76:72:0A:B3:44:57:FE:94:31:1F:58:6A:6C:09:C4:41:9B:B5:D0:FC:9B:D2:B1:84:2F:99:3B:C9:40:57:62"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.xulo.yajur",
+      "sha256_cert_fingerprints": [
+        "0C:76:72:0A:B3:44:57:FE:94:31:1F:58:6A:6C:09:C4:41:9B:B5:D0:FC:9B:D2:B1:84:2F:99:3B:C9:40:57:62"
+      ]
+    }
   }
 ]
