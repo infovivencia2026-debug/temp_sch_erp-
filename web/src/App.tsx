@@ -345,7 +345,7 @@ function FeatureRoute() {
   }
 
   const homeFirst = section.features[0]?.key === feature.key &&
-    ((section.workspace === 'Home' && section.slug !== 'approvals') || section.slug === 'home' || section.slug === 'dashboard')
+    ((section.workspace === 'Home' && section.slug !== 'approvals' && section.slug !== 'getting_started') || section.slug === 'home' || section.slug === 'dashboard')
   /* With the school's staff layout on, every staff member's Home is today's
      timetable beside the notifications (Yajur, 2026-10-19: "this is for all
      staff of yajur school"). */
@@ -360,7 +360,7 @@ function FeatureRoute() {
      seven dashboards that already exist did not each grow their own slightly
      different version of it. The workspace is the trigger, not the component:
      a Home section is a Home section in all seventeen catalogues. */
-  const isHome = (section.workspace === 'Home' && section.slug !== 'approvals') || section.slug === 'home' ||
+  const isHome = (section.workspace === 'Home' && section.slug !== 'approvals' && section.slug !== 'getting_started') || section.slug === 'home' ||
     section.slug === 'dashboard'
   /* Only the Home landing page carries the greeting and "Needs your
      attention". Every other page in the Home section (My calendar, My work)
