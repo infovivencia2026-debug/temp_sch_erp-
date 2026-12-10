@@ -13,6 +13,7 @@ import { cn, formatDate, formatDateTime } from '@/lib/utils'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useSession } from '@/lib/session'
 import { usePhone } from '@/lib/viewport'
+import { useOverlayHistory } from '@/lib/overlay-history'
 import 'material-symbols/outlined.css'
 import '@fontsource/roboto/400.css'
 import '@fontsource/roboto/500.css'
@@ -107,10 +108,14 @@ export default function Inbox() {
   const [q, setQ] = useState('')
   const dq = useDeferredValue(q.trim())
   const [params, setParams] = useSearchParams()
-  const openId = params.get('m')
-  const setOpenId = useCallback((id: string | null) => {
-    setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('m', id); else n.delete('m'); return n }, { replace: !id })
-  }, [setParams])
+  /* The open mail lives in state, not the URL: a ?m= deep link (from a
+     notification) opens it once, then the param is dropped. Back steps are
+     the overlay-history entries below, one per layer. */
+  const [openId, setOpenIdS] = useState<string | null>(() => params.get('m'))
+  const setOpenId = useCallback((id: string | null) => setOpenIdS(id), [])
+  useEffect(() => {
+    if (params.get('m')) setParams((p) => { const n = new URLSearchParams(p); n.delete('m'); return n }, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<Draft | null>(null)
   const [addr, setAddr] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -119,20 +124,33 @@ export default function Inbox() {
   const [newLabel, setNewLabel] = useState(false)
   const [original, setOriginal] = useState<string | null>(null)
 
+  /* Android back, one step at a time: open mail → list, drawer → closed,
+     another folder → Inbox, then out to the ERP. The hooks stack, so only
+     the top layer answers a Back. */
+  useOverlayHistory(view !== 'inbox', () => setView('inbox'))
+  const closeReader = useOverlayHistory(!!openId, () => setOpenIdS(null))
+  const closeDrawer = useOverlayHistory(drawer, () => setDrawer(false))
+  /* A drawer item shuts the drawer first and acts once its Back has landed,
+     so the drawer's history step is not confused with the next layer's. */
+  const fromDrawer = (fn: () => void) => {
+    if (!drawer) return fn()
+    if (window.history.state?.erpOverlay) {
+      window.addEventListener('popstate', () => window.setTimeout(fn, 0), { once: true })
+      closeDrawer()
+    } else { setDrawer(false); fn() }
+  }
+
   /* Mail takes the screen: the page behind does not scroll, and Back to ERP
      returns to the screen before Mail (the history entry before this one),
      or the home screen when Mail was opened directly. */
-  const startIdx = useRef<number>((window.history.state?.idx as number | undefined) ?? 0)
   useEffect(() => {
     document.body.setAttribute('data-scroll-lock', '')
     document.documentElement.setAttribute('data-mail-focus', '')
     return () => { document.body.removeAttribute('data-scroll-lock'); document.documentElement.removeAttribute('data-mail-focus') }
   }, [])
-  const backToErp = () => {
-    const cur = (window.history.state?.idx as number | undefined) ?? 0
-    if (startIdx.current > 0) navigate(startIdx.current - 1 - cur)
-    else navigate(`/${seg}`)
-  }
+  /* Always a push to the Communication hub: in the app WebView the history
+     before Mail is not reliable (idx 0), and a relative step left the app. */
+  const backToErp = () => navigate(`/${seg}/communication`)
 
   const box = useQuery({ queryKey: ['mail', 'box'], queryFn: () => api.call('GET /comms/mail/box') })
   const labels = useQuery({ queryKey: ['mail', 'labels'], queryFn: () => api.call('GET /comms/mail/labels'), enabled: !!box.data?.address })
@@ -290,7 +308,7 @@ export default function Inbox() {
     (b.aliases?.length ?? 0) > 0 ? (
       <PickerMenu<string> ariaLabel="Show mail for" value={here}
         options={[b.address, ...(b.aliases ?? [])].map((a) => { const n = b.unread_by?.[a.toLowerCase()] ?? 0; return { value: a, label: n ? `${a} (${n})` : a } })}
-        onChange={(v) => { setAddr(v === b.address ? '' : v); setOpenId(null); setDrawer(false) }}>
+        onChange={(v) => fromDrawer(() => { setAddr(v === b.address ? '' : v); setOpenId(null) })}>
         <span className="gm-account" title={here}>
           <span className="gm-avatar">{initials(here.split('@')[0] ?? '')}</span>
           <span className="truncate">{here}</span>
@@ -306,13 +324,13 @@ export default function Inbox() {
     <nav aria-label="Mail folders" className="gm-sidebar">
       <button type="button" className="gm-back" onClick={backToErp}><Sym name="arrow_back" /><span>Back to ERP</span></button>
       {phone && addressSwitch}
-      <button type="button" className="gm-compose" onClick={() => { compose(); setDrawer(false) }} disabled={!canSend}><Sym name="edit" className="gm-compose-icon" /><span>Compose</span></button>
+      <button type="button" className="gm-compose" onClick={() => fromDrawer(() => compose())} disabled={!canSend}><Sym name="edit" className="gm-compose-icon" /><span>Compose</span></button>
       <div className="gm-nav">
         {FOLDERS.map((f) => {
           const on = view === f.key
           return (
             <button key={f.key} type="button" aria-current={on ? 'page' : undefined} className={cn('gm-nav-item', on && 'active')}
-              onClick={() => { setView(f.key); setOpenId(null); setDrawer(false) }}>
+              onClick={() => fromDrawer(() => { setView(f.key); setOpenId(null) })}>
               <Sym name={f.icon} fill={on} />
               <span className="name">{f.label}</span>
               {f.key === 'inbox' && unreadHere > 0 && <span className="gm-nav-count">{unreadHere}</span>}
@@ -330,7 +348,7 @@ export default function Inbox() {
           return (
             <div key={l.id} className="gm-label-row">
               <button type="button" aria-current={on ? 'page' : undefined} className={cn('gm-nav-item', on && 'active')}
-                onClick={() => { setView(`label:${l.id}`); setOpenId(null); setDrawer(false) }}>
+                onClick={() => fromDrawer(() => { setView(`label:${l.id}`); setOpenId(null) })}>
                 <span className={cn('gm-dot', DOTS[i % DOTS.length])} />
                 <span className="name">{l.name}</span>
                 {l.count > 0 && <span className="gm-nav-count">{l.count}</span>}
@@ -344,7 +362,7 @@ export default function Inbox() {
         })}
       </div>
       {!labelList.length && <p className="gm-labels-empty">No labels yet.</p>}
-      {phone && <button type="button" className="gm-nav-item" onClick={() => { setSettings(true); setDrawer(false) }}><Sym name="settings" /><span className="name">Mail settings</span></button>}
+      {phone && <button type="button" className="gm-nav-item" onClick={() => fromDrawer(() => setSettings(true))}><Sym name="settings" /><span className="name">Mail settings</span></button>}
     </nav>
   )
 
@@ -398,11 +416,11 @@ export default function Inbox() {
     <div className="gm-reader">
       {msg.isError || !m ? (
         <>
-          <div className="gm-reader-bar">{tool('Back to the list', 'arrow_back', () => setOpenId(null))}</div>
+          <div className="gm-reader-bar">{tool('Back to the list', 'arrow_back', closeReader)}</div>
           <div className="p-4">{msg.isError ? <ErrorState error={msg.error} /> : <Loading shape="cards" />}</div>
         </>
       ) : (
-        <Reader key={m.id} m={m} canSend={canSend} labels={labelList} onBack={() => setOpenId(null)}
+        <Reader key={m.id} m={m} canSend={canSend} labels={labelList} onBack={closeReader}
           onReply={(all) => reply(m, all)} onForward={() => forward(m)}
           onBulk={(a) => void bulk([m.id], a)}
           onPatch={(body, done, undo) => void patch(m.id, body, done, undo)}
@@ -456,7 +474,7 @@ export default function Inbox() {
       )}
       {phone && drawer && (
         <div className="gm-drawer">
-          <button type="button" aria-label="Close folders" className="scrim" onClick={() => setDrawer(false)} />
+          <button type="button" aria-label="Close folders" className="scrim" onClick={closeDrawer} />
           <div className="sheet">{rail}</div>
         </div>
       )}
