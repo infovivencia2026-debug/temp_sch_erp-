@@ -51,6 +51,21 @@ const I = {
 }
 const itemIcon = (key: string) => (/fee|due|dues/.test(key) ? I.clock : /attendance/.test(key) ? I.check : /report/.test(key) ? I.doc : /mark|exam/.test(key) ? I.pen : I.doc)
 
+/* A small bar chart for a glow tile: the last bar is the brightest. Nothing
+   drawn when there is no data, rather than made-up bars. */
+function MiniBars({ values, labels, max }: { values: number[]; labels: string[]; max?: number }) {
+  if (!values.length) return <div className="bars" />
+  const top = max ?? Math.max(1, ...values)
+  return (
+    <>
+      <div className="bars">
+        {values.map((v, i) => <i key={i} className={i === values.length - 1 ? 'hi' : ''} style={{ height: `${Math.max(8, (v / top) * 100)}%` }} />)}
+      </div>
+      <div className="axis">{labels.map((l, i) => <span key={i}>{l}</span>)}</div>
+    </>
+  )
+}
+
 export default function HomeExact() {
   const navigate = useNavigate()
   const role = useActiveRole()
@@ -182,31 +197,37 @@ export default function HomeExact() {
         <h2>Overview</h2>
         <div className="hx-seg">{RANGES.map(([v, l]) => <button key={v} type="button" className={range === v ? 'on' : ''} onClick={() => setRange(v)}>{l}</button>)}</div>
       </div>
-      <section className="hx-kpis">
-        <div className="hx-kpi" onClick={() => openScreen('institution_admin.students.student_360', 'student_360')}>
-          <div className="top"><span className="lbl">Students</span><span className="ic" style={{ background: 'var(--hx-ic-blue)', color: 'var(--hx-primary)' }}><Icon d={I.users} /></span></div>
+      {/* GLOW TILES (owner, 2026-12-10: "all" -- the whole tile in its
+          colour, big thin figures, a small chart of real data inside). */}
+      <section className="hx-kpis hx-glows">
+        <div className="hx-kpi hx-glow g-blue" onClick={() => openScreen('institution_admin.students.student_360', 'student_360')}>
+          <span className="lbl">Students</span>
           <div className="num">{kWait ? numBone : k?.students ?? '–'}</div>
           <div className="meta">{kWait ? metaBone : <>{k?.sections ?? 0} sections</>}</div>
-          <div className="bar"><span style={{ width: grown ? '81%' : 0 }} /></div>
+          <MiniBars values={(sq.data?.stages ?? []).map((x) => x.students)} labels={(sq.data?.stages ?? []).map((x) => x.name.slice(0, 3))} />
         </div>
-        <div className="hx-kpi" onClick={() => openScreen('hr.records.staff_records', 'staff_records')}>
-          <div className="top"><span className="lbl">Staff</span><span className="ic" style={{ background: 'var(--hx-ic-cyan)', color: '#0891b2' }}><Icon d={I.staff} /></span></div>
+        <div className="hx-kpi hx-glow g-cyan" onClick={() => openScreen('hr.records.staff_records', 'staff_records')}>
+          <span className="lbl">Staff</span>
           <div className="num">{kWait ? numBone : k?.staff ?? '–'}</div>
-          <div className="meta">{kWait ? metaBone : <>{k?.staff_teaching ?? 0} teaching · {k?.staff_non_teaching ?? 0} non-teaching</>}</div>
-          <div className="bar"><span style={{ width: grown && k?.staff ? `${Math.round((k.staff_teaching / k.staff) * 100)}%` : 0 }} /></div>
+          <div className="meta">{kWait ? metaBone : <>{k?.staff_teaching ?? 0} teaching · {k?.staff_non_teaching ?? 0} other</>}</div>
+          <div className="split">
+            <i style={{ flex: Math.max(1, k?.staff_teaching ?? 1) }} />
+            <i style={{ flex: Math.max(1, k?.staff_non_teaching ?? 1) }} />
+          </div>
+          <div className="axis"><span>Teaching</span><span>Other</span></div>
         </div>
-        <div className="hx-kpi" onClick={() => openScreen('institution_admin.academics.student_absentees', 'student_absentees')}>
-          <div className="top"><span className="lbl">Attendance</span><span className="ic" style={{ background: 'var(--hx-ic-green)', color: 'var(--hx-green)' }}><Icon d={I.check} /></span></div>
+        <div className="hx-kpi hx-glow g-green" onClick={() => openScreen('institution_admin.academics.student_absentees', 'student_absentees')}>
+          <span className="lbl">Attendance</span>
           <div className="num">{kWait ? numBone : k?.attendance_range_pct != null ? `${Math.round(k.attendance_range_pct)}%` : '–'}</div>
           <div className="meta">{kWait ? metaBone : <>{k?.attendance_today_pct != null ? `Today ${Math.round(k.attendance_today_pct)}%` : 'Today not marked yet'}</>}</div>
-          <svg className="spark" viewBox="0 0 120 34" preserveAspectRatio="none"><path d={trend.slice(-9).map((t, i, a) => `${i ? 'L' : 'M'}${(i * 120) / Math.max(1, a.length - 1)} ${32 - (t.pct / 100) * 30}`).join(' ')} fill="none" stroke="#16a34a" strokeWidth="2.2" strokeLinecap="round" /></svg>
+          <MiniBars values={trend.slice(-5).map((t) => t.pct)} labels={trend.slice(-5).map((t) => 'SMTWTFS'[new Date(t.date + 'T00:00').getDay()])} max={100} />
         </div>
         {canMoney && (
-          <div className="hx-kpi" onClick={() => openScreen('institution_admin.fees.fee_dashboard', 'fee_dashboard')}>
-            <div className="top"><span className="lbl">Fees banked</span><span className="ic" style={{ background: 'var(--hx-ic-amber)', color: 'var(--hx-amber)' }}><Icon d={I.rupee} /></span></div>
+          <div className="hx-kpi hx-glow g-amber" onClick={() => openScreen('institution_admin.fees.fee_dashboard', 'fee_dashboard')}>
+            <span className="lbl">Fees banked</span>
             <div className="num">{kWait ? numBone : k ? rupees(k.collected_paise) : '–'}</div>
-            <div className="meta">{kWait ? metaBone : <>{k && <><span style={{ color: 'var(--hx-red)', fontWeight: 700 }}>{rupees(k.outstanding_paise)}</span> still unpaid</>}</>}</div>
-            <div className="bar"><span style={{ width: grown && k ? `${Math.min(100, Math.round((k.collected_paise / Math.max(1, k.collected_paise + k.outstanding_paise)) * 100))}%` : 0 }} /></div>
+            <div className="meta">{kWait ? metaBone : <>{k && <><b>{rupees(k.outstanding_paise)}</b> still unpaid</>}</>}</div>
+            <MiniBars values={(sq.data?.fees ?? []).slice(-6).map((x) => x.rupees)} labels={(sq.data?.fees ?? []).slice(-6).map((x) => new Date(x.month + '-01T00:00').toLocaleString('en', { month: 'narrow' }))} />
           </div>
         )}
       </section>

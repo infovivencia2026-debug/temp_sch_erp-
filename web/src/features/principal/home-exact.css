@@ -172,3 +172,36 @@
   .hx-grain{display:none}
   .hx-hero{transform:translateZ(0)}
 }
+
+/* GLOW TILES (owner, 2026-12-10). The whole tile in its own colour, lit
+   from the middle, a glassy white edge; big thin figures; a small chart of
+   real data. White text works on all four colours, light and dark. */
+.hx-glow{--g:79 70 229;position:relative;overflow:hidden;border:0;border-radius:28px;clip-path:inset(0 round 28px);color:#fff;display:flex;flex-direction:column;min-height:236px;padding:20px 20px 16px;
+  background:radial-gradient(85% 70% at 50% 45%,rgb(var(--g)) 0%,rgb(var(--g) / .9) 45%,rgb(var(--g) / .6) 78%,rgb(var(--g) / .35) 100%),rgb(var(--g) / .3);
+  box-shadow:0 18px 40px -18px rgb(var(--g) / .75),inset 0 0 0 1.5px rgba(255,255,255,.5),inset 0 0 34px rgba(255,255,255,.4)}
+.hx-glow::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.26),transparent 38%);pointer-events:none}
+.hx-glow:hover{box-shadow:0 24px 48px -18px rgb(var(--g) / .85),inset 0 0 0 1.5px rgba(255,255,255,.6),inset 0 0 34px rgba(255,255,255,.45)}
+.g-blue{--g:79 70 229}.g-cyan{--g:8 145 178}.g-green{--g:22 163 74}.g-amber{--g:234 120 8}
+.hx-glow .lbl{color:#fff;opacity:.92;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.hx-glow .num{font-size:46px;font-weight:300;letter-spacing:-.03em;line-height:1;margin-top:10px}
+.hx-glow .meta{color:#fff;opacity:.92;font-size:13px;margin-top:6px}
+.hx-glow .meta b{font-weight:700}
+.hx-glow .bars{display:flex;gap:6px;align-items:flex-end;flex:1;min-height:56px;margin-top:14px}
+.hx-glow .bars i{flex:1;border-radius:7px;background:rgba(255,255,255,.42)}
+.hx-glow .bars i.hi{background:#fff}
+.hx-glow .split{display:flex;gap:5px;align-items:flex-end;flex:1;min-height:56px;margin-top:14px}
+.hx-glow .split i{height:100%;border-radius:10px;background:#fff}
+.hx-glow .split i+i{height:72%;background:rgba(255,255,255,.42)}
+.hx-glow .axis{display:flex;gap:6px;font-size:10.5px;opacity:.88;margin-top:6px}
+.hx-glow .axis span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.hx-glow .split+.axis span:first-child{text-align:left}.hx-glow .split+.axis span:last-child{text-align:right}
+/* Phones: two across, every tile the same height, the chart keeps room. */
+@media (max-width:639.98px){
+.hx-kpis.hx-glows{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hx-glows>*{min-width:0}
+.hx-glow{min-height:200px;padding:16px 14px 12px;border-radius:22px;clip-path:inset(0 round 22px)}
+.hx-glow .num{font-size:32px;margin-top:8px}
+.hx-glow .meta{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-glow .bars,.hx-glow .split{min-height:48px;gap:4px;margin-top:10px}
+.hx-glow .axis{gap:4px;font-size:9.5px}
+}
