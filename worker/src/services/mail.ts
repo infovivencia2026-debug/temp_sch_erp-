@@ -72,7 +72,7 @@ export function htmlToText(html: string): string {
 }
 
 /** CSS that leaked into a text part (`p { margin: 0 }`, `*{box-sizing:...}`) is dropped from the snippet. */
-export const snippetOf = (text: string) => text.replace(/[^\s{}][^{}\n]*\{[^{}]*\}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
+export const snippetOf = (text: string) => text.replace(/[^\s{}][^{}\n]*\{[^{}]*\}/g, ' ').replace(/[^\s{}][^{}\n]*\{[^}]*$/, '').replace(/\s+/g, ' ').trim().slice(0, 160)
 
 /** "<a@b>" -> "a@b"; Message-IDs are kept bare. */
 const bareId = (v: string | undefined | null) => (v ?? '').trim().replace(/^<|>$/g, '') || null

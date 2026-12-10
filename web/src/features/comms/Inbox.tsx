@@ -24,7 +24,7 @@ import { createPortal } from 'react-dom'
 /* Mail's own look (owner, 2026-12-09): Gmail's type and icons, in Mail only.
    Material Symbols Outlined (Apache 2.0) and Roboto, bundled. */
 /* Older mail stored CSS from a text part as its snippet; hide it in the list. */
-const cleanSnippet = (s: string | null | undefined) => (s ?? '').replace(/[^\s{}][^{}\n]*\{[^{}]*\}/g, ' ').replace(/\s+/g, ' ').trim()
+const cleanSnippet = (s: string | null | undefined) => (s ?? '').replace(/[^\s{}][^{}\n]*\{[^{}]*\}/g, ' ').replace(/[^\s{}][^{}\n]*\{[^}]*$/, '').replace(/\s+/g, ' ').trim()
 
 function Sym({ name, fill = false, className }: { name: string; fill?: boolean; className?: string }) {
   return <span aria-hidden className={cn('gm-sym', className)} style={{ fontVariationSettings: `'FILL' ${fill ? 1 : 0}` }}>{name}</span>
