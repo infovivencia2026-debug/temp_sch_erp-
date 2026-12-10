@@ -182,6 +182,9 @@ export default function Inbox() {
       return m
     },
     enabled: !!openId,
+    // Never the last mail while the next one loads: the app keeps previous data by
+    // default, which flashed the old mail and switched the address back and forth.
+    placeholderData: undefined,
   })
   const items = page.data?.items ?? []
   useEffect(() => {
