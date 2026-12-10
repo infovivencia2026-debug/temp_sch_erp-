@@ -321,7 +321,7 @@ export default function HomeExact() {
       </>)}
 
       {/* 30 DAYS */}
-      <section className="hx-panel">
+      <section className="hx-panel hx-trendglow">
         <div className="hx-head"><h2>Attendance, last 30 days</h2></div>
         <div className="hx-chart">
           {trend.length === 0 ? <p className="hx-note">No attendance recorded in the last 30 days.</p> : (
