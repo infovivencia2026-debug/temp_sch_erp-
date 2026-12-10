@@ -276,7 +276,7 @@ export default function Inbox() {
     if (e.ctrlKey || e.metaKey || e.altKey || draft || settings || newLabel || original !== null) return
     if (t.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return
     /* An open menu owns Esc and the arrow keys: Esc closes the menu, not the mail. */
-    if (e.defaultPrevented || document.querySelector('[role="listbox"], [role="menu"]')) return
+    if (e.defaultPrevented || document.querySelector('[aria-expanded="true"]')) return
     const m = msg.data
     const i = items.findIndex((x) => x.id === openId)
     const go = (k: number) => { const n = items[Math.min(items.length - 1, Math.max(0, i + k))]; if (n) void open(n) }

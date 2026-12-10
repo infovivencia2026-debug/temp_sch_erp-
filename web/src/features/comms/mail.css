@@ -143,7 +143,7 @@ html.dark .gm .gm-avatar { color: #062e6f; }
 .gm .gm-sep { width: 1px; height: 20px; background: var(--gm-border); margin: 0 6px; flex-shrink: 0; }
 
 /* Rows */
-.gm .gm-list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.gm .gm-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; list-style: none; margin: 0; padding: 0; }
 .gm .gm-row {
   display: flex; align-items: center; min-height: 40px; padding: 0 16px 0 10px; gap: 12px; border-bottom: 1px solid var(--gm-line);
   background: var(--gm-surface); cursor: pointer; position: relative; transition: background-color .14s ease, box-shadow .14s ease;
