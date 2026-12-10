@@ -28,7 +28,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (s.wipe) await wipeDevice()
         return s
       } catch (e) {
-        if (e instanceof ApiError && e.status === 0) {
+        /* Any failure that is not a server answer (no connection, a timeout,
+           a fetch that threw) falls back to the saved sign-in. */
+        if (!(e instanceof ApiError) || e.status === 0) {
           const saved = await savedSession<SessionResponse>(queryClient)
           if (saved) return saved
         }
@@ -38,6 +40,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // The server answers 200 with {authenticated:false} rather than 401, so a
     // signed-out visitor is a normal result, not a retryable failure.
     retry: false,
+    /* Runs even when the device says it is offline: the fallback above is
+       what opens the app with no signal. Paused, it never ran (2026-12-10). */
+    networkMode: 'always',
     /* Identity carries the permission set the whole app gates on. Freshness on
        reload comes from being EXCLUDED from the offline cache (App.tsx) — a full
        reload has no persisted copy and fetches fresh — so a just-changed grant
