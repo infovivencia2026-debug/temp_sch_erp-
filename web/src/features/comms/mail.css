@@ -250,3 +250,8 @@ html.dark .gm .gm-row .snippet { color: #9aa0a6; }
 @media (hover: none) { .gm [data-tip]:active::after { opacity: 1; transition-delay: .5s; } }
 .gm .gm-reader-bar [data-tip]:first-child::after { left: 0; transform: none; }
 .gm .gm-topbar-right [data-tip]::after, .gm .gm-reader-bar > :last-child [data-tip]::after, .gm .gm-reader-bar > [data-tip]:last-child::after { left: auto; right: 0; transform: none; }
+
+/* Mail is drawn on <body>, outside the app shell's safe-area padding:
+   keep the top bar and the drawer clear of the phone's status bar. */
+.gm .gm-topbar { height: calc(64px + var(--safe-top, 0px)); padding-top: calc(8px + var(--safe-top, 0px)); }
+.gm .gm-drawer > :not(.scrim) { padding-top: var(--safe-top, 0px); }

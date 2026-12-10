@@ -176,6 +176,9 @@ export default function Inbox() {
       qc.setQueriesData<MailPage>({ queryKey: ['mail', 'list'] }, (old) => old && { ...old, items: old.items.filter((m) => !ids.includes(m.id)) })
       if (openId && ids.includes(openId)) setOpenId(null)
     }
+    if (action === 'star' || action === 'unstar') {
+      qc.setQueriesData<MailPage>({ queryKey: ['mail', 'list'] }, (old) => old && { ...old, items: old.items.map((m) => (ids.includes(m.id) ? { ...m, starred: action === 'star' } : m)) })
+    }
     if (action === 'read' || action === 'unread') {
       qc.setQueriesData<MailPage>({ queryKey: ['mail', 'list'] }, (old) => old && { ...old, items: old.items.map((m) => (ids.includes(m.id) ? { ...m, read: action === 'read' } : m)) })
       if (action === 'unread' && openId && ids.includes(openId)) setOpenId(null)
