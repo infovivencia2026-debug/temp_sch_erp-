@@ -328,12 +328,18 @@ export default function Inbox() {
         {labelList.map((l, i) => {
           const on = view === `label:${l.id}`
           return (
-            <button key={l.id} type="button" aria-current={on ? 'page' : undefined} className={cn('gm-nav-item', on && 'active')}
-              onClick={() => { setView(`label:${l.id}`); setOpenId(null); setDrawer(false) }}>
-              <span className={cn('gm-dot', DOTS[i % DOTS.length])} />
-              <span className="name">{l.name}</span>
-              {l.count > 0 && <span className="gm-nav-count">{l.count}</span>}
-            </button>
+            <div key={l.id} className="gm-label-row">
+              <button type="button" aria-current={on ? 'page' : undefined} className={cn('gm-nav-item', on && 'active')}
+                onClick={() => { setView(`label:${l.id}`); setOpenId(null); setDrawer(false) }}>
+                <span className={cn('gm-dot', DOTS[i % DOTS.length])} />
+                <span className="name">{l.name}</span>
+                {l.count > 0 && <span className="gm-nav-count">{l.count}</span>}
+              </button>
+              <ConfirmButton variant="ghost" tone="danger" label={`Delete label ${l.name}`} confirmLabel="Delete label" question={`The label ${l.name} comes off every message. The messages stay.`}
+                onConfirm={async () => { await api.call('DELETE /comms/mail/labels/{id}', { params: { id: l.id } }); if (on) setView('inbox'); qc.invalidateQueries({ queryKey: ['mail'] }) }}>
+                <Sym name="delete" />
+              </ConfirmButton>
+            </div>
           )
         })}
       </div>

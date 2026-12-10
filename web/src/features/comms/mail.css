@@ -255,3 +255,8 @@ html.dark .gm .gm-row .snippet { color: #9aa0a6; }
    keep the top bar and the drawer clear of the phone's status bar. */
 .gm .gm-topbar { height: calc(64px + var(--safe-top, 0px)); padding-top: calc(8px + var(--safe-top, 0px)); }
 .gm .gm-drawer > :not(.scrim) { padding-top: var(--safe-top, 0px); }
+.gm .gm-sidebar { overflow-x: hidden; }
+.gm .gm-empty { padding: 64px 24px; text-align: center; font-weight: 700; font-size: 16px; color: var(--gm-text); }
+.gm .gm-label-row { display: flex; align-items: center; gap: 2px; }
+.gm .gm-label-row > .gm-nav-item { flex: 1; min-width: 0; }
+.gm .gm-label-row > :last-child { flex-shrink: 0; opacity: .7; }
