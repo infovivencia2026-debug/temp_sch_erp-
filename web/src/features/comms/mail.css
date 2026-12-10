@@ -46,8 +46,14 @@ html.dark .gm {
   --gm-selected: #0b3a63;
   --gm-shadow-row: inset 1px 0 0 #3c4043, inset -1px 0 0 #3c4043, 0 1px 3px rgba(0, 0, 0, .5);
 }
+/* Only the icons Mail uses (scripts/subset-mail-icons.sh): ~13KB instead of
+   the full 3.9MB face, which held every API answer behind it on open. */
+@font-face {
+  font-family: "Mail Symbols"; font-style: normal; font-weight: 400; font-display: block;
+  src: url("../../assets/fonts/material-symbols-outlined-mail.woff2") format("woff2");
+}
 .gm-sym {
-  font-family: 'Material Symbols Outlined';
+  font-family: 'Mail Symbols';
   font-size: 20px; width: 20px; height: 20px; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   font-weight: 400; font-style: normal; letter-spacing: normal; text-transform: none; white-space: nowrap;
@@ -348,3 +354,12 @@ html.dark .gm.gm-cphone .gm-send-icon { color: #a8c7fa; }
 .gm.gm-cphone .gm-cbody { font-size: 16px; }
 .gm.gm-cphone .gm-fmt { margin: 0 8px 8px; overflow-x: auto; flex-wrap: nowrap; }
 .gm.gm-cphone .gm-fbtn { width: 40px; height: 40px; }
+
+/* Loading: Gmail-like grey rows, drawn at once. */
+.gm .gm-skel .gm-row { height: 40px; align-items: center; gap: 16px; padding-left: 24px; pointer-events: none; }
+.gm .gm-skel .bar { height: 10px; border-radius: 5px; background: var(--gm-line); animation: gm-pulse 1.2s ease-in-out infinite; }
+.gm .gm-skel .bar.a { width: 160px; flex-shrink: 0; } .gm .gm-skel .bar.b { flex: 1; } .gm .gm-skel .bar.c { width: 56px; flex-shrink: 0; }
+.gm .gm-skel .gm-row.phone { flex-direction: column; align-items: stretch; gap: 8px; height: 76px; justify-content: center; }
+.gm .gm-skel .gm-row.phone .bar { width: auto; flex: none; } .gm .gm-skel .gm-row.phone .bar.a { width: 40%; } .gm .gm-skel .gm-row.phone .bar.c { width: 70%; }
+@keyframes gm-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .gm .gm-skel .bar { animation: none; } }

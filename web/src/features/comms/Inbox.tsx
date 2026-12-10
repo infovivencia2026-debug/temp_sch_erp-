@@ -14,7 +14,6 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useSession } from '@/lib/session'
 import { usePhone } from '@/lib/viewport'
 import { useOverlayHistory } from '@/lib/overlay-history'
-import 'material-symbols/outlined.css'
 import '@fontsource/roboto/400.css'
 import '@fontsource/roboto/500.css'
 import '@fontsource/roboto/700.css'
@@ -120,7 +119,12 @@ export default function Inbox() {
     if (params.get('m')) setParams((p) => { const n = new URLSearchParams(p); n.delete('m'); return n }, { replace: true })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [addr, setAddr] = useState('')
+  /* The address shown: the one used last on this device, so the list can load
+     at once without waiting for the box; else where the newest mail came in. */
+  const boxKey = `erp.mail.box:${session.user?.id ?? ''}`
+  const [addr, setAddrS] = useState(() => { try { return localStorage.getItem(boxKey) ?? '' } catch { return '' } })
+  const remembered = useRef(addr !== '')
+  const setAddr = useCallback((v: string) => { setAddrS(v); remembered.current = true; try { localStorage.setItem(boxKey, v) } catch { /* private mode */ } }, [boxKey])
   // Which page of 50 the list shows; a new folder, address or search starts again at the newest.
   const [pageAt, setPageAt] = useState(0)
   useEffect(() => { setPageAt(0) }, [view, addr, dq])
@@ -169,7 +173,7 @@ export default function Inbox() {
     folder: isLabel ? undefined : (view as MailView), label: isLabel ? view.slice(6) : undefined,
     box: boxParam, q: dq || undefined, threads: threaded || undefined, limit: 50, offset: pageAt || undefined,
   }
-  const page = useQuery({ queryKey: ['mail', 'list', query], queryFn: () => api.call('GET /comms/mail', { query }), enabled: !!box.data?.address })
+  const page = useQuery({ queryKey: ['mail', 'list', query], queryFn: () => api.call('GET /comms/mail', { query }), enabled: !!box.data?.address || (remembered.current && !!addr) })
   const msg = useQuery({
     queryKey: ['mail', 'message', openId],
     queryFn: async () => {
@@ -180,6 +184,12 @@ export default function Inbox() {
     enabled: !!openId,
   })
   const items = page.data?.items ?? []
+  useEffect(() => {
+    const b = box.data
+    if (!b?.address || remembered.current) return
+    remembered.current = true
+    if (b.latest && b.latest !== b.address.toLowerCase()) setAddrS(b.latest)
+  }, [box.data])
 
   /* A mail opened by link (a notification) shows the address it came in on. */
   const synced = useRef<string | null>(null)
@@ -449,7 +459,7 @@ export default function Inbox() {
      (owner: like Gmail, no split screen). */
   let body: ReactNode
   if (box.isError) body = <div className="p-6"><ErrorState error={box.error} /></div>
-  else if (!b) body = <div className="p-6"><Loading shape="page" /></div>
+  else if (!b) body = openId ? readerPane : listPane // the list skeleton, or a remembered box loading already
   else if (!b.address) body = <div className="p-6"><EmptyState title="You have no school email address yet." body="The office gives one on Communication > Mail addresses." /></div>
   else body = openId ? readerPane : listPane
 
@@ -511,7 +521,7 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
   onAct: (m: MailSummary, a: MailBulkAction) => void
 }) {
   if (error) return <div className="p-4"><ErrorState error={error} /></div>
-  if (loading || !page) return <div className="p-4"><Loading shape="inline" /></div>
+  if (loading || !page) return <ul className="gm-list gm-skel" aria-busy="true" aria-label="Loading mail">{Array.from({ length: 12 }, (_, i) => <li key={i} className={cn('gm-row', phone && 'phone')}><span className="bar a" /><span className="bar b" /><span className="bar c" /></li>)}</ul>
   if (!page.items.length) return <p className="gm-empty">No messages here.</p>
   const outgoing = view === 'sent' || view === 'drafts' || view === 'scheduled'
   return (

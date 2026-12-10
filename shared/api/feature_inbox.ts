@@ -85,6 +85,8 @@ export interface MailboxInfo {
   unread: number
   /** Unread in the inbox per address, when the inbox has extra addresses. */
   unread_by?: Record<string, number>
+  /** The address that got the newest inbox mail, so Mail opens where the mail is. */
+  latest?: string | null
   /** Extra addresses delivered to this same inbox (e.g. info@), shown as a switch in Mail. */
   aliases?: string[]
 }

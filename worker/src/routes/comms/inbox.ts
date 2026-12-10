@@ -131,7 +131,15 @@ export function registerInbox(r: Router): void {
       } catch { /* no table: all on the own address */ }
       unread_by[box.address.toLowerCase()] = Math.max(0, rest)
     }
-    return { address: box?.address ?? null, status: box?.status ?? null, unread: total, unread_by, aliases }
+    let latest: string | null = box?.address?.toLowerCase() ?? null
+    if (aliases.length && box) {
+      try {
+        const r = await c.db.prepare(`SELECT d.address FROM mail_messages m LEFT JOIN mail_deliveries d ON d.mail_id = m.id
+            WHERE m.user_id = ? AND m.folder = 'inbox' ORDER BY m.received_at DESC LIMIT 1`).bind(user).first<{ address: string | null }>()
+        if (r?.address && aliases.includes(r.address.toLowerCase())) latest = r.address.toLowerCase()
+      } catch { /* no table */ }
+    }
+    return { address: box?.address ?? null, status: box?.status ?? null, unread: total, unread_by, aliases, latest }
   })
 
   /* "Connect your mailbox": the person's own password for the school's mail

@@ -37,6 +37,22 @@ const PER_SCREEN_MS = 15_000
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/* NEVER WHILE SOMEBODY IS USING THE APP (owner, 2026-12-10: Mail 'stuck').
+   Each hidden screen reads from the same database as the screen in front of
+   the person, and queued behind them. The copy starts only after a minute
+   with no tap, key or scroll, and pauses between screens whenever they are
+   back. */
+const QUIET_MS = 60_000
+let lastInput = Date.now()
+if (typeof window !== 'undefined' && !isWarmFrame) {
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const) {
+    window.addEventListener(ev, () => { lastInput = Date.now() }, { passive: true, capture: true })
+  }
+}
+export async function untilQuiet(): Promise<void> {
+  while (Date.now() - lastInput < QUIET_MS || document.visibilityState !== 'visible') await wait(5_000)
+}
+
 /** Opens each path in a hidden frame, one at a time, at most twice a day per person. */
 /* Hands the copy's answers straight to this tab's cache when it is done
    (going through the shared store lost them to this tab's own writes). */
@@ -47,6 +63,7 @@ export async function warmScreens(userId: string, paths: string[], into: QueryCl
     if (Date.now() - last < EVERY_MS) return false
   } catch { /* private mode: warm anyway */ }
 
+  await untilQuiet()
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.tabIndex = -1
@@ -74,6 +91,7 @@ export async function warmScreens(userId: string, paths: string[], into: QueryCl
     await settle()
     for (const p of paths.slice(1)) {
       if (!win || navigator.onLine === false) break
+      await untilQuiet()
       win.history.replaceState(null, '', p)
       win.dispatchEvent(new PopStateEvent('popstate'))
       await settle()
