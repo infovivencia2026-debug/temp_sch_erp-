@@ -362,7 +362,10 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
     const who = data[fields.find((x) => x.type === 'text')?.key ?? ''] || data.name || data.full_name || 'Someone'
     /* ONE CARD PER FORM (owner, 2026-11-10: "any notification from careers
        only show as 1 message"). A new response replaces the open card for
-       that form with one counting them all: "3 new responses: Careers". */
+       that form with one counting them all: "3 new responses: Careers".
+       The number is the responses not yet opened (owner, 2026-12-11: the card
+       said 41 while 18 waited). It used to add up every alert since the card
+       was last cleared, so a student restarting the test counted again. */
     const holders = await t.db.prepare(`SELECT u.id FROM users u WHERE u.status = 'active' AND (
         EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = u.id AND rp.permission_key IN (?1, ?2))
         OR EXISTS (SELECT 1 FROM user_permissions up WHERE up.user_id = u.id AND up.permission_key IN (?1, ?2)))`)
@@ -374,11 +377,10 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
       const nid = crypto.randomUUID()
       stmts.push(t.db.prepare(`INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, source_kind, source_id, created_at)
           SELECT ?1, ?2, ?3, 'website_form', CASE WHEN c = 0 THEN ?4 ELSE (c + 1) || ?5 END, ?6, CASE WHEN c = 0 THEN ?10 ELSE ?9 END, 'website_form_response', ?7, ?8
-          FROM (SELECT COALESCE(SUM(CASE WHEN title = ?4 THEN 1 ELSE CAST(title AS INTEGER) END), 0) c FROM notifications
-                WHERE user_id = ?3 AND kind = 'website_form' AND dismissed_at IS NULL AND (title = ?4 OR title LIKE '%' || ?5))`)
+          FROM (SELECT MAX(COUNT(*) - 1, 0) c FROM website_form_responses WHERE form_id = ?11 AND is_read = 0))`)
         .bind(nid, inst, h.id, one, many, `Latest: ${who} filled the ${f.title} form on the website.`, respId, ts,
           // One response opens it; several open the form's responses (2026-12-09).
-          `/go/website_forms?form=${f.id}&tab=responses`, `/go/website_forms?form=${f.id}&tab=responses&r=${respId}`))
+          `/go/website_forms?form=${f.id}&tab=responses`, `/go/website_forms?form=${f.id}&tab=responses&r=${respId}`, f.id))
       stmts.push(t.db.prepare(`UPDATE notifications SET dismissed_at = ?3, read_at = COALESCE(read_at, ?3)
           WHERE user_id = ?1 AND kind = 'website_form' AND dismissed_at IS NULL AND id <> ?2 AND (title = ?4 OR title LIKE '%' || ?5)`)
         .bind(h.id, nid, ts, one, many))
