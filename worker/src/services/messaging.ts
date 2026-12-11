@@ -438,8 +438,27 @@ export const SENT_BY_PLATFORM: Record<string, boolean> = { password_reset: true,
 
 const TEMPLATE_VAR = /\{\{\s*([a-z0-9_]+)\s*\}\}/g
 
+/* One fact, two spellings (owner, 2026-12-11: an absent SMS went out with
+   {{student_name}} in it because the sender passed "student"). The DLT
+   wording a school registered uses whichever name it chose, so each long
+   name falls back to the short one a sender passes, and back. */
+const VAR_ALIASES: Record<string, string[]> = {
+  student_name: ['student', 'name', 'child'], student: ['student_name'],
+  class_sought: ['class', 'class_name'],
+  on_date: ['date'], date: ['on_date'],
+  class_name: ['class', 'cls'], class: ['class_name'],
+  amount_rs: ['amount'], amount: ['amount_rs'],
+  due_on: ['due_date'], fee_name: ['fee'],
+  parent_name: ['guardian_name', 'parent'],
+}
+
 export function renderTemplate(body: string, vars: Record<string, unknown>): string {
-  return body.replace(TEMPLATE_VAR, (m, name: string) => (Object.prototype.hasOwnProperty.call(vars, name) ? goSprint(vars[name]) : m))
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(vars, k)
+  return body.replace(TEMPLATE_VAR, (m, name: string) => {
+    if (has(name)) return goSprint(vars[name])
+    const alt = (VAR_ALIASES[name] ?? []).find(has)
+    return alt ? goSprint(vars[alt]) : m
+  })
 }
 function goSprint(v: unknown): string {
   if (v === null || v === undefined) return '<nil>'
@@ -679,6 +698,12 @@ export class Messenger {
         'Message channels → Wording')
     }
     const subject = renderTemplate(t.subject, vars), body = renderTemplate(t.body, vars)
+    /* Never send a placeholder to a family: an SMS still holding {{...}}
+       is refused here, so it shows as not sent rather than reaching a parent. */
+    if (channel === 'sms' && /\{\{\s*[a-z0-9_]+\s*\}\}/.test(body)) {
+      const left = [...new Set([...body.matchAll(TEMPLATE_VAR)].map((x) => x[1]))].join(', ')
+      throw new MessagingError('no_template', `the ${req.template_code} SMS was not sent: nothing to fill in ${left}`)
+    }
     const id = crypto.randomUUID(), at = new Date().toISOString()
     // An SMS is billed per part: a Hindi or emoji body is UCS-2 at 70 characters a part.
     const seg = channel === 'sms' ? smsSegments(body) : null

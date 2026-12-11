@@ -111,13 +111,15 @@ export function registerAttendanceWorkflow(r: Router) {
     const onDate = c.url.searchParams.get('on_date') ?? ''
     const day = onDate !== '' ? onDate : todayIST()
     // DISTINCT: a period-wise register has a row per period, and a child absent all day is one alert, not six.
-    const targets = (await c.db.prepare(`SELECT DISTINCT g.user_id, st.id AS student_id, trim(COALESCE(st.first_name,'') || ' ' || COALESCE(st.last_name,'')) AS student
+    const targets = (await c.db.prepare(`SELECT DISTINCT g.user_id, st.id AS student_id, trim(COALESCE(st.first_name,'') || ' ' || COALESCE(st.last_name,'')) AS student,
+        (SELECT cl.name || COALESCE('-' || se.name, '') FROM enrollments en JOIN classes cl ON cl.id = en.class_id LEFT JOIN sections se ON se.id = en.section_id
+          WHERE en.student_id = st.id AND en.status = 'active' ORDER BY en.enrolled_on DESC LIMIT 1) AS cls
         FROM student_attendance sa JOIN students st ON st.id = sa.student_id
         JOIN student_guardians sg ON sg.student_id = st.id AND sg.is_primary JOIN guardians g ON g.id = sg.guardian_id
-       WHERE substr(sa.on_date,1,10) = ? AND sa.status = 'absent' AND g.user_id IS NOT NULL`).bind(day).all<{ user_id: string; student_id: string; student: string }>()).results
+       WHERE substr(sa.on_date,1,10) = ? AND sa.status = 'absent' AND g.user_id IS NOT NULL`).bind(day).all<{ user_id: string; student_id: string; student: string; cls: string | null }>()).results
     // Keyed per child per day: pressing the button twice, or after a later period, sends nothing new.
     await enqueueMessageSends(c.env, c.id.institution!.id, targets.map((t) => ({ channel: 'sms', template_key: 'attendance.absent', to_user_id: t.user_id,
-      vars: { student: t.student, date: day }, student_id: t.student_id, source_kind: 'absence_alert', dedupe_key: `absence:${day}:${t.student_id}` })))
+      vars: absentVars(t.student, day, t.cls ?? ''), student_id: t.student_id, source_kind: 'absence_alert', dedupe_key: `absence:${day}:${t.student_id}` })))
     return json({ absent_students: targets.length, messages_queued: targets.length }, 202)
   })
 
@@ -182,7 +184,7 @@ export function registerAttendanceWorkflow(r: Router) {
       const run = uuid()
       for (const k of names) {
         const template = kind === 'absent' ? 'attendance.absent' : 'messaging.direct'
-        const vars = kind === 'absent' ? { student: k.name, date: day } : { text: `${k.name} was marked present on ${day}.`, subject: 'Attendance' }
+        const vars = kind === 'absent' ? absentVars(k.name, day, await classOf(k.id)) : { text: `${k.name} was marked present on ${day}.`, subject: 'Attendance' }
         const cls = await classOf(k.id)
         for (const t of tests.filter((x) => x.student_id === k.id && x.uid)) {
           for (const ch of [...(inApp ? ['in_app'] : []), ...paid]) {
@@ -210,10 +212,10 @@ export function registerAttendanceWorkflow(r: Router) {
         .bind(`dk:${key}:`, kind, k.id, `${day}:%`).first()
       if (told) { already++; continue }
       const template = kind === 'absent' ? 'attendance.absent' : 'messaging.direct'
-      const vars = kind === 'absent' ? { student: k.name, date: day } : { text: `${k.name} was marked present on ${day}.`, subject: 'Attendance' }
+      const vars = kind === 'absent' ? absentVars(k.name, day, await classOf(k.id)) : { text: `${k.name} was marked present on ${day}.`, subject: 'Attendance' }
       const people = (await c.db.prepare(`SELECT g.user_id AS uid, g.phone, g.full_name AS name FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id
           WHERE sg.student_id = ? AND NOT sg.portal_blocked AND ${ALERT_GUARDIANS}`).bind(k.id).all<{ uid: string | null; phone: string | null; name: string | null }>()).results
-      const cls = paid.includes('whatsapp') ? await classOf(k.id) : ''
+      const cls = await classOf(k.id)
       const phones = new Set<string>()
       for (const p of people) {
         if (p.uid) {
@@ -258,4 +260,14 @@ export function registerAttendanceWorkflow(r: Router) {
              (SELECT count(*) FROM transport_allocations) AS hostel_students`).bind(today, addDays(today, 30)).first()
     return ok(k)
   })
+}
+
+/* The absent SMS is a DLT template written with student_name, class_name and
+   on_date (owner, 2026-12-11: a test SMS arrived with {{student_name}} in it,
+   because only student and date were passed). Both spellings, so the
+   WhatsApp and in-app wording that use the short names keep working. */
+function absentVars(name: string, day: string, cls: string): Record<string, string> {
+  const [y, m, d] = day.slice(0, 10).split('-')
+  const onDate = d && m && y ? `${d}-${m}-${y}` : day
+  return { student: name, date: day, student_name: name, class_name: cls, on_date: onDate }
 }
