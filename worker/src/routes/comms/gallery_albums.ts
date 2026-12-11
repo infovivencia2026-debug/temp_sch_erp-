@@ -149,17 +149,18 @@ export const REACHES_KIDS = `EXISTS (SELECT 1 FROM gallery_album_targets t JOIN 
 type Recipient = [user: string, student: string | null]
 
 /** One bell row per recipient for this album and kind: a second event updates it (unread again) rather than stacking. */
-async function bell(c: Ctx, people: Recipient[], kind: string, a: AlbumRow, title: string, body: string, link: string): Promise<void> {
+async function bell(c: Ctx, people: Recipient[], kind: string, a: AlbumRow, title: string, body: string, link: string, added = 0): Promise<void> {
   if (!people.length) return
   const inst = institutionId(c), at = now()
   const stmts: D1PreparedStatement[] = []
   for (let i = 0; i < people.length; i += 400) {
     const pairs = JSON.stringify(people.slice(i, i + 400).map(([u, s]) => [u, s, uuid()]))
-    stmts.push(c.db.prepare(`UPDATE notifications SET title = ?, body = ?, link = ?, created_at = ?, pushed_at = NULL, read_at = NULL, dismissed_at = NULL
+    stmts.push(c.db.prepare(`UPDATE notifications SET title = CASE WHEN ? > 0 AND read_at IS NULL AND dismissed_at IS NULL AND title LIKE '% added to %'
+          THEN (CAST(title AS INTEGER) + ?) || ' new photos or videos added to ' || ? ELSE ? END, body = ?, link = ?, created_at = ?, pushed_at = NULL, read_at = NULL, dismissed_at = NULL
         WHERE kind = ? AND source_kind = 'gallery_album' AND source_id = ?
           AND EXISTS (SELECT 1 FROM json_each(?) j WHERE json_extract(j.value, '$[0]') = notifications.user_id
                         AND COALESCE(json_extract(j.value, '$[1]'), '') = COALESCE(notifications.student_id, ''))`)
-      .bind(title, body, link, at, kind, a.id, pairs))
+      .bind(added, added, a.title.slice(0, 160), title, body, link, at, kind, a.id, pairs))
     stmts.push(c.db.prepare(`INSERT OR IGNORE INTO notifications (id, institution_id, user_id, student_id, kind, title, body, link, source_kind, source_id, created_at)
         SELECT json_extract(j.value, '$[2]'), ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), ?, ?, ?, ?, 'gallery_album', ?, ? FROM json_each(?) j`)
       .bind(inst, kind, title, body, link, a.id, at, pairs))
@@ -179,7 +180,7 @@ async function notifyAdmins(c: Ctx, a: AlbumRow, added = 0): Promise<void> {
       WHERE r.key = 'institution_admin' AND u.status = 'active' AND u.id <> ?`).bind(a.posted_by).all<{ id: string }>()).results ?? []
   const who = await nameOf(c, a.posted_by)
   const title = added ? `${added} new photo${added === 1 ? '' : 's'} or video${added === 1 ? '' : 's'} added to ${a.title}` : 'Gallery album waiting for approval'
-  await bell(c, admins.map((x) => [x.id, null]), 'gallery_album_review', a, title.slice(0, 200), `${who}: ${a.title}`.slice(0, 240), STAFF_LINK(a.id))
+  await bell(c, admins.map((x) => [x.id, null]), 'gallery_album_review', a, title.slice(0, 200), `${who}: ${a.title}`.slice(0, 240), STAFF_LINK(a.id), added)
 }
 
 async function notifyFamilies(c: Ctx, a: AlbumRow, title = `New album: ${a.title}`): Promise<number> {

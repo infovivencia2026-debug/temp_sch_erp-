@@ -58,7 +58,6 @@ import { I18nProvider } from '@/lib/i18n'
 import { bootedOffline, rememberBootQueries } from '@/lib/offline-boot'
 import { exposeWarmProbe } from '@/lib/warm-frame'
 import { onSent } from '@/lib/outbox'
-import { shell } from '@/lib/shell'
 import { NavSettled, useNavPending } from '@/lib/nav-pending'
 
 /* The stand-in while a screen's code loads, in the shape of that kind of
@@ -177,12 +176,6 @@ exposeWarmProbe(queryClient)
    data. Start from the real state; saved screens then show their copy. */
 if (typeof navigator !== 'undefined' && navigator.onLine === false) onlineManager.setOnline(false)
 onSent(() => void queryClient.invalidateQueries())
-/* The app-icon badge follows the bell's unread count (lib/shell.ts). */
-queryClient.getQueryCache().subscribe((ev) => {
-  if (ev.type !== 'updated' || ev.action.type !== 'success' || ev.query.queryKey[0] !== 'notifications') return
-  const n = (ev.query.state.data as { unread?: number } | undefined)?.unread
-  if (typeof n === 'number') shell()?.setBadge?.(n)
-})
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
     if (bootedOffline()) void queryClient.invalidateQueries({ queryKey: ['session'] })

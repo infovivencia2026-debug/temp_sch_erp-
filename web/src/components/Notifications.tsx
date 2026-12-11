@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { shell } from '@/lib/shell'
 import { createPortal } from 'react-dom'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { useFeatureHref, useFeatureHrefAny } from '@/features/bento/bento-kit'
@@ -512,6 +513,9 @@ export default function Notifications() {
      still wins once they have picked one. */
   const shownType = type ?? (countFor('messages') > 0 || countFor('activity') === 0 ? 'messages' : 'activity')
   const unread = countFor('messages') + countFor('activity')
+  /* The app-icon badge shows the bell's own number (2026-12-11: the icon read the
+     raw server count, so a teacher-parent saw the other side's rows on it). */
+  useEffect(() => { if (!feed.isPending) shell()?.setBadge?.(unread) }, [unread, feed.isPending])
   const newStatuses = (statuses.data?.items ?? []).filter((x) => !x.seen && Date.now() - new Date(x.posted_at ?? x.posted_on).getTime() < 7 * 86400000).length
   void newStatuses
   void isMessage
