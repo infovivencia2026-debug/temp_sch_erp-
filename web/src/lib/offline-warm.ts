@@ -92,7 +92,17 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
       }
     }
 
+    /* MAIL AND MESSAGES FIRST (owner, 2026-12-11: Mail blank offline on a
+       fresh sign-in). The hidden copy goes through the menu one screen at a
+       time, so whatever comes late in menu order was not saved yet when the
+       signal went. The screens people open in a dead spot go to the front. */
+    const first = (p: string) => (/inbox|mail|messag|chat/i.test(p) ? 0 : 1)
+    const ordered = [...new Set(paths)].sort((a, b) => first(a) - first(b))
+
     idle(async () => {
+      /* Data before code: every screen's code is already saved by the service
+         worker (erp-warm-all), so the hidden copy goes first. */
+      if (navigator.onLine !== false) await warmScreens(userId, ordered.slice(0, 80), qc)
       // Chunks: a few at a time, so the warm never competes with a real tap.
       const queue = toLoad.slice(0, CHUNK_BUDGET)
       /* ONE AT A TIME, EACH IN ITS OWN IDLE MOMENT (2026-11-23).
@@ -106,7 +116,6 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
       }
       /* Every menu screen's data, through a hidden read-only copy of the app
          (lib/warm-frame.ts); then this tab takes in what it saved. */
-      if (navigator.onLine !== false) await warmScreens(userId, [...new Set(paths)].slice(0, 80), qc)
       if (!isParent || navigator.onLine === false) return
       // Data: the family's four everyday screens, per child.
       try {
