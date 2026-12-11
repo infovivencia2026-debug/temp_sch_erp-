@@ -215,11 +215,12 @@ export interface DigestCounts { open: number; high: number; new_this_week: numbe
 
 export async function digestCounts(db: D1Database, where = '1', args: unknown[] = []): Promise<DigestCounts> {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
-  const rows = (await db.prepare(`SELECT rule, severity, status, first_seen_at, status_at FROM ai_warnings w WHERE (${where}) AND (cleared_at IS NULL OR status_at >= ?)`)
-    .bind(...args, weekAgo).all<{ rule: string; severity: string; status: string; first_seen_at: string; status_at: string | null }>()).results ?? []
+  const rows = (await db.prepare(`SELECT rule, severity, status, first_seen_at, status_at, cleared_at FROM ai_warnings w WHERE (${where}) AND (cleared_at IS NULL OR status_at >= ?)`)
+    .bind(...args, weekAgo).all<{ rule: string; severity: string; status: string; first_seen_at: string; status_at: string | null; cleared_at: string | null }>()).results ?? []
   const d: DigestCounts = { open: 0, high: 0, new_this_week: 0, resolved_this_week: 0, by_rule: {} }
   for (const r of rows) {
     if (r.status === 'resolved') { if (r.status_at && r.status_at >= weekAgo) d.resolved_this_week++; continue }
+    if (r.cleared_at) continue // condition gone: not open (2026-12-11)
     d.open++
     if (r.severity === 'high') d.high++
     if (r.first_seen_at >= weekAgo) d.new_this_week++
