@@ -140,6 +140,7 @@ export default function Inbox() {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [drawer, setDrawer] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [sigOpen, setSigOpen] = useState(false)
   const [newLabel, setNewLabel] = useState(false)
   const [original, setOriginal] = useState<string | null>(null)
 
@@ -254,7 +255,7 @@ export default function Inbox() {
   })
 
   const sig = settingsQ.data?.signature?.trim()
-  const withSig = (body: string) => (sig ? `${body}<br><br>-- <br>${textToHtml(sig)}` : body)
+  const withSig = (body: string) => (sig ? `${body}<br><br>-- <br>${sigHtml(sig, sigLogo(session))}` : body)
   const compose = () => setDraft({ to: '', cc: '', subject: '', html: withSig('') })
   const reply = (m: MailMessage, all: boolean) => {
     const me = (addr || box.data?.address || '').toLowerCase()
@@ -367,6 +368,10 @@ export default function Inbox() {
             </button>
           )
         })}
+        <button type="button" className="gm-nav-item" onClick={() => fromDrawer(() => setSigOpen(true))}>
+          <Sym name="signature" />
+          <span className="name">Signature</span>
+        </button>
       </div>
       <div className="gm-labels-head">
         <span>LABELS</span>
@@ -515,6 +520,7 @@ export default function Inbox() {
         </div>
       )}
       {draft && <Compose draft={draft} from={here} signature={settingsQ.data?.signature ?? ''} onClose={() => setDraft(null)} onReopen={setDraft} />}
+      {sigOpen && <Dialog onClose={() => setSigOpen(false)} title="Signature"><SettingsForm part="signature" address={here} /></Dialog>}
       {settings && <MailSettingsDialog labels={labelList} onClose={() => setSettings(false)} />}
       {newLabel && <NewLabel onClose={() => setNewLabel(false)} />}
       {original !== null && (
@@ -853,6 +859,8 @@ const EMOJI = ['😀', '😊', '🙂', '😉', '😍', '🙏', '👍', '👏', '
 type WinMode = 'normal' | 'min' | 'full'
 
 function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; from: string; signature: string; onClose: () => void; onReopen: (d: Draft) => void }) {
+  const session = useSession()
+  const [logoOn, setLogoOn] = useState(() => localStorage.getItem(SIG_LOGO) !== '0')
   const qc = useQueryClient()
   const toast = useToast()
   const phone = usePhone()
@@ -923,7 +931,7 @@ function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; 
   }
   const addSignature = () => {
     if (!signature.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
-    restore(); document.execCommand('insertHTML', false, `<br>-- <br>${textToHtml(signature.trim())}`); keep(); touch()
+    restore(); document.execCommand('insertHTML', false, `<br>-- <br>${sigHtml(signature.trim(), sigLogo(session))}`); keep(); touch()
   }
 
   const close = async () => {
@@ -1186,7 +1194,31 @@ function MailSettingsDialog({ labels, onClose }: { labels: MailLabel[]; onClose:
   )
 }
 
-function SettingsForm({ part }: { part: 'signature' | 'vacation' }) {
+/* The school logo above the signature: its public address (the sign-in
+   page's), so it shows in the reader's own mail app. Off per person. */
+const SIG_LOGO = 'erp.mail.siglogo'
+function sigLogo(session: ReturnType<typeof useSession>): string | null {
+  const i = session.institution
+  if (!i?.logo_key || localStorage.getItem(SIG_LOGO) === '0') return null
+  const country = (i.locale?.split('-')[1] || 'in').toLowerCase()
+  return `${location.origin}/${country}/${i.slug}/logo`
+}
+function sigHtml(text: string, logo: string | null): string {
+  return (logo ? `<img src="${logo}" alt="" width="72" style="display:block;margin:0 0 8px">` : '') + textToHtml(text)
+}
+
+/* A signature from what the ERP already knows: name, role, school, the
+   school's phone, this mail address and the school's website. */
+function suggestSignature(session: ReturnType<typeof useSession>, address?: string): string {
+  const inst = session.institution
+  const role = (session.user?.roles ?? [])[0]?.replace(/_/g, ' ').replace(/w/g, (x) => x.toUpperCase())
+  const domain = address?.split('@')[1]
+  return [session.user?.full_name, role, inst?.display_name || inst?.name, inst?.phone && `Phone: ${inst.phone}`,
+    address && `Email: ${address}`, domain && `Website: ${domain}`].filter(Boolean).join("\n")
+}
+
+function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; address?: string }) {
+  const session = useSession()
   const qc = useQueryClient()
   const toast = useToast()
   const s = useQuery({ queryKey: ['mail', 'settings'], queryFn: () => api.call('GET /comms/mail/settings') })
@@ -1201,11 +1233,20 @@ function SettingsForm({ part }: { part: 'signature' | 'vacation' }) {
   const up = <K extends keyof MailSettings>(k: K) => (x: MailSettings[K]) => setV({ ...v, [k]: x })
   return (
     <div className="space-y-3">
-      {part === 'signature' ? (
+      {part === 'signature' ? (<>
         <Field label="Signature" hint="Added below what you write in new mail, replies and forwards.">
-          <Textarea value={v.signature} onChange={up('signature')} rows={4} maxRows={10} />
+          <Textarea value={v.signature} onChange={up('signature')} rows={6} maxRows={12} />
         </Field>
-      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="ghost" onClick={() => setV({ ...v, signature: suggestSignature(session, address) })}>Fill in for me</Button>
+          {session.institution?.logo_key && <Switch on={logoOn} onChange={(x) => { localStorage.setItem(SIG_LOGO, x ? '1' : '0'); setLogoOn(x) }} label="School logo" />}
+        </div>
+        <div>
+          <p className="mb-2 text-[13px] font-medium">Preview</p>
+          <div className="rounded-xl border border-[color:var(--gm-line,var(--border))] bg-white p-4 text-[14px] leading-[20px] text-[#1f1f1f]"
+            dangerouslySetInnerHTML={{ __html: v.signature.trim() ? sigHtml(v.signature.trim(), sigLogo(session)) : '<span style="color:#5f6368">Nothing yet. Type above or press Fill in for me.</span>' }} />
+        </div>
+      </>) : (
         <>
           <div className="flex items-center justify-between gap-3">
             <p className="text-[14px]">Reply on its own while you are away. Each sender gets it once in 4 days; lists and no-reply senders never do.</p>
