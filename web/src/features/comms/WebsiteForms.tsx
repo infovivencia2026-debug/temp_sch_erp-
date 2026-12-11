@@ -673,7 +673,7 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
           </div>
           {/* Select every student the filters show, then Move to Stage 2 (owner, 2026-12-03). */}
           {board.length > 0 && (
-            <div className="flex items-center gap-3 text-[14px]">
+            <div className="relative z-10 flex h-10 w-fit items-center gap-3 text-[14px] sm:-mb-14">
               <Checkbox label={board.every((r) => picked.has(r.id)) ? `Clear all ${board.length}` : `Select all ${board.length} shown`}
                 checked={board.every((r) => picked.has(r.id))}
                 onChange={() => setPicked(board.every((r) => picked.has(r.id)) ? new Set() : new Set(board.map((r) => r.id)))} />
