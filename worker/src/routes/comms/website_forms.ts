@@ -349,12 +349,13 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
         return withCors(json({ ok: true, id: rep, updated: true }, 200))
       }
     }
+    let again = false
     if (/^[0-9a-f-]{36}$/i.test(rep)) {
       const old = await t.db.prepare(`SELECT data, files, created_at FROM website_form_responses WHERE id = ? AND form_id = ?`).bind(rep, f.id).first<{ data: string; files: string; created_at: string }>()
       if (old && (JSON.parse(old.files || '[]') as unknown[]).length === 0 && Date.now() - Date.parse(old.created_at) < 86400000) {
         const od = JSON.parse(old.data || '{}') as Record<string, string>
         const same = Object.entries(od).every(([k, v]) => k === 'application_stage' || (data[k] ?? '').trim() === String(v).trim())
-        if (same) stmts.push(t.db.prepare(`DELETE FROM website_form_responses WHERE id = ? AND form_id = ?`).bind(rep, f.id))
+        if (same) { again = true; stmts.push(t.db.prepare(`DELETE FROM website_form_responses WHERE id = ? AND form_id = ?`).bind(rep, f.id)) }
       }
     }
     stmts.push(t.db.prepare(`INSERT INTO website_form_responses (id, institution_id, form_id, data, files, source, page_url, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?)`)
@@ -373,7 +374,8 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
          and nobody holds 'auth', so no form sent a notification after that. */
       .bind('comms.website_forms.write', 'institution.settings.write').all<{ id: string }>()
     const one = `New response: ${f.title}`, many = ` new responses: ${f.title}`
-    for (const h of holders.results) {
+    /* The same student sending the same details again replaces their row: no new alert. */
+    for (const h of again ? [] : holders.results) {
       const nid = crypto.randomUUID()
       stmts.push(t.db.prepare(`INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, source_kind, source_id, created_at)
           SELECT ?1, ?2, ?3, 'website_form', CASE WHEN c = 0 THEN ?4 ELSE (c + 1) || ?5 END, ?6, CASE WHEN c = 0 THEN ?10 ELSE ?9 END, 'website_form_response', ?7, ?8
