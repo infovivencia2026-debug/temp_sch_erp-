@@ -1210,7 +1210,9 @@ function sigHtml(text: string, logo: string | null): string {
    school's phone, this mail address and the school's website. */
 function suggestSignature(session: ReturnType<typeof useSession>, address?: string): string {
   const inst = session.institution
-  const role = (session.user?.roles ?? [])[0]?.replace(/_/g, ' ').replace(/w/g, (x) => x.toUpperCase())
+  const ROLE: Record<string, string> = { institution_admin: "Administrator", principal: "Principal", faculty: "Teacher", hod: "Head of Department" }
+  const key = (session.user?.roles ?? [])[0] ?? ""
+  const role = ROLE[key] ?? key.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
   const domain = address?.split('@')[1]
   return [session.user?.full_name, role, inst?.display_name || inst?.name, inst?.phone && `Phone: ${inst.phone}`,
     address && `Email: ${address}`, domain && `Website: ${domain}`].filter(Boolean).join("\n")
@@ -1239,7 +1241,7 @@ function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; addre
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="ghost" onClick={() => setV({ ...v, signature: suggestSignature(session, address) })}>Fill in for me</Button>
-          {session.institution?.logo_key && <Switch on={logoOn} onChange={(x) => { localStorage.setItem(SIG_LOGO, x ? '1' : '0'); setLogoOn(x) }} label="School logo" />}
+          {session.institution?.logo_key && <label className="flex items-center gap-3 text-[14px]">School logo <Switch on={logoOn} onChange={(x) => { localStorage.setItem(SIG_LOGO, x ? '1' : '0'); setLogoOn(x) }} label="School logo" /></label>}
         </div>
         <div>
           <p className="mb-2 text-[13px] font-medium">Preview</p>
