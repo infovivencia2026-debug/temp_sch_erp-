@@ -561,12 +561,22 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
         <div className="w-44"><Select value="" placeholder={`Export ${scored ? board.length : shown.length}`} onChange={(v) => { const rows = scored ? boardRows() : allRows(); if (v === 'xlsx') saveExcel(form.title + ' responses', rows); else if (v === 'csv') saveCsv(form.title + ' responses', rows) }}
           options={[{ value: 'xlsx', label: 'Excel' }, { value: 'csv', label: 'CSV' }]} /></div>, slot)}
       {scored ? (
-        <CellGrid cols={4}>
-          <Stat label="Registered" icon={Inbox} value={items.length} hint={sorted.size ? `${sorted.size} in shortcuts` : undefined} tint onClick={() => pickCard('all')} active={quick === 'all'} />
-          <Stat label="Finished" value={done.length} tint />
-          <Stat label="Above 50%" value={pcts.filter((x) => x >= 50).length} tint />
-          <Stat label="Average · top" value={pcts.length ? `${Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length)}% · ${top}/60` : '-'} tint />
-        </CellGrid>
+        /* Who registered, who wrote, who is still to write, who passed half
+           (owner, 2026-12-11): one glance, a bar for each share. */
+        (() => {
+          const reg = items.length, wrote = done.length, yet = reg - wrote, above = pcts.filter((x) => x >= 50).length
+          const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
+          const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null
+          return (
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3.5">
+              <QuestCard label="Total registered" value={reg} sub="students" rgb="59,130,246" pct={100} onClick={() => pickCard('all')} active={quick === 'all'} />
+              <QuestCard label="Wrote the exam" value={wrote} sub={`of ${reg}`} rgb="16,185,129" pct={pc(wrote, reg)} foot={<><b>{pc(wrote, reg)}%</b> have written</>} />
+              <QuestCard label="Yet to write" value={yet} sub={`of ${reg}`} rgb="239,68,68" pct={pc(yet, reg)} foot={<><b>{pc(yet, reg)}%</b> still to write</>} />
+              <QuestCard label="Above 50%" value={above} sub={`of ${wrote} who wrote`} rgb="245,158,11" pct={pc(above, wrote)}
+                foot={avg != null ? <>avg <b>{avg}%</b> · top <b>{top}/60</b></> : 'No scores yet'} />
+            </div>
+          )
+        })()
       ) : (
         <CellGrid cols={3}>
           <Stat label="Responses" icon={Inbox} value={items.length} hint={sorted.size ? `${items.filter((x) => !sorted.has(x.id)).length} to sort · ${sorted.size} in shortcuts` : 'All received'} tint onClick={() => pickCard('all')} active={quick === 'all'} />
@@ -990,4 +1000,26 @@ function niceKey(k: string): string {
   if (KEY_LABELS[k]) return KEY_LABELS[k]
   const words = k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase()
   return words ? words[0].toUpperCase() + words.slice(1) : k
+}
+
+/* One Quest overview card: label, big number, a bar for its share, a line under. */
+function QuestCard({ label, value, sub, rgb, pct, foot, onClick, active }: {
+  label: string; value: number; sub: string; rgb: string; pct: number; foot?: React.ReactNode; onClick?: () => void; active?: boolean
+}) {
+  const style = { '--c': rgb, background: `linear-gradient(160deg, rgba(${rgb},.12), var(--card, #fff) 70%)`, borderColor: active ? `rgb(${rgb})` : `rgba(${rgb},.22)` } as React.CSSProperties
+  const Tag = onClick ? 'button' : 'div'
+  return (
+    <Tag type={onClick ? 'button' : undefined} onClick={onClick} style={style}
+      className="flex min-w-0 flex-col gap-2 rounded-2xl border p-4 text-left md:px-[18px]">
+      <span className="truncate text-[13px] font-semibold text-muted-foreground">{label}</span>
+      <span className="flex items-baseline gap-1.5 leading-none">
+        <span className="text-[28px] font-extrabold tabular-nums text-foreground md:text-[32px]">{value}</span>
+        <span className="truncate text-xs text-muted-foreground">{sub}</span>
+      </span>
+      <span className="block h-1.5 overflow-hidden rounded-full" style={{ background: `rgba(${rgb},.15)` }}>
+        <i className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, pct)}%`, background: `rgb(${rgb})` }} />
+      </span>
+      {foot && <span className="text-xs text-muted-foreground [&_b]:font-bold [&_b]:text-[rgb(var(--c))]">{foot}</span>}
+    </Tag>
+  )
 }
