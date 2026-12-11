@@ -360,13 +360,19 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
      jumped and the page shook. Now a background refresh is held back and a
      note offers it; the school's own actions (open, delete) show at once. */
   const take = useRef(true)
+  /* The first answer from the server after opening is shown, not held back:
+     opened from a notification, the saved copy painted first and the very
+     response the notice was about sat behind "New updates" (Yajur, 2026-12-11). */
+  const live = useRef(false)
   const [snap, setSnap] = useState<{ id: string; d: NonNullable<typeof q.data> } | null>(null)
   const [fresh, setFresh] = useState(false)
   useEffect(() => {
     if (!q.data) return
-    if (take.current || !snap || snap.id !== form.id) { take.current = false; setSnap({ id: form.id, d: q.data }); setFresh(false) }
+    const firstLive = !live.current && q.isFetchedAfterMount
+    if (firstLive) live.current = true
+    if (take.current || firstLive || !snap || snap.id !== form.id) { take.current = false; setSnap({ id: form.id, d: q.data }); setFresh(false) }
     else if (q.data !== snap.d) setFresh(true)
-  }, [q.data, form.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q.data, q.isFetchedAfterMount, form.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const data = snap && snap.id === form.id ? snap.d : q.data
   const showFresh = () => { if (q.data) setSnap({ id: form.id, d: q.data }); setFresh(false) }
   const [rsp, setRsp] = useSearchParams()
