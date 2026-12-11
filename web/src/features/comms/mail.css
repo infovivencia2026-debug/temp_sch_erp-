@@ -221,7 +221,7 @@ html.dark .gm .gm-avatar { color: #062e6f; }
 /* Phone: no side bar; it is the drawer */
 .gm .gm-drawer { position: fixed; inset: 0; z-index: 20; }
 .gm .gm-drawer .scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); border: 0; }
-.gm .gm-drawer .sheet { position: absolute; top: 0; bottom: 0; left: 0; width: 296px; max-width: 85vw; background: var(--gm-bg); display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
+.gm .gm-drawer .sheet { position: absolute; top: 0; bottom: 0; left: 0; width: 50vw; min-width: 200px; max-width: 50vw; background: var(--gm-bg); display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
 .gm .gm-drawer .gm-sidebar { width: 100%; flex: 1; }
 @media (max-width: 639px) {
   .gm .gm-topbar { padding: 8px 8px 8px 4px; gap: 4px; }
@@ -367,3 +367,6 @@ html.dark .gm.gm-cphone .gm-send-icon { color: #a8c7fa; }
 /* While a compose window sits bottom-right, toasts go bottom-left like Gmail's,
    so a message never covers Send or the bottom bar. */
 @media (min-width: 640px) { body:has(.gm-cwin) [aria-live].fixed.inset-x-0 { align-items: flex-start !important; } }
+
+/* Compose as wide as the Inbox row, on the side bar and in the phone drawer (owner, 2026-12-11). */
+.gm .gm-sidebar .gm-compose:not(.fab) { width: 100%; justify-content: flex-start; }
