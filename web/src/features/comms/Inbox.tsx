@@ -100,7 +100,7 @@ function inertHtml(html: string, id?: string, files: MailMessage['attachments'] 
       return aid ? q + attUrl(id, aid, true) + q : all
     })
   }
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: 'self'; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;font:14px/20px Roboto,Arial,sans-serif;color:#1f1f1f;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: 'self'; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;display:flow-root;font:14px/20px Roboto,Arial,sans-serif;color:#1f1f1f;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
 }
 
 function ago(iso: string) {
@@ -607,8 +607,10 @@ function MailFrame({ doc }: { doc: string }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const fit = () => {
     const f = ref.current
-    const body = f?.contentDocument?.documentElement
-    if (f && body) f.style.height = `${body.scrollHeight}px`
+    const body = f?.contentDocument?.body
+    if (!f || !body) return
+    const h = `${Math.ceil(body.getBoundingClientRect().height)}px`
+    if (f.style.height !== h) f.style.height = h
   }
   /* Sized as soon as the words are in, not when the last picture arrives
      (the load event waits for every image on the sender's server), and
@@ -618,21 +620,24 @@ function MailFrame({ doc }: { doc: string }) {
     if (!f) return
     const ro = new ResizeObserver(fit)
     ro.observe(f)
+    /* The frame swaps its document when another mail opens, so for the
+       first seconds every new document is picked up and the height kept
+       in step; after that the observer and the pictures' load events do it. */
     let watched: Element | null = null
-    let raf = 0
     const look = () => {
       const d = f.contentDocument
       const root = d && d.URL !== 'about:blank' && d.body ? d.documentElement : null
       if (root && root !== watched) {
         watched = root
-        ro.observe(root)
-        fit()
+        ro.observe(d!.body)
         root.querySelectorAll('img').forEach((i) => i.addEventListener('load', fit))
       }
-      if (!d || d.readyState !== 'complete' || root !== watched) raf = requestAnimationFrame(look)
+      fit()
     }
-    raf = requestAnimationFrame(look)
-    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
+    const tick = setInterval(look, 150)
+    const stop = setTimeout(() => clearInterval(tick), 20_000)
+    look()
+    return () => { ro.disconnect(); clearInterval(tick); clearTimeout(stop) }
   }, [doc])
   return (
     <iframe ref={ref} title="Message" srcDoc={doc} onLoad={fit} scrolling="no"
