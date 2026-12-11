@@ -174,7 +174,7 @@ export async function storeMail(env: Env, db: D1Database, institutionId: string,
   opts: { fallbackFrom: string; receivedAt: string; read: boolean }): Promise<string> {
   const messageId = bareId(mail.messageId)
   const from = flatten(mail.from)[0] ?? { name: '', address: opts.fallbackFrom.toLowerCase() }
-  const html = mail.html && mail.html.length <= MAX_HTML ? mail.html : null
+  let html = mail.html && mail.html.length <= MAX_HTML ? mail.html : null
   const text = (mail.text?.trim() ? mail.text : mail.html ? htmlToText(mail.html) : '').slice(0, MAX_TEXT)
   const refs = refIds(mail.references)
   const inReplyTo = bareId(mail.inReplyTo)
@@ -194,6 +194,24 @@ export async function storeMail(env: Env, db: D1Database, institutionId: string,
     put.push(env.FILES_WRITE.put(key, bytes, { httpMetadata: { contentType: type } }))
     rows.push(db.prepare(`INSERT INTO mail_attachments (id, message_id, user_id, filename, content_type, size_bytes, r2_key, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(aid, id, user, (a.filename ?? 'attachment').slice(0, 255), type, bytes.byteLength, key, at))
+  }
+  /* Pictures placed in the body (cid:) are kept too, beside the message
+     rather than in its attachment list, and the body points at them, so a
+     photo or a signature logo shows where the sender put it. */
+  if (html) {
+    let n = 0
+    for (const a of mail.attachments) {
+      if (!a.contentId || !a.content || n >= MAX_ATTACHMENTS) continue
+      const type = (a.mimeType || '').toLowerCase()
+      if (!['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'].includes(type)) continue
+      const bytes = typeof a.content === 'string' ? new TextEncoder().encode(a.content) : new Uint8Array(a.content)
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_ATTACHMENT) continue
+      const ref = 'cid:' + a.contentId.replace(/^<|>$/g, '')
+      if (!html.includes(ref)) continue
+      const k = n++
+      put.push(env.FILES_WRITE.put(`${institutionId}/mail/${user}/${id}/inline-${k}`, bytes, { httpMetadata: { contentType: type } }))
+      html = html.split(ref).join(`/api/v1/comms/mail/${id}/inline/${k}`)
+    }
   }
   await Promise.all(put)
   await db.batch([

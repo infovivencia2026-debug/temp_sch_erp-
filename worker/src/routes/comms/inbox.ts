@@ -588,6 +588,20 @@ export function registerInbox(r: Router): void {
     } })
   })
 
+  /* A picture placed in a message's body (services/mail.ts storeMail): a
+     photo type only, shown in place, never run. Kept for a day by the
+     browser: it never changes. */
+  r.get('/comms/mail/{id}/inline/{n}', READ, async (c) => {
+    const user = owner(c)
+    const row = await c.db.prepare('SELECT id FROM mail_messages WHERE id = ? AND user_id = ?').bind(c.params.id, user).first()
+    if (!row || !/^\d{1,3}$/.test(c.params.n)) throw notFound('picture not found')
+    const obj = await c.env.FILES_WRITE.get(`${c.id.institution!.id}/mail/${user}/${c.params.id}/inline-${c.params.n}`)
+    const type = (obj?.httpMetadata?.contentType ?? '').toLowerCase()
+    if (!obj || !SAFE_IMAGES.has(type)) throw notFound('picture not found')
+    return new Response(obj.body, { headers: { 'content-type': type, 'x-content-type-options': 'nosniff',
+      'cache-control': 'private, max-age=86400, immutable', 'content-security-policy': "default-src 'none'; sandbox" } })
+  })
+
   // Every attachment of a message in one .zip (stored, not compressed: they are mostly PDFs and photos).
   r.get('/comms/mail/{id}/attachments.zip', READ, async (c) => {
     const user = owner(c)
@@ -707,6 +721,8 @@ async function removeMessage(c: Ctx, user: string, id: string) {
     if (!left) gone.push(k.r2_key)
   }
   if (gone.length) await c.env.FILES_WRITE.delete(gone)
+  const inline = await c.env.FILES_WRITE.list({ prefix: `${c.id.institution!.id}/mail/${user}/${id}/inline-` })
+  if (inline.objects.length) await c.env.FILES_WRITE.delete(inline.objects.map((o) => o.key))
 }
 
 /** Writes a draft (insert or update in place); files, when given, are added to it. */
