@@ -351,7 +351,12 @@ export async function getCatalog(c: Ctx): Promise<CatalogResponse> {
 
   type Sec = { slug: string; name: string; workspace: string; features: ReturnType<typeof feat>[] }
   type Role = { key: string; name: string; sections: Sec[] }
-  const ordered = [...CATALOG_ROLES.filter((r) => mine.has(r.key)), ...CATALOG_ROLES.filter((r) => !mine.has(r.key))]
+  /* Front office comes first for whoever holds it (owner, 2026-12-11): a
+     receptionist who also teaches lands on her desk work, and what she is
+     granted directly goes there too. */
+  const FIRST = ['front_office']
+  const rank = (k: string) => (FIRST.includes(k) ? 0 : 1)
+  const ordered = [...CATALOG_ROLES.filter((r) => mine.has(r.key)).sort((a, b) => rank(a.key) - rank(b.key)), ...CATALOG_ROLES.filter((r) => !mine.has(r.key))]
   const roles: Role[] = []
   for (const role of ordered) {
     if (held.size > 0 && !held.has(role.key)) continue
