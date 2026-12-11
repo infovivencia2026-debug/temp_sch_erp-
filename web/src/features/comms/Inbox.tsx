@@ -610,13 +610,30 @@ function MailFrame({ doc }: { doc: string }) {
     const body = f?.contentDocument?.documentElement
     if (f && body) f.style.height = `${body.scrollHeight}px`
   }
+  /* Sized as soon as the words are in, not when the last picture arrives
+     (the load event waits for every image on the sender's server), and
+     again each time the content grows, so a late picture is never cut off. */
   useEffect(() => {
     const f = ref.current
     if (!f) return
     const ro = new ResizeObserver(fit)
     ro.observe(f)
-    return () => ro.disconnect()
-  }, [])
+    let watched: Element | null = null
+    let raf = 0
+    const look = () => {
+      const d = f.contentDocument
+      const root = d && d.URL !== 'about:blank' && d.body ? d.documentElement : null
+      if (root && root !== watched) {
+        watched = root
+        ro.observe(root)
+        fit()
+        root.querySelectorAll('img').forEach((i) => i.addEventListener('load', fit))
+      }
+      if (!d || d.readyState !== 'complete' || root !== watched) raf = requestAnimationFrame(look)
+    }
+    raf = requestAnimationFrame(look)
+    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
+  }, [doc])
   return (
     <iframe ref={ref} title="Message" srcDoc={doc} onLoad={fit} scrolling="no"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer"
