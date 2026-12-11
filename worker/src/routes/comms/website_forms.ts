@@ -379,7 +379,7 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
       const nid = crypto.randomUUID()
       stmts.push(t.db.prepare(`INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, source_kind, source_id, created_at)
           SELECT ?1, ?2, ?3, 'website_form', CASE WHEN c = 0 THEN ?4 ELSE (c + 1) || ?5 END, ?6, CASE WHEN c = 0 THEN ?10 ELSE ?9 END, 'website_form_response', ?7, ?8
-          FROM (SELECT MAX(COUNT(*) - 1, 0) c FROM website_form_responses WHERE form_id = ?11 AND is_read = 0))`)
+          FROM (SELECT MAX(COUNT(*) - 1, 0) c FROM website_form_responses WHERE form_id = ?11 AND is_read = 0)`)
         .bind(nid, inst, h.id, one, many, `Latest: ${who} filled the ${f.title} form on the website.`, respId, ts,
           // One response opens it; several open the form's responses (2026-12-09).
           `/go/website_forms?form=${f.id}&tab=responses`, `/go/website_forms?form=${f.id}&tab=responses&r=${respId}`, f.id))
