@@ -33,7 +33,7 @@ function Sym({ name, fill = false, className }: { name: string; fill?: boolean; 
    laid out as a mail app that takes the whole screen: the ERP's side bar,
    top bar and dock step aside, and "Back to ERP" brings them back. Only the
    signed-in person's mailbox is ever fetched. HTML mail is shown in a frame
-   sandboxed without scripts, with remote content blocked. */
+   sandboxed without scripts; pictures (logos, photos) are shown. */
 
 type View = MailView | `label:${string}`
 const FOLDERS: { key: MailView; label: string; icon: string }[] = [
@@ -89,9 +89,18 @@ interface Draft {
 }
 
 /* The sender's HTML, made inert: no scripts (sandbox), no reach into the app,
-   nothing fetched from outside (CSP), links open in a new tab. */
-function inertHtml(html: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;font:14px/20px Roboto,Arial,sans-serif;color:#1f1f1f;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
+   only pictures load from outside (CSP), links open in a new tab. Pictures
+   sent inside the mail (cid:) point at its attachment of the same name. */
+function inertHtml(html: string, id?: string, files: MailMessage['attachments'] = []): string {
+  if (id && files.length) {
+    const byName = new Map(files.map((a) => [a.filename.toLowerCase(), a.id]))
+    html = html.replace(/(["'])cid:([^"']+)["']/gi, (all, q: string, cid: string) => {
+      const k = decodeURIComponent(cid).toLowerCase()
+      const aid = byName.get(k) ?? byName.get(k.split('@')[0]) ?? (files.filter((a) => isImage(a.content_type)).length === 1 ? files.find((a) => isImage(a.content_type))!.id : undefined)
+      return aid ? q + attUrl(id, aid, true) + q : all
+    })
+  }
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: 'self'; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;font:14px/20px Roboto,Arial,sans-serif;color:#1f1f1f;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
 }
 
 function ago(iso: string) {
@@ -609,8 +618,8 @@ function MailFrame({ doc }: { doc: string }) {
   )
 }
 
-function Body({ text, html }: { text: string; html: string | null }) {
-  const doc = useMemo(() => (html ? inertHtml(html) : ''), [html])
+function Body({ text, html, id, files }: { text: string; html: string | null; id?: string; files?: MailMessage['attachments'] }) {
+  const doc = useMemo(() => (html ? inertHtml(html, id, files) : ''), [html, id, files])
   return html ? <MailFrame doc={doc} /> : <pre className="whitespace-pre-wrap break-words text-[14px] leading-[20px]" style={{ fontFamily: 'inherit' }}>{text || '(no text)'}</pre>
 }
 
@@ -766,7 +775,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
             </span>
             <span className="gm-sub shrink-0 text-[12px]">{ago(t.received_at)}</span>
           </button>
-          {shown.has(t.id) && <div className="mt-3 space-y-3"><Body text={t.text} html={t.html} /><Files id={t.id} files={t.attachments} /></div>}
+          {shown.has(t.id) && <div className="mt-3 space-y-3"><Body text={t.text} html={t.html} id={t.id} files={t.attachments} /><Files id={t.id} files={t.attachments} /></div>}
         </section>
       ))}
 
@@ -779,7 +788,7 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
         <span className="when">{formatDateTime(m.received_at)}</span>
       </div>
       <div className="mt-5 space-y-5">
-        <Body text={m.text} html={m.html} />
+        <Body text={m.text} html={m.html} id={m.id} files={m.attachments} />
         <Files id={m.id} files={m.attachments} />
       </div>
       {out && (
