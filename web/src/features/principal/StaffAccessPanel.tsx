@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { api, type List } from '@/lib/api'
@@ -51,6 +51,12 @@ export function StaffAccessPanel({ user, roles, onClose }: {
     (directDraft.size !== savedDirect.size || [...directDraft].some((k) => !savedDirect.has(k)))
   const dirty = rolesChanged || directChanged
 
+  useEffect(() => {
+    if (!done) return
+    if (roleDraft && [...roleDraft].sort().join() === [...savedRoles].sort().join()) setRoleDraft(null)
+    if (directDraft && directDraft.size === savedDirect.size && [...directDraft].every((k) => savedDirect.has(k))) setDirectDraft(null)
+  })
+
   const save = useMutation({
     mutationFn: async () => {
       if (rolesChanged) {
@@ -59,9 +65,9 @@ export function StaffAccessPanel({ user, roles, onClose }: {
       }
       if (directChanged) await api.put(`/api/v1/admin/users/${user.id}/permissions`, { permission_keys: [...direct] })
     },
+    /* The saved choice stays on screen until the refetched lists agree with
+       it: clearing it first showed the old roles again for a moment. */
     onSuccess: () => {
-      setRoleDraft(null)
-      setDirectDraft(null)
       setDone(true)
       qc.invalidateQueries({ queryKey: ['user-permissions', user.id] })
       qc.invalidateQueries({ queryKey: ['school-logins'] })
@@ -199,7 +205,7 @@ export function StaffAccessPanel({ user, roles, onClose }: {
         <Button variant="ghost" onClick={() => { setRoleDraft(null); setDirectDraft(null) }} disabled={!dirty || save.isPending}>Cancel</Button>
         <Button variant="ghost" onClick={onClose}>Close</Button>
         <span className="text-[13px] text-muted-foreground">
-          {dirty ? 'Not saved yet.' : done ? 'Saved. Takes effect the next time they sign in.' : ''}
+          {dirty ? 'Not saved yet.' : done ? 'Saved. Shows on their screen within a minute.' : ''}
         </span>
       </div>
     </div>
