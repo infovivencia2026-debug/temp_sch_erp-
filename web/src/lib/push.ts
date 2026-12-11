@@ -27,7 +27,10 @@ export function registerPushToken(userID?: string, tries = 0) {
     if (tries < 12 && window.ErpShell?.pushToken) setTimeout(() => registerPushToken(userID, tries + 1), 5000)
     return
   }
-  const mark = `${userID}:${token}`
+  /* Once a day, not once ever: a token the server dropped (a dead send, a
+     restore) came back only with a new token, so that phone heard nothing
+     again (Yajur, 2026-12-10). */
+  const mark = `${userID}:${token}:${new Date().toISOString().slice(0, 10)}`
   try {
     if (localStorage.getItem(KEY) === mark) return
   } catch {

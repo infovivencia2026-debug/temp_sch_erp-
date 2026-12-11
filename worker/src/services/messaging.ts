@@ -1099,7 +1099,8 @@ export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<voi
     let delivered = false
     const held = tokens.get(r.user_id) ?? []
     for (const t of held) {
-      let link = r.link ?? ''
+      // No page of its own (a report digest): open that notice itself.
+      let link = r.link || '/?note=' + r.id
       if (link.startsWith('/')) link = base + link
       try {
         const res = await sendPush(env, t, { title: r.title, body: r.body ?? '', link, kind: r.kind, id: r.id })
