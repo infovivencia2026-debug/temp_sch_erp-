@@ -860,7 +860,6 @@ type WinMode = 'normal' | 'min' | 'full'
 
 function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; from: string; signature: string; onClose: () => void; onReopen: (d: Draft) => void }) {
   const session = useSession()
-  const [logoOn, setLogoOn] = useState(() => localStorage.getItem(SIG_LOGO) !== '0')
   const qc = useQueryClient()
   const toast = useToast()
   const phone = usePhone()
@@ -1219,6 +1218,7 @@ function suggestSignature(session: ReturnType<typeof useSession>, address?: stri
 
 function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; address?: string }) {
   const session = useSession()
+  const [logoOn, setLogoOn] = useState(() => localStorage.getItem(SIG_LOGO) !== '0')
   const qc = useQueryClient()
   const toast = useToast()
   const s = useQuery({ queryKey: ['mail', 'settings'], queryFn: () => api.call('GET /comms/mail/settings') })
