@@ -1,10 +1,18 @@
-/* Yajur Connect Settings: read-only. How the school's WhatsApp is set up and
+/* Yajur Connect Settings, as fold-out sections like the original Connect app
+   (owner, 2026-12-12). Each shows the ERP's own data and links to the ERP
+   screen that changes it (Message channels, Account, Auto-replies).
+   Earlier note: Yajur Connect Settings: read-only. How the school's WhatsApp is set up and
    how messages go out. Changing the connection, the test list or the guard is
    done in the messaging settings, not here. No token or id is ever shown. */
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { Bot, ChevronDown, Clock, MessageCircle, PlugZap, RefreshCw, ShieldCheck, Store, UserCircle, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Badge, Button, Card, ErrorState, Loading } from '@/components/ui'
+import { useSession } from '@/lib/session'
+import { useFeatureHref } from '@/features/bento/bento-kit'
+import { PersonAvatar } from '@/components/ChatScreen'
 import { useConnectOverview } from './ConnectOverview'
 
 export const CONNECTION: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; detail: string }> = {
@@ -14,75 +22,104 @@ export const CONNECTION: Record<string, { label: string; tone: 'success' | 'warn
   not_set_up: { label: 'Not set up', tone: 'neutral', detail: 'No WhatsApp number is connected yet.' },
 }
 
-function Box({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function Section({ icon: Icon, title, children, open = false }: { icon: LucideIcon; title: string; children: ReactNode; open?: boolean }) {
   return (
-    <Card className="flex min-w-0 flex-col gap-2 p-[var(--card-pad)]">
-      <h3 className="text-[15px] font-semibold">{title}</h3>
-      <div className="min-w-0 text-sm">{children}</div>
-      {action && <div className="mt-auto pt-2">{action}</div>}
+    <Card className="overflow-hidden">
+      <details open={open} className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted"><Icon className="size-[18px]" aria-hidden /></span>
+          <span className="min-w-0 flex-1 text-[16px] font-medium">{title}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="min-w-0 space-y-2 px-4 pb-4 text-[14px] sm:ps-16">{children}</div>
+      </details>
     </Card>
   )
 }
 
 export default function ConnectSettings({ goRules }: { goRules: () => void }) {
   const ov = useConnectOverview()
+  const navigate = useNavigate()
+  const session = useSession()
+  const channels = useFeatureHref('institution_admin.channel_setup.message_channels')
   // Needs the send permission; without it only the count from the overview shows.
   const tests = useQuery({
     queryKey: ['connect', 'test-numbers'], retry: false,
     queryFn: () => api.call('GET /comms/yajur-connect/send/test-numbers'),
   })
+  const tpls = useQuery({ queryKey: ['connect', 'send-templates'], queryFn: () => api.call('GET /comms/yajur-connect/send/templates'), staleTime: 60_000, retry: false })
   if (ov.isLoading) return <Loading />
   if (ov.error || !ov.data) return <ErrorState error={ov.error} onRetry={() => ov.refetch()} />
   const d = ov.data
   const conn = CONNECTION[d.connection] ?? CONNECTION.not_set_up
   const list = tests.data?.items ?? []
+  const user = session.user
+  const openChannels = channels ? <Button variant="secondary" size="sm" onClick={() => navigate(channels)}>Open Message channels</Button> : null
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div>
-        <h2 className="sr-only">Settings</h2>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Box title="WhatsApp connection">
-          <div className="mb-1"><Badge tone={conn.tone}>{conn.label}</Badge></div>
-          <p className="text-muted-foreground">{conn.detail}</p>
-        </Box>
+    <div className="flex min-w-0 flex-col gap-3">
+      <Section icon={UserCircle} title="Account" open>
+        <div className="flex flex-wrap items-center gap-3">
+          <PersonAvatar name={user?.full_name ?? ''} size={48} />
+          <div className="min-w-0 flex-1">
+            <div className="font-medium">{user?.full_name}</div>
+            {user?.roles?.length ? <div className="text-[13px] text-muted-foreground">{user.roles.map((r) => r.replace(/_/g, ' ')).join(', ')}</div> : null}
+          </div>
+          {!user?.day_code && <Button size="sm" onClick={() => navigate('/account')}>Change password</Button>}
+        </div>
+      </Section>
 
-        <Box title="Who can receive messages">
-          <div className="mb-1"><Badge tone={d.guard_on ? 'warning' : 'success'}>{d.guard_on ? 'Test list only' : 'All parents'}</Badge></div>
-          <p className="text-muted-foreground">
-            {d.guard_on
-              ? 'Messages go only to the numbers on the test list. Messages to anyone else are held back.'
-              : 'Messages go to every parent chosen. Parents who opted out are skipped.'}
-          </p>
-        </Box>
+      <Section icon={MessageCircle} title="WhatsApp Numbers">
+        <div><Badge tone={d.guard_on ? 'warning' : 'success'}>{d.guard_on ? 'Test list only' : 'All parents'}</Badge></div>
+        <p className="text-muted-foreground">
+          {d.guard_on
+            ? 'Messages go only to the numbers on the test list. Messages to anyone else are held back.'
+            : 'Messages go to every parent chosen. Parents who opted out are skipped.'}
+        </p>
+        <div className="font-medium">Test numbers</div>
+        {list.length > 0
+          ? <ul className="flex flex-col gap-1">
+              {list.map((t) => (
+                <li key={t.id} className="break-words"><span className="tabular-nums">{t.phone}</span>{t.label && <span className="text-muted-foreground">{` (${t.label})`}</span>}</li>
+              ))}
+            </ul>
+          : <p className="text-muted-foreground">{d.test_numbers === 0 ? 'No test numbers yet.' : `${d.test_numbers} ${d.test_numbers === 1 ? 'number' : 'numbers'} on the test list.`}</p>}
+        {openChannels}
+      </Section>
 
-        <Box title="Test numbers">
-          {list.length > 0
-            ? <ul className="flex flex-col gap-1">
-                {list.map((t) => (
-                  <li key={t.id} className="truncate"><span className="tabular-nums">{t.phone}</span>{t.label && <span className="text-muted-foreground">{` (${t.label})`}</span>}</li>
-                ))}
-              </ul>
-            : <p className="text-muted-foreground">
-                {d.test_numbers === 0 ? 'No test numbers yet.' : `${d.test_numbers} ${d.test_numbers === 1 ? 'number' : 'numbers'} on the test list.`}
-              </p>}
-        </Box>
+      <Section icon={PlugZap} title="Meta WhatsApp Cloud API">
+        <div><Badge tone={conn.tone}>{conn.label}</Badge></div>
+        <p className="text-muted-foreground">{conn.detail} The access token and ids are kept in Message channels and never shown here.</p>
+        {openChannels}
+      </Section>
 
-        <Box title="Auto-replies" action={<Button variant="secondary" size="sm" onClick={goRules}>Manage</Button>}>
-          <p className="text-muted-foreground">
-            {d.autoreplies.total === 0
-              ? 'No auto-replies yet.'
-              : `${d.autoreplies.total} ${d.autoreplies.total === 1 ? 'rule' : 'rules'}, ${d.autoreplies.enabled} on. A parent's message with a set keyword gets the set reply.`}
-          </p>
-        </Box>
+      <Section icon={Store} title="WhatsApp Business Profile">
+        <p>Parents see messages from <b>{tpls.data?.school_name || 'the school'}</b>.</p>
+        <p className="text-muted-foreground">The profile picture, description and address are set on the school's WhatsApp Business account at Meta.</p>
+      </Section>
 
-        <Box title="24-hour reply rule">
-          <p className="text-muted-foreground">
-            After a parent writes, you can reply in your own words for 24 hours. After that, WhatsApp only allows an approved template until the parent writes again.
-          </p>
-        </Box>
-      </div>
+      <Section icon={RefreshCw} title="Contact Sync">
+        <p className="text-muted-foreground">Students and parents are read live from the ERP's student records, so there is nothing to sync. Change a number on the student's record and Connect uses it at once.</p>
+      </Section>
+
+      <Section icon={ShieldCheck} title="Consent & Opt-outs">
+        <p className="text-muted-foreground">A parent who opts out on WhatsApp is left out of every notice, and the number left out is shown before you send. Students &amp; parents marks them Opted out.</p>
+      </Section>
+
+      <Section icon={Bot} title="Auto-replies">
+        <p className="text-muted-foreground">
+          {d.autoreplies.total === 0
+            ? 'No auto-replies yet.'
+            : `${d.autoreplies.total} ${d.autoreplies.total === 1 ? 'rule' : 'rules'}, ${d.autoreplies.enabled} on. A parent's message with a set keyword gets the set reply.`}
+        </p>
+        <Button variant="secondary" size="sm" onClick={goRules}>Manage</Button>
+      </Section>
+
+      <Section icon={Clock} title="24-hour reply rule">
+        <p className="text-muted-foreground">
+          After a parent writes, you can reply in your own words for 24 hours. After that, WhatsApp only allows an approved template until the parent writes again.
+        </p>
+      </Section>
     </div>
   )
 }
