@@ -139,7 +139,7 @@ export const missing = (t: ConnectSendTemplate | undefined, values: Record<strin
   !t || t.fields.some((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim())
 
 export function SendTab({ onOpenChat, initialCode = '', presetGuardian = '', presetStudent = '' }: { onOpenChat: (id: string) => void; initialCode?: string; presetGuardian?: string; presetStudent?: string }) {
-  const [mode, setMode] = useState<'one' | 'many' | 'test'>('one')
+  const [mode, setMode] = useState<'one' | 'many' | 'test'>(presetGuardian || presetStudent ? 'one' : 'many')
   const templates = useQuery({ queryKey: ['connect', 'send-templates'], queryFn: () => api.call('GET /comms/yajur-connect/send/templates'), staleTime: 60_000 })
   if (templates.isLoading) return <Loading />
   if (templates.error) return <ErrorState error={templates.error} />
@@ -147,9 +147,9 @@ export function SendTab({ onOpenChat, initialCode = '', presetGuardian = '', pre
   return (
     <SchoolName.Provider value={templates.data?.school_name ?? ''}>
     <div className="space-y-4">
-      <div className={SEG_BAR} role="tablist">
-        <button type="button" role="tab" aria-selected={mode === 'one'} className={segClass(mode === 'one')} onClick={() => setMode('one')}>One parent</button>
+      <div className={cn(SEG_BAR, 'text-[13px]')} role="tablist" aria-label="How to send">
         <button type="button" role="tab" aria-selected={mode === 'many'} className={segClass(mode === 'many')} onClick={() => setMode('many')}>Classes &amp; groups</button>
+        <button type="button" role="tab" aria-selected={mode === 'one'} className={segClass(mode === 'one')} onClick={() => setMode('one')}>One parent</button>
         <button type="button" role="tab" aria-selected={mode === 'test'} className={segClass(mode === 'test')} onClick={() => setMode('test')}>Test</button>
       </div>
       {mode === 'one' ? <OneParent templates={list} onOpenChat={onOpenChat} initialCode={initialCode} presetGuardian={presetGuardian} presetStudent={presetStudent} /> : mode === 'many' ? <SendNotice templates={list} initialCode={initialCode} /> : <TestSend templates={list} initialCode={initialCode} />}

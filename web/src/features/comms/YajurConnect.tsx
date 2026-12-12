@@ -237,7 +237,12 @@ export default function YajurConnect() {
           : (
             <main className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
-                {tab !== 'overview' && <h1 className="mb-4 text-[clamp(20px,2.4vw,26px)] font-extrabold tracking-[-0.01em]">{label}</h1>}
+                {tab !== 'overview' && (
+                  <div className="mb-4 min-w-0">
+                    <h1 className="text-[clamp(20px,2.4vw,26px)] font-extrabold tracking-[-0.01em]">{label}</h1>
+                    {tabs.find((t) => t.key === tab)?.subtitle && <p className="text-[13px] text-muted-foreground">{tabs.find((t) => t.key === tab)?.subtitle}</p>}
+                  </div>
+                )}
                 {content}
               </div>
             </main>

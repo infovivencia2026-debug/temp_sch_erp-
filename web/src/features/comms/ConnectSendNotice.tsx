@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Clock } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ConnectAudience, ConnectBroadcastBody, ConnectRelation, ConnectRepeat, ConnectSendTemplate } from '@shared/api/feature_yajur_connect'
-import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Loading, Select, SEG_BAR, segClass } from '@/components/ui'
+import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Loading, Select } from '@/components/ui'
+import FilePicker, { type UploadedFile } from '@/components/FilePicker'
 import { cn } from '@/lib/utils'
-import { CheckBeforeSending, Compose, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
+import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
 
 /* SEND A NOTICE (owner-approved design, "Connect in our ERP - preview.html" #send):
    Audience and Message on the left, a live WhatsApp-style preview on the right,
@@ -70,10 +71,13 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const [repeat, setRepeat] = useState<ConnectRepeat>('once')
   const [done, setDone] = useState('')
   const [frozen, setFrozen] = useState<Frozen | null>(null)
+  const [later, setLater] = useState(false)
+  const [file, setFile] = useState<UploadedFile | null>(null)
   const busy = useRef(false)
   const opts = useQuery({ queryKey: ['connect', 'audiences'], queryFn: () => api.call('GET /comms/yajur-connect/send/audiences'), staleTime: 300_000 })
   const t = templates.find((x) => x.code === code)
-  const body: ConnectBroadcastBody = { name: name.trim(), template_code: code, values, header_image_url: image.trim() || null, audience: { scope, ids: scope === 'school' || scope === 'staff' ? [] : ids, relation } }
+  const autoName = t ? `${t.name} · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''
+  const body: ConnectBroadcastBody = { name: name.trim() || autoName, template_code: code, values, header_image_url: image.trim() || null, audience: { scope, ids: scope === 'school' || scope === 'staff' ? [] : ids, relation } }
   const audienceOk = scope === 'school' || scope === 'staff' || ids.length > 0
   const messageOk = !!body.name && !missing(t, values)
   const ready = audienceOk && messageOk
@@ -125,136 +129,168 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const needed = [
     !t && 'pick a template',
     t && t.fields.filter((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim()).map((f) => `fill ${fieldLabel(f)}`).join(', '),
-    !body.name && 'type a notice title',
     !audienceOk && `tick at least one ${scope === 'classes' ? 'class' : scope === 'sections' ? 'section' : 'department'}`,
   ].filter(Boolean).join(' · ')
   const counting = ready && !fresh && !preview.error
   const relLabel = RELATIONS.find((r) => r.value === relation)?.label.toLowerCase() ?? ''
   const audienceText = p && fresh ? p.audience_label : `${SCOPE_LABEL[scope]}${staff ? '' : ` · ${relLabel}`}`
 
+  const insert = (f: string, k: string) => setValues({ ...values, [f]: `${values[f] ?? ''}{{${k}}}` })
+  const chars = t ? fill(t, values, staff ? SAMPLE_STAFF : SAMPLE_PARENT).length : 0
+  const GROUPS: { value: ConnectAudience['scope']; label: string }[] = [
+    { value: 'school', label: 'All parents' }, { value: 'classes', label: 'Select classes / grades' }, { value: 'sections', label: 'Select sections' },
+    { value: 'staff', label: 'All staff' }, { value: 'departments', label: 'Staff departments' },
+  ]
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="sr-only">Send a notice</h2>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Step n={1} label="Audience" done={audienceOk} on={!audienceOk} />
-          <Step n={2} label="Message" done={messageOk} on={audienceOk && !messageOk} />
-          <Step n={3} label="Review & send" done={false} on={ready} />
-        </div>
+    <div className="space-y-4 pb-2">
+      <div className="flex flex-wrap justify-end gap-1.5">
+        <Step n={1} label="Audience" done={audienceOk && messageOk} on={!messageOk || !audienceOk} />
+        <Step n={2} label="Message" done={messageOk} on={audienceOk && !messageOk} />
+        <Step n={3} label="Review & send" done={false} on={ready} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
           <Card>
-            <div className="space-y-3 p-4">
+            <div className="space-y-3 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-[16px] font-semibold">Audience</h3>
-                {fresh && p ? <Badge tone="primary">{`${p.count} ${p.count === 1 ? 'recipient' : 'recipients'}`}</Badge>
-                  : counting ? <Badge>Counting</Badge>
-                  : <span className="text-[13px] text-muted-foreground">Count shows once the message is filled</span>}
+                <Badge>{fresh && p ? `${p.count} ${p.count === 1 ? 'recipient' : 'recipients'}` : counting ? 'Counting' : '0 recipients'}</Badge>
               </div>
-              <Field label="Send to">
-                <div className={SEG_BAR} role="tablist">
-                  <button type="button" role="tab" aria-selected={!staff} className={segClass(!staff)} onClick={() => { setScope('school'); setIds([]) }}>Parents</button>
-                  <button type="button" role="tab" aria-selected={staff} className={segClass(staff)} onClick={() => { setScope('staff'); setIds([]) }}>Staff</button>
-                </div>
-              </Field>
-              <div className={SEG_BAR} role="tablist">
-                {(staff ? (['staff', 'departments'] as const) : (['school', 'classes', 'sections'] as const)).map((s) => (
-                  <button key={s} type="button" role="tab" aria-selected={scope === s} className={segClass(scope === s)} onClick={() => { setScope(s); setIds([]) }}>
-                    {SCOPE_LABEL[s]}
-                  </button>
-                ))}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Classes & groups">
+                  <Select value={scope} onChange={(v) => { setScope(v as ConnectAudience['scope']); setIds([]) }} options={GROUPS} />
+                </Field>
+                <Field label="Send to">
+                  {staff ? <Select value="staff" onChange={() => {}} options={[{ value: 'staff', label: 'Staff members' }]} />
+                    : <Select value={relation} onChange={(v) => setRelation(v as ConnectRelation)} options={RELATIONS} />}
+                </Field>
               </div>
               {scope !== 'school' && scope !== 'staff' && (
                 opts.isLoading ? <Loading shape="inline" /> : opts.error ? <ErrorState error={opts.error} /> : (
-                  <div className="grid max-h-60 grid-cols-1 gap-1 overflow-y-auto rounded-md border p-2 min-[400px]:grid-cols-2">
+                  <div className="grid max-h-60 grid-cols-1 gap-1 overflow-y-auto rounded-md border p-2 min-[400px]:grid-cols-2 lg:grid-cols-3">
                     {choices.map((c) => (
                       <Checkbox key={c.id} label={c.label} checked={ids.includes(c.id)} onChange={(on) => setIds(on ? [...ids, c.id] : ids.filter((x) => x !== c.id))} />
                     ))}
                   </div>
                 )
               )}
-              {!staff && <Field label="Which parent"><Select value={relation} onChange={(v) => setRelation(v as ConnectRelation)} options={RELATIONS} /></Field>}
             </div>
           </Card>
 
           <Card>
-            <div className="space-y-3 p-4">
-              <h3 className="text-[16px] font-semibold">Message</h3>
-              <Compose templates={templates} code={code} setCode={setCode} values={values} setValues={setValues} image={image} setImage={setImage} />
+            <div className="space-y-3 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-[16px] font-semibold">Message</h3>
+                {templates.length > 0 && (
+                  <div className="min-w-0 flex-1 sm:max-w-[60%]">
+                    <Select value={code} onChange={(v) => { setCode(v); setValues({}) }} placeholder="Choose an approved template"
+                      options={templates.map((x) => ({ value: x.code, label: `${x.name} · EN` }))} />
+                  </div>
+                )}
+              </div>
+              {templates.length === 0 && <p className="text-[14px] text-muted-foreground">No approved WhatsApp template is mapped yet. Add one under Communication, Message channels, Wording.</p>}
               {t && (
-                <details className="text-[14px]">
-                  <summary className="cursor-pointer font-medium text-primary">View approved template text</summary>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
+                    <div key={f} className="min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[14px] font-medium">{fieldLabel(f)}</span>
+                        <select aria-label={`Insert into ${fieldLabel(f)}`} value="" onChange={(e) => e.target.value && insert(f, e.target.value)}
+                          className="max-w-[45%] rounded-md bg-transparent text-[13px] text-muted-foreground">
+                          <option value="">Insert…</option>
+                          {(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => <option key={k} value={k}>{fieldLabel(k)}</option>)}
+                        </select>
+                      </div>
+                      <Input srLabel={fieldLabel(f)} value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} placeholder={`Enter ${fieldLabel(f).toLowerCase()}…`} />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {t && <p className="text-[13px] text-muted-foreground">Personal details are filled separately for each parent. Use Insert to add a name or class.</p>}
+              {t?.has_image_header && (
+                <Field label="Header picture (optional)" hint="JPEG or PNG, up to 5 MB.">
+                  <FilePicker value={file && file.url === image ? file : null} onChange={(f) => { setFile(f); setImage(f?.url ?? '') }}
+                    endpoint="/api/v1/comms/yajur-connect/send/image" accept="image/jpeg,image/png" label="Choose a picture" />
+                </Field>
+              )}
+              {t && <p className="text-right text-[13px] tabular-nums text-muted-foreground">{chars} characters</p>}
+              {t && (
+                <details className="border-t pt-3 text-[14px]">
+                  <summary className="cursor-pointer text-muted-foreground">View approved template text</summary>
                   <p className="mt-2 whitespace-pre-wrap break-words rounded-md bg-muted/40 p-3">{t.body}</p>
                 </details>
               )}
-              <Field label="Notice title" hint="For your records under Campaigns. Parents do not see it.">
-                <Input value={name} onChange={setName} placeholder="Sports day notice" />
-              </Field>
             </div>
           </Card>
 
           <Card>
-            <div className="space-y-3 p-4">
-              <h3 className="text-[16px] font-semibold">Send later (optional)</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Date and time"><Input type="datetime-local" value={runAt} onChange={setRunAt} /></Field>
-                <Field label="Repeat"><Select value={repeat} onChange={(v) => setRepeat(v as ConnectRepeat)} options={REPEATS} /></Field>
+            <details className="p-4 text-[14px] sm:px-5">
+              <summary className="cursor-pointer font-medium">Notice title &amp; internal notes</summary>
+              <div className="mt-3">
+                <Field label="Notice title" hint="For your records under Notice history. Parents do not see it.">
+                  <Input value={name} onChange={setName} placeholder={autoName || 'Sports day notice'} />
+                </Field>
               </div>
-            </div>
+            </details>
           </Card>
         </div>
 
         <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
           <Card>
-            <div className="px-4 pb-2 pt-4 text-[12px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Live preview</div>
-            <div className="flex items-center gap-2 px-4 pb-3">
+            <div className="border-b px-4 py-3 text-[12px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Live preview</div>
+            <div className="flex items-center gap-2 px-4 py-3">
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
                 {(school || 'S').split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase()}
               </span>
               <span className="min-w-0 truncate font-semibold">{school || 'School'}</span>
             </div>
-            <div className="bg-[#e5ddd5] p-4 dark:bg-[#0b141a]">
+            <div className="min-h-[220px] bg-[#e5ddd5] p-4 lg:min-h-[420px] dark:bg-[#0b141a]">
               <div className="max-w-full rounded-[10px] rounded-tl-[2px] bg-white p-3 text-[14px] text-[#111] shadow-sm dark:bg-[#202c33] dark:text-[#e9edef]">
                 {image.trim() && <img src={image} alt="" className="mb-2 max-h-48 w-full rounded-md object-cover" />}
                 {t ? (
                   <p className="whitespace-pre-wrap break-words"><LiveText text={t.body} values={values} sample={staff ? SAMPLE_STAFF : SAMPLE_PARENT} /></p>
                 ) : <p className="text-[#667781]">Pick a template to see the message here.</p>}
-                <div className="mt-1 text-right text-[11px] text-[#667781]">Preview, not sent</div>
+                <div className="mt-1 text-right text-[11px] text-[#667781]">Preview · not sent</div>
               </div>
             </div>
-            <p className="px-4 py-3 text-[13px] text-muted-foreground">
-              Highlighted parts are filled for each recipient. Your message is sent only after the final review.
+            <p className="px-4 py-3 text-[12px] text-muted-foreground">
+              Personalised names are filled for each recipient. Your message is sent only after the final review.
             </p>
           </Card>
         </div>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+      {later && (
+        <Card>
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <Field label="Send on (date and time)"><Input type="datetime-local" value={runAt} onChange={setRunAt} /></Field>
+            <Field label="Repeat"><Select value={repeat} onChange={(v) => setRepeat(v as ConnectRepeat)} options={REPEATS} /></Field>
+          </div>
+        </Card>
+      )}
+
+      <div className="sticky bottom-0 z-10 -mx-1 rounded-xl border bg-card p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] sm:p-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 text-[14px]">
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[26px] font-extrabold tabular-nums">{fresh && p ? p.count : '-'}</span>
-              <span>{fresh && p && p.count === 1 ? 'recipient' : 'recipients'}</span>
-              <span className="min-w-0 break-words text-muted-foreground">{audienceText}{fresh && leftOut ? ` · ${leftOut}` : ''}</span>
+              <span className="text-[22px] font-extrabold tabular-nums">{fresh && p ? p.count : 0}</span>
+              <span className="text-muted-foreground">{fresh && p && p.count === 1 ? 'recipient' : 'recipients'}</span>
+              <span className="min-w-0 break-words text-muted-foreground">
+                {!audienceOk ? 'Choose an audience' : !ready ? `Still needed: ${needed}` : preview.error ? '' : !fresh ? 'Counting…' : p && p.count === 0 ? 'Nobody in this audience can receive it' : `${audienceText}${leftOut ? ` · ${leftOut}` : ''}`}
+              </span>
             </div>
-            {!ready ? <p className="text-muted-foreground">Still needed: {needed}.</p>
-              : preview.error ? <ErrorState error={preview.error} />
-              : !fresh ? <Loading shape="inline" />
-              : p && p.count === 0 ? <p className="text-muted-foreground">Nobody in this audience can receive it.</p> : null}
+            {preview.error && <ErrorState error={preview.error} />}
           </div>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <Button variant="secondary" className="max-sm:flex-1" disabled={!canGo || !runAt || pending}
-              title={runAt ? undefined : 'Choose a date and time under Send later'} onClick={() => open(true)}>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button variant="secondary" className="max-sm:flex-1" disabled={!canGo || pending || (later && !runAt)}
+              title={later && !runAt ? 'Choose a date and time' : undefined} onClick={() => (later ? open(true) : setLater(true))}>
               <Clock className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Schedule
             </Button>
             <Button className="max-sm:flex-1" disabled={!canGo || pending} onClick={() => open(false)}>Review &amp; Send</Button>
           </div>
         </div>
-      </Card>
+      </div>
       <FormNotice error={queue.error ?? schedule.error} ok={done || undefined} />
 
       {frozen && p && t && (
