@@ -823,7 +823,7 @@
       "migration": "worker/migrations/tenant/0144_feature_sms.sql",
       "files": [
         "shared/api/feature_sms.ts",
-        "web/src/features/comms/Sms.tsx",
+        "web/src/features/comms/sms/Sms.tsx",
         "worker/migrations/tenant/0144_feature_sms.sql",
         "worker/src/routes/comms/sms.ts",
         "worker/test/integration/feature_sms.test.ts"
