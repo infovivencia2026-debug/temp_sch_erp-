@@ -484,7 +484,7 @@ export function registerSellerTenants(r: Router): void {
     const row = await c.env.CONTROL.prepare('SELECT file_key FROM login_slides WHERE id = ? AND institution_id = ?').bind(slideId, inst.id).first<{ file_key: string }>()
     if (!row) throw notFound('no such picture')
     await c.env.CONTROL.prepare('DELETE FROM login_slides WHERE id = ?').bind(slideId).run()
-    await c.env.FILES_WRITE.delete(row.file_key)
+    await c.env.FILES_WRITE.delete([row.file_key, row.file_key + '-phone'])
     return ok(await slidesOf(c.env, inst))
   })
 

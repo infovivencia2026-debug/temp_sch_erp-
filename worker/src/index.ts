@@ -70,7 +70,7 @@ export default {
         const res = !school[3] ? await schoolLogin(env, req, school[1], school[2])
           : m !== 'GET' ? null
           : school[3] === '/logo' ? await schoolLogo(env, school[1], school[2])
-          : school[3].startsWith('/slide/') ? await schoolSlide(env, school[1], school[2], school[3].slice(7))
+          : school[3].startsWith('/slide/') ? await schoolSlide(env, school[1], school[2], school[3].slice(7), new URL(req.url).searchParams.get('m') === '1')
           : await schoolAppConfig(env, req, school[1], school[2])
         if (res) return res
       }

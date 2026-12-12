@@ -127,12 +127,14 @@ export function brandOf(i: Institution, action: string, slides: string[] = []): 
 }
 
 /** One sign-in picture, public like the logo. Another school's picture is a 404. */
-export async function schoolSlide(env: Env, country: string, slug: string, id: string): Promise<Response | null> {
+/* A phone asks with ?m=1 and gets the picture's phone crop (key + '-phone') when one was uploaded. */
+export async function schoolSlide(env: Env, country: string, slug: string, id: string, phone = false): Promise<Response | null> {
   const school = await institutionByPath(env, country, slug)
   if (!school) return null
   const row = await env.CONTROL.prepare('SELECT file_key FROM login_slides WHERE id = ? AND institution_id = ?').bind(id, school.id).first<{ file_key: string }>()
   if (!row) return null
-  const obj = (await env.FILES_WRITE.get(row.file_key)) ?? (await env.FILES.get(row.file_key))
+  const obj = (phone ? await env.FILES_WRITE.get(row.file_key + '-phone') : null)
+    ?? (await env.FILES_WRITE.get(row.file_key)) ?? (await env.FILES.get(row.file_key))
   if (!obj) return null
   return new Response(obj.body, { headers: {
     'content-type': obj.httpMetadata?.contentType ?? 'image/jpeg',

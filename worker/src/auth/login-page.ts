@@ -328,7 +328,7 @@ function slidesHTML(slides: string[]): string {
        loading="lazy" did not hold them back, because every picture sits in
        the viewport under the first, so a phone on 3G pulled ~900KB of
        pictures in parallel with the sign-in and the app after it. */
-    i ? `<img data-src="${esc(u)}" alt="" decoding="async">` : `<img src="${esc(u)}" alt="" class="on" fetchpriority="high" decoding="async">`).join('')}</div>`
+    i ? `<img data-src="${esc(u)}" alt="" decoding="async">` : `<picture><source media="(max-width:639px)" srcset="${esc(u + (u.includes('?') ? '&' : '?') + 'm=1')}"><img src="${esc(u)}" alt="" class="on" fetchpriority="high" decoding="async"></picture>`).join('')}</div>`
 }
 
 function barsHTML(slides: string[], lang: LoginLang): string {
@@ -432,7 +432,7 @@ const SLIDES_JS = `
   var n = pics.length, now = 0, held = 0, spent = 0, last = Date.now(), fade = 0
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   /* The next picture loads while this one shows, so a fade never reaches a blank frame. */
-  function warm(i) { var p = pics[i]; if (p && p.getAttribute('data-src')) { p.src = p.getAttribute('data-src'); p.removeAttribute('data-src') } }
+  function warm(i) { var p = pics[i], u = p && p.getAttribute('data-src'); if (u) { if (matchMedia('(max-width:639px)').matches) u += (u.indexOf('?') < 0 ? '?' : '&') + 'm=1'; p.src = u; p.removeAttribute('data-src') } }
   function go(i) {
     if (i === now) return
     var old = pics[now]
