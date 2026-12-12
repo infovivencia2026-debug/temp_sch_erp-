@@ -76,7 +76,7 @@ registerJob('hr:birthday_reminder', async (env, job) => {
     const who = e.designation ? `${name} (${e.designation})` : name
     const title = 'Staff birthday in 3 days'
     const body = `${who}'s birthday is on ${prettyDay(target)} — 3 days away.`
-    stmts.push(...await notifyHoldersStmts(db, inst.id, 'hr.employees.read', null, 'staff_birthday', title, body, '/hr/welfare/staff_welfare', 'staff.birthday', sourceId))
+    stmts.push(...await notifyHoldersStmts(db, inst.id, 'hr.employees.read', null, 'staff_birthday', title, body, '/go/welfare/staff_welfare', 'staff.birthday', sourceId))
   }
   if (stmts.length) await db.batch(stmts)
 })

@@ -259,7 +259,9 @@ export function registerAdminInbox(r: Router): void {
       c.db.prepare(`INSERT INTO parent_teacher_messages (id, institution_id, student_id, parent_user_id, teacher_user_id, sender_user_id, body, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(msgId, inst, sid, pid, tid, c.id.userId, body, now()),
     ]
-    const n1 = await notifyStmt(c, pid, sid, 'parent_message', 'Message from ' + from + ' about ' + child, summary, '/go/direct_teacher_messaging?student_id=' + sid + '&teacher_user_id=' + tid, 'parent_teacher_message', msgId)
+    const n1 = await notifyStmt(c, pid, sid, 'parent_message', 'Message from ' + from + ' about ' + child, summary,
+      // No link: parents have no chat screen (retired 2026-11-19), so the bell shows it in full and the push opens that entry (owner, 2026-12-12).
+      '', 'parent_teacher_message', msgId)
     if (n1) stmts.push(n1)
     if (tid !== c.id.userId) {
       const n2 = await notifyStmt(c, tid, sid, 'parent_message', from + " replied to " + child + "'s family", summary, '/go/messages?box=parents&child=' + sid + '&with=' + pid, 'parent_teacher_message', msgId)

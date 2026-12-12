@@ -190,9 +190,14 @@ async function postCounselorMessage(c: Ctx): Promise<Response> {
         VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, institutionId(c), thread, c.id.userId, body, JSON.stringify(files), t),
     c.db.prepare(`UPDATE counselor_threads SET last_message_at = ?, updated_at = ? WHERE id = ?`).bind(t, t, thread),
   ]
+  /* Only a counsellor holds the conversations screen; a parent or an observer
+     reads the message in the bell, and the push opens that entry (owner, 2026-12-12). */
+  const counsellors = new Set((await c.db.prepare(`SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+      WHERE r.key = 'counsellor' AND ur.user_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(others.results.map((o) => o.user_id)))
+    .all<{ user_id: string }>()).results.map((r) => r.user_id))
   for (const o of others.results) {
     stmts.push(notifyStmt(c, o.user_id, null, 'counselor_message', 'New message in a counselling conversation', body,
-      '/go/counselling/family_conversations?thread=' + thread, 'counselor_message', id))
+      counsellors.has(o.user_id) ? '/go/counselling/family_conversations?thread=' + thread : null, 'counselor_message', id))
   }
   await c.db.batch(stmts)
   await publish(c.env, institutionId(c), { users: others.results.map((o) => o.user_id), type: 'message', scope: 'counselor',

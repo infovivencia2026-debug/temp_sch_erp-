@@ -123,7 +123,7 @@ function registerExamGroup(r: Router) {
          WHERE es.exam_id = ?1 AND st.user_id IS NOT NULL)`).bind(examId).all<{ u: string; sid: string }>()
     const first = sheet.first ? new Date(sheet.first + 'T00:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''
     const stmts = people.results.map((p) => notifyStmt(c, p.u, p.sid, 'date_sheet', `${ex.name}: the date sheet is out`,
-      `Papers start ${first}. Open it for every paper's date and time; the hall ticket shows the same.`, '/go/hall_ticket', 'date_sheet', version))
+      `Papers start ${first}. Open it for every paper's date and time; the hall ticket shows the same.`, '/go/hall_ticket?exam=' + examId + '&student_id=' + p.sid, 'date_sheet', version))
     for (let i = 0; i < stmts.length; i += 80) await c.db.batch(stmts.slice(i, i + 80))
     return ok({ told: stmts.length })
   })
@@ -1051,7 +1051,7 @@ async function generateReportCards(c: Ctx) {
     rcTargets = targets.results
     for (const t of targets.results) {
       stmts.push(notifyStmt(c, t.recipient, t.student_id, 'report_card', t.name + '’s report card is ready',
-        'The school has published it. Open it to see the marks, the grade and the attendance.', '/go/report_cards', 'report_card', t.student_id))
+        'The school has published it. Open it to see the marks, the grade and the attendance.', '/go/results_report_cards?student_id=' + t.student_id, 'report_card', t.student_id))
     }
   }
   await c.db.batch(stmts)
@@ -1149,7 +1149,7 @@ async function publishReportCards(c: Ctx) {
         .bind(d.student_id, toParents ? 1 : 0, toStudents ? 1 : 0).all<{ user_id: string }>()
       for (const p of people.results) {
         stmts.push(notifyStmt(c, p.user_id, d.student_id, 'report_card', 'The report card is out',
-          'Results have been published. Open it to see the subject breakdown.', '/go/results_report_cards', 'report_card', d.id))
+          'Results have been published. Open it to see the subject breakdown.', '/go/results_report_cards?student_id=' + d.student_id + '&card=' + d.id, 'report_card', d.id))
       }
     }
     await c.db.batch(stmts)

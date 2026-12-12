@@ -2223,7 +2223,7 @@ async function publishHomework(c: Ctx): Promise<Response> {
       FROM enrollments e JOIN students st ON st.id = e.student_id AND st.status = 'active' AND st.user_id IS NOT NULL
      WHERE e.section_id = ? AND e.status = 'active'`).bind(sectionId).all<{ uid: string; student: string; name: string }>()
   for (const t of [...targets.results, ...pupils.results]) {
-    stmts.push(notifyStmt(c, t.uid, t.student, 'homework', `${label} set for ${t.name}`, `${title}, due ${due}`, '/go/homework', 'homework', newId))
+    stmts.push(notifyStmt(c, t.uid, t.student, 'homework', `${label} set for ${t.name}`, `${title}, due ${due}`, `/go/homework?homework=${newId}&student_id=${t.student}`, 'homework', newId))
   }
   await c.db.batch(stmts)
   // The homework.set email (Go: TypeMessageSend); a failed enqueue is logged, nothing fails.

@@ -71,7 +71,9 @@ registerJob('diary:reminders', async (env) => {
     const rows = claimed.results ?? []
     if (!rows.length) return
     const ins = db.prepare(`INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, created_at)
-      VALUES (?, ?, ?, 'diary_reminder', ?, ?, '/go/digital_diary_schedule', ?)`)
+      SELECT ?1, ?2, ?3, 'diary_reminder', ?4, ?5,
+        -- Only a student holds the diary screen; a parent reads the reminder in the bell (owner, 2026-12-12).
+        CASE WHEN EXISTS (SELECT 1 FROM students WHERE user_id = ?3) THEN '/go/home/digital_diary_schedule' END, ?6`)
     await db.batch(rows.map((d) => ins.bind(crypto.randomUUID(), d.institution_id, d.author_user_id,
       d.kind && d.kind !== 'note' ? 'Reminder: ' + d.kind : 'Reminder', d.body, at)))
     sent += rows.length

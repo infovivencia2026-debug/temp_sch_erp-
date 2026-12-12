@@ -7,6 +7,7 @@
    roles alike); a destination the reader does not hold is undefined and the
    notification is then read in full instead. */
 import { statusPostIdOf } from './notification-shown'
+import { normaliseLink } from '@shared/go-link'
 
 export type NoteDest =
   | 'status' | 'messages' | 'circular' | 'fee' | 'attendance' | 'homework' | 'result'
@@ -40,10 +41,6 @@ export function destOfKind(kind: string): NoteDest | undefined {
   return undefined
 }
 
-/** A screen path written for one role ("/faculty/exams/question_papers")
-    reaches whoever holds that screen under any role through /go/. */
-const ROLE_PATH = /^\/([a-z_]+)\/([a-z_]+)\/([a-z_]+)(\?.*)?$/
-
 export function noteDestination(n: { kind: string; link?: string | null }, hrefs: NoteHrefs): string | undefined {
   const post = statusPostIdOf({ kind: n.kind, link: n.link ?? undefined })
   if (post) return hrefs.status ? `${hrefs.status}?status=${post}` : undefined
@@ -51,12 +48,12 @@ export function noteDestination(n: { kind: string; link?: string | null }, hrefs
   /* "/?note=<id>" is for the phone's notification: it opens the bell at this
      entry. Pressed in the bell itself, the entry is already there to read. */
   if (link.startsWith('/?note=')) return undefined
-  /* "/portal/..." is the API's shape, written by the digests: no screen lives
-     there, so the kind names the screen instead. */
-  if (link && !link.startsWith('/portal/') && n.kind !== 'status') {
-    const m = ROLE_PATH.exec(link)
-    if (m && m[1] !== 'go') return `/go/${m[2]}/${m[3]}${m[4] ?? ''}`
-    return link
+  /* Role paths and the digests' "/portal/..." paths, mapped the way the phone
+     push maps them (shared/go-link.ts, owner, 2026-12-12). A /portal/ path
+     with no screen falls to the kind below. */
+  if (link && n.kind !== 'status') {
+    const l = normaliseLink(link, '')
+    if (l !== '/?note=') return l
   }
   const dest = destOfKind(n.kind)
   return dest ? hrefs[dest] : undefined

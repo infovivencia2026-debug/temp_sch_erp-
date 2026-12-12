@@ -1205,7 +1205,7 @@ async function enrolCore(c: Ctx, id: string, aid: string, waive: boolean, notes:
     const people = await c.db.prepare(`
       SELECT g.user_id AS uid FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id WHERE sg.student_id = ? AND g.user_id IS NOT NULL
       UNION SELECT u.id FROM students st JOIN users u ON u.id = st.user_id WHERE st.id = ?`).bind(id, id).all<{ uid: string }>()
-    for (const p of people.results) stmts.push(notifyStmt(c, p.uid, id, 'fee_due', 'Enrolled in ' + a.name, body, '/portal/fees', 'invoice', invoiceId))
+    for (const p of people.results) stmts.push(notifyStmt(c, p.uid, id, 'fee_due', 'Enrolled in ' + a.name, body, '/go/fees_payments?invoice=' + invoiceId + '&student_id=' + id, 'invoice', invoiceId))
   }
   await batch(c, stmts)
   return { id: enrolId, charged_paise: charged, invoice_no: invoiceNo }

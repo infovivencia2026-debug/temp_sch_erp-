@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useCatalog, usable } from '@/lib/catalog'
-import { PageHead, PageBody, EmptyState, Loading } from '@/components/ui'
+import { PageHead, PageBody, EmptyState } from '@/components/ui'
+import { resolveGo } from '@shared/go-link'
 
 /* A link that does not have to know which workspace you are in.
  *
@@ -31,101 +31,12 @@ export default function GoTo() {
    * the link — it opens that conversation rather than the address book. */
   const { search } = useLocation()
 
-  useEffect(() => {
-    if (!catalog.roles.length) return
-    for (const role of catalog.roles) {
-      for (const section of role.sections) {
-        for (const f of section.features) {
-          if (!usable(f)) continue
-          const bySection = section.slug === sectionSlug && f.slug === featureSlug
-          const bySlugOnly = !sectionSlug && f.slug === featureSlug
-          if (bySection || bySlugOnly) {
-            navigate(`/${role.key}/${section.slug}/${f.slug}${search}`, { replace: true })
-            return
-          }
-        }
-      }
-    }
-    // Second pass: the section moved, but the feature is still somewhere.
-    for (const role of catalog.roles) {
-      for (const section of role.sections) {
-        const f = section.features.find((x) => usable(x) && x.slug === featureSlug)
-        if (f) {
-          navigate(`/${role.key}/${section.slug}/${f.slug}${search}`, { replace: true })
-          return
-        }
-      }
-    }
-
-    /* Third pass: the same idea under a different name.
-     *
-     * A parent's homework screen is "homework_academics" and a student's is
-     * "homework_assignments" — one word for one thing, spelt twice because two
-     * roles describe it differently. A link written as /go/homework should
-     * reach whichever of them the reader has, so the last resort matches on
-     * the word rather than the whole slug. */
-    const want = (featureSlug ?? '').toLowerCase()
-    if (want) {
-      for (const role of catalog.roles) {
-        for (const section of role.sections) {
-          const f = section.features.find(
-            /* Words of four letters or more only: a short or empty slug sits inside
-               almost any name and sent an exit approval to a subject page (Yajur, 2026-11-27). */
-            (x) => usable(x) && want.length >= 4 && x.slug.length >= 4 && (x.slug.includes(want) || want.includes(x.slug)),
-          )
-          if (f) {
-            navigate(`/${role.key}/${section.slug}/${f.slug}${search}`, { replace: true })
-            return
-          }
-        }
-      }
-    }
-
-    /* Fourth pass: the old name of a screen that was renamed or split.
-
-       A notification is a stored string; the link it was written with does
-       not change when the catalogue does. Each entry maps a slug the server
-       has written (or still writes) to the slugs a reader might hold for the
-       same screen, tried in order, so a link from before a rename still lands
-       on the screen rather than on "that screen has moved". */
-    const LEGACY: Record<string, string[]> = {
-      direct_teacher_messaging: ['communication', 'messages'],
-      family_conversations: ['communication', 'messages'],
-      messages: ['communication'],
-      fee_receipts: ['fees_payments', 'take_fee_payment', 'collections_dues'],
-      concessions: ['fees_payments', 'concessions_refunds', 'collections_dues'],
-      report_cards: ['results_report_cards', 'report_cards'],
-      remarks: ['child_remarks', 'teacher_remarks', 'class_teacher_remarks'],
-      staff_records: ['staff_groups_lists', 'staff_360', 'staff_overview'],
-      homework: ['homework_academics', 'homework_classwork', 'homework_assignments'],
-      // Courses / subjects was retired into the LMS (2026-10-10); lesson and homework notifications sent before then still say it.
-      courses_subjects: ['e_learning_resource_hub', 'courses', 'homework_assignments'],
-      e_learning_resource_hub: ['courses'],
-      // New admission form from the website: the screen is the pipeline (Yajur, 2026-12-10).
-      applications: ['admissions_pipeline', 'enquiries'],
-      // Subject meeting: a head opens the meetings, a teacher their calendar.
-      subject_meetings: ['subject_overview', 'my_calendar', 'todays_classes'],
-    }
-    /* A parent's Messages screen is a hub of tabs and opens on Circulars. A
-       link to a teacher conversation, written before the hub existed, must
-       open the Message teacher tab — otherwise the tap on "Message from Mr
-       Rao" lands on the school's notices with the message nowhere in sight. */
-    let legacySearch = search
-    if (want === 'direct_teacher_messaging' && !/[?&]tab=/.test(search)) {
-      legacySearch = (search ? search + '&' : '?') + 'tab=teacher'
-    }
-    for (const alt of LEGACY[want] ?? []) {
-      for (const role of catalog.roles) {
-        for (const section of role.sections) {
-          const f = section.features.find((x) => usable(x) && x.slug === alt)
-          if (f) {
-            navigate(`/${role.key}/${section.slug}/${f.slug}${legacySearch}`, { replace: true })
-            return
-          }
-        }
-      }
-    }
-  }, [catalog.roles, sectionSlug, featureSlug, navigate, search])
+  /* Resolved in render, not in an effect: with the catalogue cached the
+     reader goes straight to the screen, no spinner in between (owner,
+     2026-12-12: "no loading screen, direct to the screen"). The passes and
+     old names live in shared/go-link.ts, which the phone push uses too. */
+  const roles = catalog.roles.map((r) => ({ key: r.key, sections: r.sections.map((s) => ({ slug: s.slug, features: s.features.filter(usable) })) }))
+  const target = roles.length ? resolveGo(roles, sectionSlug, featureSlug, search) : undefined
 
   /* The first screen this reader can actually open, for the way back. Resolved
      the same way the resolver above works — from the catalogue rather than from
@@ -140,7 +51,9 @@ export default function GoTo() {
     return ''
   })()
 
-  if (!catalog.roles.length) return <Loading />
+  // Nothing drawn while the catalogue loads or the move happens: a spinner here flashed on every tap.
+  if (target) return <Navigate to={target} replace />
+  if (!catalog.roles.length) return null
 
   /* A dead end has to offer a door.
    *

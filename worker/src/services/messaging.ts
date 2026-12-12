@@ -8,6 +8,8 @@ import { loadGuard, normalisePhone, normaliseRecipient, permits } from '../route
 import { PROVIDER as PHONE_PROVIDER, isPhoneGatewayConfig, smsGatewayReason } from '../routes/comms/sms_gateway'
 import { sendSMTP } from './smtp'
 import { sendPush, pushConfigured } from './push'
+import { pushPath, routeRolesFor } from './push_link'
+import type { GoRole } from '../../../shared/go-link'
 import { deliverFamilyAlerts } from '../routes/portal/school_life'
 import {
   afterQuietHours, channelStatus, dedupKeyOf, isDuplicate, liveMap, loadPolicies, loadSettings, looksEmail, messageType, messageTypeOf,
@@ -1117,6 +1119,8 @@ export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<voi
      portal, so a link on a shared or empty base opened nothing on tap. */
   const school = inst ? await institutionById(env, inst).catch(() => null) : null
   const base = school?.custom_domain ? `https://${school.custom_domain}` : s(env.PUBLIC_BASE_URL).replace(/\/+$/, '')
+  // Each reader's own screen, so a tap opens it with no /go/ step (push_link.ts).
+  const routes = await routeRolesFor(db, users.filter((u) => tokens.has(u))).catch((e) => { console.warn('push: routes', e); return new Map<string, GoRole[]>() })
   const dead: string[] = []
   const unreached: string[] = []
   for (const r of rows) {
@@ -1125,7 +1129,7 @@ export async function pushOnce(env: Env, db: D1Database, inst = ''): Promise<voi
     const held = tokens.get(r.user_id) ?? []
     for (const t of held) {
       // No page of its own (a report digest): open that notice itself.
-      let link = r.link || '/?note=' + r.id
+      let link = pushPath(r.link, r.id, routes.get(r.user_id))
       if (link.startsWith('/')) link = base + link
       try {
         const res = await sendPush(env, t, { title: r.title, body: r.body ?? '', link, kind: r.kind, id: r.id })

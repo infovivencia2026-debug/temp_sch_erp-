@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lock, Users } from 'lucide-react'
 import { ChatThread, type Attachment } from '@/components/Chat'
@@ -92,7 +93,9 @@ export default function CounselorChannel() {
      of typing a uuid they have no way to obtain. One child needs no picker;
      more than one must choose. */
   const { children, studentId, chosen, setChosen } = useChildren()
-  const [selected, setSelected] = useState<string | null>(null)
+  // A message alert opens its own conversation (?thread=, owner, 2026-12-12).
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState<string | null>(() => params.get('thread'))
   const [opening, setOpening] = useState({
     counselor_id: '', student_id: '', subject: '', urgency: 'normal', message: '',
   })

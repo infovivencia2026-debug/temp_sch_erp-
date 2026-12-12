@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils'
 import NotificationRow, { channelOf } from '@/components/NotificationRow'
 import { useOptimisticMutation } from '@/lib/optimistic'
 import { useOpenState } from '@/lib/motion'
-import { useActiveRole } from '@/lib/catalog'
+import { useActiveRole, useCatalog, usable } from '@/lib/catalog'
+import { directRoute } from '@shared/go-link'
 import { Button, Dialog, GlassIconButton } from '@/components/ui'
 import { dropFromFeed, noteShown, pendingFirst, statusPostIdOf } from '@/lib/notification-shown'
 import { useSides } from '@/lib/catalog'
@@ -287,7 +288,13 @@ export function useNotificationActions() {
     staffExits: useFeatureHrefAny(['hr.onboarding_exit.staff_joinings_exits']),
     gallery: useFeatureHrefAny(GALLERY_KEYS),
   }
-  const linkFor = (n: Note): string | undefined => noteDestination(n, hrefs)
+  /* Straight to the reader's own screen, not via /go/ (owner, 2026-12-12). */
+  const catalog = useCatalog()
+  const roles = catalog.roles.map((r) => ({ key: r.key, sections: r.sections.map((s) => ({ slug: s.slug, features: s.features.filter(usable) })) }))
+  const linkFor = (n: Note): string | undefined => {
+    const l = noteDestination(n, hrefs)
+    return l ? directRoute(l, roles) : l
+  }
   return { linkFor }
 }
 

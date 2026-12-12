@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, LayoutGrid, Printer, Ticket } from 'lucide-react'
 import { api, ApiError, type List } from '@/lib/api'
@@ -89,8 +90,10 @@ export default function HallTicket() {
     queryFn: () => (isStaff ? api.call('GET /exams/list') : api.get<List<{ id: string; name: string }>>('/api/v1/hpc/my-exams')),
     enabled: !session.isLoading,
   })
-  const [examId, setExamId] = useState('')
-  const exam = examId || exams.data?.items[0]?.id || ''
+  // A date-sheet alert names its exam (?exam=, owner, 2026-12-12).
+  const [params] = useSearchParams()
+  const [examId, setExamId] = useState(() => params.get('exam') ?? '')
+  const exam = (exams.data?.items.some((e) => e.id === examId) ? examId : '') || exams.data?.items[0]?.id || ''
 
   if (session.isLoading || (exams.isLoading && !exams.data)) return <SkeletonTiles count={4} />
   if (exams.error) return <ErrorState error={exams.error} />

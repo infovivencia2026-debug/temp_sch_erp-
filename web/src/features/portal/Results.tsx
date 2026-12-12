@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Award, GraduationCap } from 'lucide-react'
 import { api, type List } from '@/lib/api'
@@ -67,7 +68,10 @@ export default function PortalResults() {
     queryFn: () => api.get<List<Child>>('/api/v1/portal/students'),
   })
   const kids = children.data?.items ?? []
-  const [picked, setPicked] = useState('')
+  /* A report-card alert names the child and the card (?student_id=&card=,
+     owner, 2026-12-12): that child, that card's exam. */
+  const [params] = useSearchParams()
+  const [picked, setPicked] = useState(() => params.get('student_id') ?? '')
   /* The card itself, full screen. Read by scaling it to fit rather than by
      dragging a 190mm sheet sideways inside a phone-width panel. */
   /* The exam the parent is looking at; empty means the latest. */
@@ -135,7 +139,7 @@ export default function PortalResults() {
      its report card and its marks, rather than every exam stacked down the
      page. The newest is chosen until they pick another. */
   const exams = [...new Set([...d.cards.map((c) => c.exam), ...d.subjects.map((m) => m.exam)])]
-  const exam = exams.includes(examPick) ? examPick : (exams[0] ?? '')
+  const exam = exams.includes(examPick) ? examPick : (d.cards.find((c) => c.id === params.get('card'))?.exam ?? exams[0] ?? '')
   const shownCards = d.cards.filter((c) => c.exam === exam)
   const latest = shownCards[0]
   const name = kids.find((k) => k.student_id === child)?.full_name ?? ''

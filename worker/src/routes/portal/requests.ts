@@ -905,7 +905,9 @@ async function sendPortalMessage(c: Ctx): Promise<Response> {
   const to = me === parentID ? teacherID : parentID
   const link = to === teacherID
     ? `/go/messages?box=parents&child=${sid}&with=${parentID}`
-    : `/go/messages/communication?tab=teacher&student_id=${sid}&teacher_user_id=${teacherID}`
+    /* To the parent: no link. Parents have no chat screen (retired 2026-11-19);
+       the bell shows it in full and the push opens that entry (owner, 2026-12-12). */
+    : null
   const newID = uuid()
   try {
     await c.db.batch([

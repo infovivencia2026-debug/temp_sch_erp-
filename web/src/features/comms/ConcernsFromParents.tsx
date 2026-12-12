@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { useFocusItem, FOCUS_RING } from '@/lib/focus-item'
 import { PageHead, PageBody, Card, Badge, Button, Input, FormNotice, ErrorState, EmptyState, SkeletonTiles } from '@/components/ui'
 
 /* Concerns the front desk passed to this teacher (owner, 2026-10-20). Mark
@@ -14,6 +15,8 @@ const when = (s: string) => new Date(s).toLocaleString('en-IN', { dateStyle: 'me
 
 export default function ConcernsFromParents() {
   const q = useQuery({ queryKey: ['concerns-from-parents'], queryFn: () => api.get<{ items: Row[] }>('/api/v1/teaching/parent-concerns') })
+  // The bell's ?id= names the concern it is about (owner, 2026-12-12).
+  const focus = useFocusItem('id', !!q.data)
   return (
     <>
       <PageHead eyebrow="Communication" title="Concerns from parents" />
@@ -21,14 +24,14 @@ export default function ConcernsFromParents() {
         {q.isLoading ? <SkeletonTiles /> : q.error ? <ErrorState error={q.error} /> : !q.data?.items.length ? (
           <EmptyState title="No concerns" body="Concerns the front desk sends you appear here." />
         ) : (
-          <div className="space-y-3">{q.data.items.map((r) => <Item key={r.id} r={r} />)}</div>
+          <div className="space-y-3">{q.data.items.map((r) => <Item key={r.id} r={r} focused={r.id === focus} />)}</div>
         )}
       </PageBody>
     </>
   )
 }
 
-function Item({ r }: { r: Row }) {
+function Item({ r, focused }: { r: Row; focused: boolean }) {
   const qc = useQueryClient()
   const [note, setNote] = useState('')
   const done = useMutation({
@@ -37,8 +40,8 @@ function Item({ r }: { r: Row }) {
   })
   const told = ['resolved', 'closed'].includes(r.status)
   return (
-    <Card>
-      <div className="space-y-2 p-[var(--card-pad)] text-[14px]">
+    <Card className={focused ? FOCUS_RING : undefined}>
+      <div data-focus-id={r.id} className="space-y-2 p-[var(--card-pad)] text-[14px]">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[15px] font-semibold">{r.subject}</span>
           {told ? <Badge tone="success">Parent told</Badge> : r.my_note ? <Badge tone="warning">You resolved it</Badge> : <Badge tone="danger">Open</Badge>}

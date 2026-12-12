@@ -936,7 +936,7 @@ export function deliverFamilyAlerts(c: Ctx, user: string, kids: string[]): D1Pre
     c.db.prepare(`
       INSERT INTO notifications (id, institution_id, user_id, kind, title, body, link, source_kind, source_id, created_at)
       SELECT ${SQL_UUID}, ?, ?, 'circular', a.title, substr(a.body, 1, 240),
-             '/portal/circulars', 'announcement', a.id, a.publish_at
+             '/go/communication/circulars_from_school', 'announcement', a.id, a.publish_at
         FROM announcements a
        WHERE a.audience_role IN ('all','parents')
          AND a.publish_at <= ? AND a.publish_at > ?
@@ -951,7 +951,7 @@ export function deliverFamilyAlerts(c: Ctx, user: string, kids: string[]): D1Pre
       INSERT OR IGNORE INTO notifications (id, institution_id, user_id, student_id, kind, title, body, link, source_kind, source_id, created_at)
       SELECT ${SQL_UUID}, ?, ?, x.student_id, 'attendance',
              x.short_name || ' was marked absent',
-             ${sqlDayDDMon('x.on_date')}, '/portal/attendance', 'absence', x.on_date || ':' || x.student_id,
+             ${sqlDayDDMon('x.on_date')}, '/go/attendance/attendance?student_id=' || x.student_id, 'absence', x.on_date || ':' || x.student_id,
              COALESCE(x.marked_at, ?)
         FROM (SELECT sa.student_id, sa.on_date, MIN(sa.marked_at) AS marked_at, MIN(${shortName('st')}) AS short_name
                 FROM student_attendance sa
@@ -969,7 +969,7 @@ export function deliverFamilyAlerts(c: Ctx, user: string, kids: string[]): D1Pre
       SELECT ${SQL_UUID}, ?, ?, inv.student_id, 'fee_due',
              'Fees overdue: ' || inv.invoice_no,
              printf('%.2f', (inv.net_paise - inv.paid_paise) / 100.0) || ' due since ' || ${sqlDDMon('inv.due_on')},
-             '/portal/fees', 'invoice', inv.id,
+             '/go/fees_payments?invoice=' || inv.id || '&student_id=' || inv.student_id, 'invoice', inv.id,
              strftime('%Y-%m-%dT%H:%M:%fZ', date(inv.due_on, '+1 day'), '-330 minutes')
         FROM invoices inv
        WHERE ${inJSON('inv.student_id')}
@@ -980,7 +980,7 @@ export function deliverFamilyAlerts(c: Ctx, user: string, kids: string[]): D1Pre
       .bind(inst, user, k, today, user),
     c.db.prepare(`
       INSERT INTO notifications (id, institution_id, user_id, student_id, kind, title, body, link, source_kind, source_id, created_at)
-      SELECT ${SQL_UUID}, ?, ?, x.student_id, 'homework', x.title, x.body, '/portal/homework', 'homework', x.hw_id, x.created_at
+      SELECT ${SQL_UUID}, ?, ?, x.student_id, 'homework', x.title, x.body, '/go/homework?homework=' || x.hw_id || '&student_id=' || x.student_id, 'homework', x.hw_id, x.created_at
         FROM (SELECT DISTINCT en.student_id, hw.id AS hw_id, hw.title, 'Due ' || ${sqlDDMon('hw.due_on')} AS body, hw.created_at
                 FROM homework hw
                 JOIN enrollments en ON en.section_id = hw.section_id

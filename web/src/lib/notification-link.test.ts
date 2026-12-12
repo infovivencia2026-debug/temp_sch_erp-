@@ -36,11 +36,11 @@ describe('noteDestination', () => {
     expect(noteDestination({ kind: 'support_ticket', link: '/institution_admin/communication/grievances?id=1' }, hrefs))
       .toBe('/go/communication/grievances?id=1')
   })
-  it('maps /portal/ and missing links by kind', () => {
-    expect(noteDestination({ kind: 'attendance', link: '/portal/attendance' }, hrefs)).toBe(hrefs.attendance)
-    expect(noteDestination({ kind: 'fee_due', link: '/portal/fees' }, hrefs)).toBe(hrefs.fee)
-    expect(noteDestination({ kind: 'homework', link: '/portal/homework' }, hrefs)).toBe(hrefs.homework)
-    expect(noteDestination({ kind: 'circular', link: '/portal/circulars' }, hrefs)).toBe(hrefs.circular)
+  it('maps /portal/ links to /go/ as the push does, and missing links by kind', () => {
+    expect(noteDestination({ kind: 'attendance', link: '/portal/attendance' }, hrefs)).toBe('/go/attendance/attendance')
+    expect(noteDestination({ kind: 'fee_due', link: '/portal/fees' }, hrefs)).toBe('/go/fees_payments')
+    expect(noteDestination({ kind: 'homework', link: '/portal/homework' }, hrefs)).toBe('/go/homework')
+    expect(noteDestination({ kind: 'circular', link: '/portal/nowhere' }, hrefs)).toBe(hrefs.circular)
     expect(noteDestination({ kind: 'report_digest.daily', link: null }, hrefs)).toBe(hrefs.reports)
     expect(noteDestination({ kind: 'staff_message' }, hrefs)).toBe(hrefs.messages)
     expect(noteDestination({ kind: 'leave_request' }, hrefs)).toBe(hrefs.leaveApprovals)

@@ -12,6 +12,8 @@ import { Freshness } from './screen-state'
 import { Skeleton } from '@/components/Skeleton'
 import { formatDate, formatPaise, cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
+import { useFocusItem, FOCUS_RING } from '@/lib/focus-item'
+import { useSearchParams } from 'react-router-dom'
 import { useSession } from '@/lib/session'
 import { upiNote } from '@/lib/upi'
 import UpiQr from '@/components/UpiQr'
@@ -31,6 +33,7 @@ import IHavePaid from './IHavePaid'
 interface InvoiceLine { head: string; amount_paise: number; is_fine?: boolean }
 
 interface Invoice {
+  id?: string
   invoice_no: string
   instalment_no?: number
   lines?: InvoiceLine[]
@@ -85,7 +88,9 @@ export default function PortalFees() {
     queryFn: () => api.get<List<Child>>('/api/v1/portal/students'),
   })
   const kids = children.data?.items ?? []
-  const [picked, setPicked] = useState('')
+  // A fee alert names the child and the bill (?student_id=&invoice=, owner, 2026-12-12).
+  const [params] = useSearchParams()
+  const [picked, setPicked] = useState(() => params.get('student_id') ?? '')
   const child = picked || kids[0]?.student_id || ''
   /* The year picked in the home child card (owner, 2026-11-28). */
   const [year] = useParentYear()
@@ -114,6 +119,7 @@ export default function PortalFees() {
     enabled: !!child,
   })
   const { data, isLoading, error } = fees
+  const focus = useFocusItem('invoice', !!data)
 
   /* PAYING FOR REAL, WITH NO GATEWAY.
 
@@ -381,7 +387,7 @@ export default function PortalFees() {
           ) : (
             <ul className="space-y-3 p-4">
               {d.invoices.map((i) => (
-                <li key={i.invoice_no} className="rounded-xl border bg-card p-4">
+                <li key={i.invoice_no} data-focus-id={i.id} className={cn('rounded-xl border bg-card p-4', i.id === focus && FOCUS_RING)}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold">

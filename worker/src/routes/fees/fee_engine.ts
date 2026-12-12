@@ -677,7 +677,7 @@ export function registerFeeEngine(r: Router): void {
       const amount = '₹' + rupeesFixed(a.delta_paise)
       const body = (a.rule_name ?? '') + ' · ' + a.reason + '. It has been added to the bill; the total on your fees page is up to date.'
       for (const u of await householdUserIds(c, a.student_id)) {
-        stmts.push(notifyStmt(c, u, null, 'fee_penalty', amount + ' late fee added', body, '/go/fees_payments', 'invoice', a.invoice_id))
+        stmts.push(notifyStmt(c, u, null, 'fee_penalty', amount + ' late fee added', body, '/go/fees_payments?invoice=' + chargeOn + '&student_id=' + a.student_id, 'invoice', a.invoice_id))
       }
       applied++
       totalPaise += a.delta_paise

@@ -427,6 +427,7 @@ async function getFamilyFees(c: Ctx): Promise<Response> {
     put(o, 'due_on', r.due_on)
     Object.assign(o, { net_paise: net, paid_paise: paid, due_paise: net - paid, fine_paise: Number(r.fine_paise), status: r.status,
       days_overdue: Number(r.days_overdue) })
+    o.id = String(r.id) // a fee alert names its bill (?invoice=, owner, 2026-12-12)
     if (net - paid > 0) due += net - paid
     ids.push(String(r.id)); invoices.push(o); lines.push(null)
   }

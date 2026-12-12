@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, CheckCircle2, ChevronLeft, Paperclip, Plus, Send, Users } from 'lucide-react'
 import { api, type List, type Section, type Subject } from '@/lib/api'
@@ -173,6 +174,17 @@ function Diary({ canPublish }: { canPublish: boolean }) {
   })
 
   const all = data?.items ?? []
+  /* A homework alert names the work and the child (?homework=&student_id=,
+     owner, 2026-12-12): it opens on that piece, once. */
+  const [params] = useSearchParams()
+  const [linkOpened, setLinkOpened] = useState(false)
+  useEffect(() => {
+    const asked = params.get('homework'), sid = params.get('student_id')
+    if (!asked || linkOpened || !data) return
+    const h = data.items.find((x) => x.id === asked && (!sid || !x.student_id || x.student_id === sid))
+    if (h) setViewing(rowKey(h))
+    setLinkOpened(true)
+  }, [params, linkOpened, data])
   const onDay = day ? all.filter((h) => h.assigned_on.slice(0, 10) === day) : all
   const shown = kind ? onDay.filter((h) => h.kind === kind) : onDay
   const hasWork = new Set(all.map((h) => h.assigned_on.slice(0, 10)))

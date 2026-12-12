@@ -305,7 +305,7 @@ export function registerInvoicing(r: Router): void {
         net_paise = gross_paise - discount_paise + fine_paise + ?2, updated_at = ?3 WHERE id = ?1`).bind(invoiceId, fine, now()))
     const told = await householdUserIds(c, inv.student_id)
     const amountText = '₹' + rupeesFixed(fine)
-    for (const u of told) stmts.push(notifyStmt(c, u, inv.student_id, 'fee_penalty', amountText + ' added to a fee bill', reason + '. The bill now shows the new total.', '/go/fees_payments', 'invoice', invoiceId))
+    for (const u of told) stmts.push(notifyStmt(c, u, inv.student_id, 'fee_penalty', amountText + ' added to a fee bill', reason + '. The bill now shows the new total.', '/go/fees_payments?invoice=' + invoiceId + '&student_id=' + inv.student_id, 'invoice', invoiceId))
     await c.db.batch(stmts)
     const after = await c.db.prepare(`SELECT net_paise, paid_paise FROM invoices WHERE id = ?`).bind(invoiceId).first<{ net_paise: number; paid_paise: number }>()
     return ok({ fine_added_paise: fine, net_paise: p(after?.net_paise), due_paise: p(after?.net_paise) - p(after?.paid_paise), told: told.length })
