@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus, RefreshCw } from 'lucide-react'
 import { api } from '@/lib/api'
 import {
   Badge, Button, Card, ConfirmButton, Dialog, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea, SEG_BAR, segClass,
@@ -54,12 +55,18 @@ function Body({ t }: { t: Pick<TplItem, 'body' | 'fields'> }) {
   return <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed">{parts}</p>
 }
 
+/* Laid out like the original Connect app (owner, 2026-12-12): "Your Templates
+   N total · N approved", All / Approved / Pending, a category filter, search,
+   and three compact cards a row with Preview and Use in Compose. Sync from
+   Meta re-reads the list, which this screen already takes live from Meta. */
 export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
   const qc = useQueryClient()
   const list = useQuery({ queryKey: ['connect', 'templates'], queryFn: () => api.get<TplList>('/api/v1/comms/yajur-connect/templates'), staleTime: 30_000 })
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState('all')
+  const [status, setStatus] = useState<'all' | 'APPROVED' | 'PENDING'>('all')
+  const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<TplItem | 'new' | null>(null)
+  const [viewing, setViewing] = useState<TplItem | null>(null)
   const del = useMutation({
     mutationFn: (t: TplItem) => api.del(`/api/v1/comms/yajur-connect/templates/${encodeURIComponent(t.name)}${t.id ? `?id=${t.id}` : ''}`),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['connect'] }) },
@@ -67,87 +74,102 @@ export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
   const items = useMemo(() => {
     const term = q.trim().toLowerCase()
     return (list.data?.items ?? []).filter((t) => (status === 'all' || t.status === status || (status === 'PENDING' && t.status === 'IN_APPEAL'))
+      && (!category || t.category === category)
       && (!term || `${t.label} ${t.name} ${t.body} ${t.used_for.join(' ')}`.toLowerCase().includes(term)))
-  }, [list.data, q, status])
+  }, [list.data, q, status, category])
 
   if (list.isLoading) return <Loading />
   if (list.error) return <ErrorState error={list.error} />
   const d = list.data!
-  const count = (st: string) => d.items.filter((t) => t.status === st).length
+  const approved = d.items.filter((t) => t.status === 'APPROVED').length
+  const cats = [...new Set(d.items.map((t) => t.category).filter(Boolean))]
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-semibold">Message templates</h2>
-          <p className="text-[13px] text-muted-foreground">Approved starting points for school notices. Choose a template to use it, or make a new one and send it to WhatsApp for approval.</p>
-        </div>
-        {d.can_write && <Button onClick={() => setEditing('new')}>New template</Button>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" pending={list.isFetching} onClick={() => void list.refetch()}><RefreshCw className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Sync from Meta</Button>
+        {d.can_write && <Button onClick={() => setEditing('new')}><Plus className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New Template</Button>}
       </div>
       {!d.live && <FormNotice error={d.reason || 'The live status from WhatsApp could not be read; the school’s saved templates are shown.'} />}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1 sm:max-w-sm"><Input value={q} onChange={setQ} placeholder="Search templates" srLabel="Search templates" /></div>
-        <div className="w-full sm:w-56">
-          <Select value={status} onChange={setStatus} options={[
-            { value: 'all', label: `All (${d.items.length})` }, { value: 'APPROVED', label: `Approved (${count('APPROVED')})` },
-            { value: 'PENDING', label: `Waiting (${count('PENDING') + count('IN_APPEAL')})` }, { value: 'REJECTED', label: `Rejected (${count('REJECTED')})` },
-            { value: 'PAUSED', label: `Paused (${count('PAUSED')})` },
-          ]} />
+        <div className="me-auto flex items-center gap-2">
+          <h2 className="text-[16px] font-semibold">Your Templates</h2>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[12.5px] text-muted-foreground">{d.items.length} total · {approved} approved</span>
         </div>
+        <div className={SEG_BAR} role="tablist">
+          {(['all', 'APPROVED', 'PENDING'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={status === k} className={segClass(status === k)} onClick={() => setStatus(k)}>{k === 'all' ? 'All' : k === 'APPROVED' ? 'Approved' : 'Pending'}</button>
+          ))}
+        </div>
+        <div className="w-full min-[420px]:w-40">
+          <Select value={category} onChange={setCategory} options={[{ value: '', label: 'All categories' }, ...cats.map((c) => ({ value: c, label: CATEGORY[c] ?? c }))]} />
+        </div>
+        <div className="w-full sm:w-56"><Input value={q} onChange={setQ} placeholder="Search templates" srLabel="Search templates" /></div>
       </div>
-      {items.length === 0 ? <EmptyState title="No templates here" body={q || status !== 'all' ? 'Try another search or status.' : 'Make the first one with New template.'} /> : (
-        <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+      {items.length === 0 ? <EmptyState title="No templates here" body={q || status !== 'all' || category ? 'Try another search or filter.' : 'Make the first one with New Template.'} /> : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((t) => {
             const st = STATUS[t.status] ?? STATUS.UNKNOWN
+            const vars = t.fields.length
             return (
-              <Card key={`${t.name}-${t.language}`} className="flex min-w-0 flex-col gap-3 p-4">
-                <div className="flex flex-wrap items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-semibold">{t.label}</div>
-                    <div className="truncate font-mono text-[12px] text-muted-foreground">{t.name}{t.language ? ` · ${t.language}` : ''}</div>
-                  </div>
+              <Card key={`${t.name}-${t.language}`} className="flex min-w-0 flex-col gap-2 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  {t.category ? <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em]', t.category === 'MARKETING' ? 'bg-warning/15 text-warning' : 'bg-info/15 text-info')}>{t.category}</span> : <span />}
                   <Badge tone={st.tone}>{st.label}</Badge>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {t.category && <Badge tone="info">{CATEGORY[t.category] ?? t.category}</Badge>}
-                  {t.header?.format === 'IMAGE' && <Badge>Picture header</Badge>}
-                  {t.header?.format === 'DOCUMENT' && <Badge>Document header</Badge>}
-                  {t.used_for.map((u) => <Badge key={u} tone="primary">{`Used for: ${u}`}</Badge>)}
+                <div className="min-w-0">
+                  <div className="break-words text-[16px] font-semibold">{t.name}</div>
+                  <div className="text-[12px] text-muted-foreground">{(t.language || 'en').slice(0, 2).toUpperCase()} · {vars === 0 ? 'no variables' : `${vars} ${vars === 1 ? 'variable' : 'variables'}`}</div>
                 </div>
-                {t.rejected_reason && <p className="text-[13px] text-destructive">Rejected: {t.rejected_reason.replace(/_/g, ' ').toLowerCase()}</p>}
-                <div className="rounded-xl bg-muted/50 p-3">
-                  {t.header?.text && <p className="mb-1 text-[14px] font-semibold">{t.header.text}</p>}
-                  <Body t={t} />
-                  {t.footer && <p className="mt-1 text-[12px] text-muted-foreground">{t.footer}</p>}
-                  {t.buttons.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {t.buttons.map((b, i) => <span key={i} className="rounded-full border bg-card px-2.5 py-1 text-[12px] font-medium text-primary">{b.text}</span>)}
-                    </div>
-                  )}
+                {t.rejected_reason && <p className="text-[12.5px] text-destructive">Rejected: {t.rejected_reason.replace(/_/g, ' ').toLowerCase()}</p>}
+                <p className="line-clamp-2 rounded-md bg-muted/50 px-3 py-2 text-[13px] text-muted-foreground">{t.body}</p>
+                {t.used_for.length > 0 && <div className="flex flex-wrap gap-1">{t.used_for.map((u) => <Badge key={u} tone="primary">{`Used for: ${u}`}</Badge>)}</div>}
+                <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
+                  <Button size="sm" variant="secondary" onClick={() => setViewing(t)}>Preview</Button>
+                  {t.sendable && t.code && d.can_write
+                    ? <Button size="sm" onClick={() => onUse(t.code!)}>Use in Compose</Button>
+                    : <Button size="sm" variant="secondary" disabled>{t.status === 'APPROVED' ? 'Not mapped' : 'Awaiting'}</Button>}
                 </div>
-                {t.fields.length > 0 && (
-                  <div className="text-[12.5px] text-muted-foreground">
-                    Fields: {t.fields.map((f, i) => <span key={f.key}>{i ? ', ' : ''}{f.label}{f.sample ? ` (e.g. ${f.sample})` : ''}</span>)}
+                {d.can_write && t.on_meta && (
+                  <div className="flex flex-wrap gap-2">
+                    {t.id && <Button size="sm" variant="ghost" onClick={() => setEditing(t)}>Edit</Button>}
+                    <ConfirmButton size="sm" variant="ghost" tone="danger" confirmLabel="Delete" question={`Delete ${t.name} from WhatsApp? Messages using it stop sending on WhatsApp.`}
+                      onConfirm={() => del.mutate(t)}>Delete</ConfirmButton>
                   </div>
                 )}
-                <details className="text-[13px]">
-                  <summary className="cursor-pointer text-primary">View approved template text</summary>
-                  <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg border bg-card p-2 font-mono text-[12px]">{[t.header?.text, t.body, t.footer].filter(Boolean).join('\n\n')}</pre>
-                </details>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  {t.sendable && t.code && d.can_write && <Button size="sm" onClick={() => onUse(t.code!)}>Use this template</Button>}
-                  {d.can_write && t.on_meta && t.id && <Button size="sm" variant="secondary" onClick={() => setEditing(t)}>Edit</Button>}
-                  {d.can_write && t.on_meta && (
-                    <ConfirmButton size="sm" tone="danger" confirmLabel="Delete" question={`Delete ${t.name} from WhatsApp? Messages using it stop sending on WhatsApp.`}
-                      onConfirm={() => del.mutate(t)}>Delete</ConfirmButton>
-                  )}
-                </div>
               </Card>
             )
           })}
         </div>
       )}
       <FormNotice error={del.error} />
+      {viewing && (
+        <Dialog onClose={() => setViewing(null)} title={viewing.name} description={`${CATEGORY[viewing.category] ?? viewing.category} · ${(STATUS[viewing.status] ?? STATUS.UNKNOWN).label}`}>
+          <div className="space-y-3 text-[14px]">
+            {viewing.category && <p className="text-[13px] text-muted-foreground">{CATEGORY_HINT[viewing.category]}</p>}
+            <div className="rounded-xl bg-muted/50 p-3">
+              {viewing.header?.text && <p className="mb-1 font-semibold">{viewing.header.text}</p>}
+              {viewing.header?.format === 'IMAGE' && <p className="mb-1 text-[12px] text-muted-foreground">Picture header</p>}
+              <Body t={viewing} />
+              {viewing.footer && <p className="mt-1 text-[12px] text-muted-foreground">{viewing.footer}</p>}
+              {viewing.buttons.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {viewing.buttons.map((b, i) => <span key={i} className="rounded-full border bg-card px-2.5 py-1 text-[12px] font-medium text-primary">{b.text}</span>)}
+                </div>
+              )}
+            </div>
+            {viewing.fields.length > 0 && (
+              <div className="text-[12.5px] text-muted-foreground">
+                Fields: {viewing.fields.map((f, i) => <span key={f.key}>{i ? ', ' : ''}{f.label}{f.sample ? ` (e.g. ${f.sample})` : ''}</span>)}
+              </div>
+            )}
+            <details className="text-[13px]">
+              <summary className="cursor-pointer text-primary">View approved template text</summary>
+              <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg border bg-card p-2 font-mono text-[12px]">{[viewing.header?.text, viewing.body, viewing.footer].filter(Boolean).join('\n\n')}</pre>
+            </details>
+          </div>
+        </Dialog>
+      )}
       {editing && <TemplateForm editing={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   )
