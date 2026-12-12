@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
-import { Camera, FileText, Info as InfoIcon, MapPin, Mic, Sticker, Video, type LucideIcon } from 'lucide-react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Camera, FileText, Home, Info as InfoIcon, MapPin, Menu as MenuIcon, MessagesSquare, Mic, PenLine, Send, Sticker, Video, X, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ConnectConversation, ConnectMatch, ConnectMessage, ConnectState, ConnectThread } from '@shared/api/feature_yajur_connect'
 import {
-  PageHead, PageBody, Button, Card, ConfirmButton, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select,
+  Button, Card, ConfirmButton, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select,
   Switch, Textarea,
 } from '@/components/ui'
 import { SendTab } from './YajurConnectSend'
 import { CONNECT_MENU, type ConnectTabKey } from './connect-menu'
-import ConnectOverview from './ConnectOverview'
-import ConnectSettings from './ConnectSettings'
+import ConnectOverview, { useConnectOverview } from './ConnectOverview'
+import ConnectSettings, { CONNECTION } from './ConnectSettings'
 import ConnectHistory from './ConnectHistory'
 import ConnectPeople from './ConnectPeople'
 import ConnectWorkbooks from './ConnectWorkbooks'
@@ -22,6 +23,8 @@ import { TemplatesTab } from './YajurConnectTemplates'
 import { ChatThread, type ChatMessage } from '@/components/Chat'
 import { ConversationPane, PersonAvatar } from '@/components/ChatScreen'
 import { cn, formatDateTime } from '@/lib/utils'
+import { usePhone } from '@/lib/viewport'
+import { useOverlayHistory } from '@/lib/overlay-history'
 
 /* Yajur Connect: the school's WhatsApp chats with parents
    (worker/src/routes/comms/yajur_connect.ts). The list on the left, the open
@@ -92,28 +95,31 @@ const when = (iso: string | null) => {
 export default function YajurConnect() {
   const [params, setParams] = useSearchParams()
   const openId = params.get('c')
-  // The open chat fills the screen below the filters exactly, on any screen (owner, 2026-11-09: the message box fell off the bottom).
-  const gridRef = useRef<HTMLDivElement>(null)
-  const [chatH, setChatH] = useState(600)
-  useEffect(() => {
-    const fit = () => {
-      const el = gridRef.current
-      if (!el) return
-      // The page scrolls inside the shell, not the window: measure from the top of that scroller as if unscrolled.
-      let sc: HTMLElement | null = el.parentElement
-      while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement
-      const scTop = sc ? sc.getBoundingClientRect().top : 0, scrolled = sc ? sc.scrollTop : window.scrollY
-      const top = el.getBoundingClientRect().top - scTop + scrolled + scTop
-      setChatH(Math.max(380, Math.round(window.innerHeight - top - 16)))
-    }
-    fit(); window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [openId])
   const tabParam = params.get('tab') as Tab | null
+  const phone = usePhone()
+  const navigate = useNavigate()
+  const seg = useLocation().pathname.split('/')[1] ?? ''
+  const overview = useConnectOverview()
+  const [drawer, setDrawer] = useState(false)
+  const closeDrawer = useOverlayHistory(drawer, () => setDrawer(false))
+  /* As Mail's drawer: a menu item shuts the drawer first and acts once its Back has landed. */
+  const fromDrawer = (fn: () => void) => {
+    if (!drawer) return fn()
+    if (window.history.state?.erpOverlay) {
+      window.addEventListener('popstate', () => window.setTimeout(fn, 0), { once: true })
+      closeDrawer()
+    } else { setDrawer(false); fn() }
+  }
+  /* Connect takes the screen like Mail: the page behind does not scroll. */
+  useEffect(() => {
+    document.body.setAttribute('data-scroll-lock', '')
+    return () => document.body.removeAttribute('data-scroll-lock')
+  }, [])
+  const backToErp = () => navigate(`/${seg}/communication`)
   const setOpenId = (id: string | null) => {
     const next = new URLSearchParams(params)
     if (id) { next.set('c', id); next.delete('tab') }
-    else next.delete('c')
+    else { next.delete('c'); next.set('tab', 'chats') }
     setParams(next, { replace: !id })
   }
   const setTab = (t: Tab) => {
@@ -135,6 +141,7 @@ export default function YajurConnect() {
   })
   const items = list.data?.items ?? []
   const canWrite = !!list.data?.can_write
+  const unreadAll = items.reduce((a, c) => a + (c.unread || 0), 0)
   // Readers get the chats and the log; the sending tabs are for comms.connect.write.
   const tabs = canWrite ? TABS : TABS.filter((t) => t.reader)
   const asked: Tab | null = tabParam === 'campaigns' || tabParam === 'scheduled' ? 'history' : tabParam
@@ -146,28 +153,121 @@ export default function YajurConnect() {
     setParams(next)
   }
 
-  return (
-    <>
-      <PageHead eyebrow="Yajur Connect" title={tabs.find((t) => t.key === tab)?.label ?? 'Yajur Connect'} />
-      <PageBody>
-        {/* The screen's name above it; the menu is Yajur Connect's group in the main menu. */}
-        {tab !== 'chats' && tab !== 'overview' && <h1 className="sr-only">{tabs.find((t) => t.key === tab)?.label}</h1>}
-        <div className="min-w-0">
-        {tab === 'overview' ? <ConnectOverview go={(t, chatId) => { if (chatId) setOpenId(chatId); else goTab(t === 'campaigns' ? 'history' : t) }} />
-          : tab === 'send' ? <SendTab onOpenChat={setOpenId} initialCode={params.get('template') ?? ''} presetGuardian={params.get('guardian') ?? ''} presetStudent={params.get('student') ?? ''} />
-          : tab === 'people' ? <ConnectPeople onMessage={(guardianId, studentId) => goTab('send', { guardian: guardianId, student: studentId })} />
-          : tab === 'templates' ? <TemplatesTab onUse={(code) => { const next = new URLSearchParams(params); next.set('tab', 'send'); next.set('template', code); setParams(next, { replace: true }) }} />
-          : tab === 'history' ? <ConnectHistory />
-          : tab === 'workbooks' ? <ConnectWorkbooks />
-          : tab === 'insights' ? <ConnectInsights />
-          : tab === 'events' ? <ConnectEvents onSend={(pre) => goTab('send', { notice: pre.name, ...(pre.sections.length ? { sections: pre.sections.join(',') } : {}) })} />
-          : tab === 'log' ? <LogTab />
-          : tab === 'rules' ? <AutoReplies />
-          : tab === 'settings' ? <ConnectSettings goRules={() => setTab('rules')} />
-          : chats()}
+  const label = tabs.find((t) => t.key === tab)?.label ?? 'Yajur Connect'
+  const content = tab === 'overview' ? <ConnectOverview go={(t, chatId) => { if (chatId) setOpenId(chatId); else goTab(t === 'campaigns' ? 'history' : t) }} />
+    : tab === 'send' ? <SendTab onOpenChat={setOpenId} initialCode={params.get('template') ?? ''} presetGuardian={params.get('guardian') ?? ''} presetStudent={params.get('student') ?? ''} />
+    : tab === 'people' ? <ConnectPeople onMessage={(guardianId, studentId) => goTab('send', { guardian: guardianId, student: studentId })} />
+    : tab === 'templates' ? <TemplatesTab onUse={(code) => { const next = new URLSearchParams(params); next.set('tab', 'send'); next.set('template', code); setParams(next, { replace: true }) }} />
+    : tab === 'history' ? <ConnectHistory />
+    : tab === 'workbooks' ? <ConnectWorkbooks />
+    : tab === 'insights' ? <ConnectInsights />
+    : tab === 'events' ? <ConnectEvents onSend={(pre) => goTab('send', { notice: pre.name, ...(pre.sections.length ? { sections: pre.sections.join(',') } : {}) })} />
+    : tab === 'log' ? <LogTab />
+    : tab === 'rules' ? <AutoReplies />
+    : tab === 'settings' ? <ConnectSettings goRules={() => setTab('rules')} />
+    : chats()
+  const conn = CONNECTION[overview.data?.connection ?? ''] ?? null
+
+  /* The menu, grouped as the original app's (owner, 2026-12-12: "like Mail in
+     our OS"): a sidebar on a wide screen, the same list in a drawer on a phone. */
+  const rail = (
+    <nav aria-label="Yajur Connect" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
+      <button type="button" onClick={backToErp}
+        className="mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+        <ArrowLeft className="size-5 shrink-0" aria-hidden />Back to ERP
+      </button>
+      {tabs.map((m, i) => {
+        const on = tab === m.key
+        return (
+          <Fragment key={m.key}>
+            {(i === 0 || tabs[i - 1].group !== m.group) && <span className="px-3 pb-1 pt-3 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{m.group}</span>}
+            <button type="button" aria-current={on ? 'page' : undefined} onClick={() => fromDrawer(() => goTab(m.key))}
+              className={cn('relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[14.5px] font-medium transition-colors',
+                on ? 'bg-primary/10 text-primary before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary' : 'text-foreground/85 hover:bg-muted')}>
+              <m.icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{m.label}</span>
+              {m.key === 'chats' && unreadAll > 0 && <span className="grid min-w-[20px] place-items-center rounded-full bg-[#12b76a] px-1.5 text-[11px] font-bold leading-5 text-white">{unreadAll}</span>}
+            </button>
+          </Fragment>
+        )
+      })}
+      {conn && (
+        <div className="mt-auto rounded-2xl border bg-muted/40 p-3.5 text-[13px]">
+          <div className="font-semibold">WhatsApp · {conn.label}</div>
+          <p className="mt-1 text-muted-foreground">{conn.detail}</p>
+          <button type="button" onClick={() => fromDrawer(() => goTab('settings'))} className="mt-2 inline-flex min-h-9 items-center gap-1 font-semibold text-primary hover:underline">
+            Open connection settings<ArrowRight className="size-3.5" aria-hidden />
+          </button>
         </div>
-      </PageBody>
-    </>
+      )}
+    </nav>
+  )
+  const brand = (
+    <div className="flex items-center gap-3 px-5 pb-3 pt-[calc(16px+var(--safe-top,0px))]">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#25d366]/15 text-[#128c7e]"><MessagesSquare className="size-5" aria-hidden /></span>
+      <span className="min-w-0"><span className="block truncate text-[16px] font-bold leading-tight">Yajur Connect</span><span className="block truncate text-[12px] text-muted-foreground">WhatsApp with parents</span></span>
+    </div>
+  )
+  /* On a phone the original app's bottom bar; More opens the whole menu. */
+  const bottom: { key: Tab | 'more'; label: string; icon: typeof Home }[] = [
+    { key: 'overview', label: 'Home', icon: Home }, { key: 'chats', label: 'Inbox', icon: MessagesSquare },
+    ...(canWrite ? [{ key: 'send' as const, label: 'Send notice', icon: Send }] : []), { key: 'more', label: 'More', icon: MenuIcon },
+  ]
+  const chatOpen = tab === 'chats' && !!openId
+
+  /* Drawn on the body like Mail, so the page's entrance transform does not pin it. */
+  return createPortal(
+    <div className="fixed inset-0 z-[65] flex bg-background text-foreground">
+      {!phone && <aside className="flex w-[248px] shrink-0 flex-col border-r bg-card">{brand}{rail}</aside>}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center gap-2 border-b bg-card px-3 pb-2 pt-[calc(8px+var(--safe-top,0px))] sm:px-5 lg:min-h-[60px]">
+          {phone && <button type="button" aria-label="Menu" onClick={() => setDrawer(true)} className="grid size-11 place-items-center rounded-full hover:bg-muted"><MenuIcon className="size-6" /></button>}
+          <div className="min-w-0 flex-1 truncate text-[15px]">
+            {!phone && <span className="text-muted-foreground">Yajur Connect <span className="px-1.5">/</span></span>}
+            <span className="font-semibold">{label}</span>
+          </div>
+          {canWrite && (
+            <Button variant="secondary" size="sm" onClick={() => goTab('send')} aria-label="Message a parent">
+              <PenLine className="size-4" aria-hidden /><span className="max-[420px]:sr-only">Message a parent</span>
+            </Button>
+          )}
+        </header>
+        {tab === 'chats'
+          ? <main className="flex min-h-0 flex-1 flex-col p-2 sm:p-3 lg:p-4">{content}</main>
+          : (
+            <main className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
+                {tab !== 'overview' && <h1 className="mb-4 text-[clamp(20px,2.4vw,26px)] font-extrabold tracking-[-0.01em]">{label}</h1>}
+                {content}
+              </div>
+            </main>
+          )}
+        {phone && !chatOpen && (
+          <nav aria-label="Yajur Connect shortcuts" className="flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+            {bottom.map((b) => {
+              const on = b.key === tab || (b.key === 'more' && !bottom.some((x) => x.key === tab))
+              return (
+                <button key={b.key} type="button" aria-current={on ? 'page' : undefined}
+                  onClick={() => (b.key === 'more' ? setDrawer(true) : goTab(b.key))}
+                  className={cn('flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium', on ? 'text-primary' : 'text-muted-foreground')}>
+                  <b.icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.75} aria-hidden />{b.label}
+                </button>
+              )
+            })}
+          </nav>
+        )}
+      </div>
+      {phone && drawer && (
+        <div className="fixed inset-0 z-20">
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/40" onClick={closeDrawer} />
+          <div className="absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col bg-card shadow-xl">
+            <div className="flex items-start">{brand}<button type="button" aria-label="Close menu" onClick={closeDrawer} className="ml-auto mr-2 mt-[calc(12px+var(--safe-top,0px))] grid size-11 place-items-center rounded-full hover:bg-muted"><X className="size-5" /></button></div>
+            {rail}
+          </div>
+        </div>
+      )}
+    </div>,
+    document.body,
   )
 
   /* Called, not mounted: a component defined here would remount the search box on every render. */
@@ -175,9 +275,9 @@ export default function YajurConnect() {
     /* As the owner's design (2026-11-09): the list in its own card with its search and filters,
        the chat beside it, both filling the screen below the tabs. */
     return (
-      <div ref={gridRef} style={{ '--chat-h': `${chatH}px` } as CSSProperties}
-        className="space-y-3 lg:grid lg:h-[var(--chat-h)] lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] lg:gap-4 lg:space-y-0 xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_280px]">
-        <section className={cn('card flex min-h-0 flex-col overflow-hidden', openId && 'max-lg:hidden')}>
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:h-full lg:[&>div.card]:!static lg:[&>div.card]:!h-auto lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] lg:gap-0 lg:overflow-hidden lg:rounded-[20px] lg:border lg:bg-card lg:[&>*]:rounded-none lg:[&>*]:border-0 lg:[&>*]:shadow-none lg:[&>*+*]:border-l xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_280px]">
+        <section className={cn('card flex min-h-0 flex-1 flex-col overflow-hidden', openId && 'max-lg:hidden')}>
           <div className="space-y-2.5 px-4 pb-2 pt-4">
             <h2 className="sr-only">Parent inbox</h2>
             <div className="flex flex-wrap gap-1" role="tablist">

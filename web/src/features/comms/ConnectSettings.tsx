@@ -7,7 +7,7 @@ import { api } from '@/lib/api'
 import { Badge, Button, Card, ErrorState, Loading } from '@/components/ui'
 import { useConnectOverview } from './ConnectOverview'
 
-const CONNECTION: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; detail: string }> = {
+export const CONNECTION: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; detail: string }> = {
   ready: { label: 'Connected', tone: 'success', detail: 'The school number and its access are stored. Messages go out through WhatsApp.' },
   incomplete: { label: 'Not finished', tone: 'warning', detail: 'The WhatsApp number or its access is missing. Messages cannot go out until it is completed.' },
   off: { label: 'Switched off', tone: 'danger', detail: 'WhatsApp is set up but switched off. No messages go out.' },

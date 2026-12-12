@@ -4,8 +4,8 @@ import {
 } from 'lucide-react'
 
 /* Yajur Connect's screens, by the original app's names and in its menu order
-   and groups (owner, 2026-11-23). Shared by the main menu, which shows them as
-   Yajur Connect's own group, and by the screen, which shows the one asked for.
+   and groups (owner, 2026-11-23). Yajur Connect is one entry in the main menu and opens as
+   its own app with this as its left menu (owner, 2026-12-12: like Mail).
    Line icons from the same set as the rest of the menu (owner: "within our
    theme"). 'campaigns' and 'scheduled' stay valid keys so old links open
    Notice history. */
