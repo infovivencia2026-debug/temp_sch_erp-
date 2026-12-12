@@ -447,6 +447,8 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
         <>
           {details && <div className="xl:hidden"><Info thread={d} canWrite={canWrite} onSaved={refresh} /></div>}
           {d.sending.paused && <p className="shrink-0 border-b px-4 py-2 text-[14px] text-muted-foreground">{d.sending.test_numbers > 0 ? NOT_ON_LIST : PAUSED}</p>}
+          {/* WhatsApp green on every screen size, like the original Connect (owner, 2026-12-12). */}
+          <div className="wa-green contents">
           <ChatThread
             messages={messages}
             peerName={title}
@@ -462,7 +464,7 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
             onDiscardDelivery={canWrite ? (mid) => fix.mutate({ mid, discard: true }) : undefined}
             sending={send.isPending}
             error={send.error ?? fix.error}
-          />
+          /></div>
         </>
       )}
     </ConversationPane>
