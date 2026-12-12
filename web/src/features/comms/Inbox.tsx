@@ -100,6 +100,9 @@ function inertHtml(html: string, id?: string, files: MailMessage['attachments'] 
       return aid ? q + attUrl(id, aid, true) + q : all
     })
   }
+  // A picture the mail pointed at but did not keep (mail stored before pictures were saved).
+  html = html.replace(/<img\b[^>]*\bsrc\s*=\s*(["'])cid:[^"']*\1[^>]*>/gi,
+    '<span style="display:inline-block;padding:6px 10px;border:1px dashed #c4c7c5;border-radius:6px;color:#5f6368;font-size:12px">Picture not saved</span>')
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: 'self'; style-src 'unsafe-inline'"><base target="_blank"><style>body{margin:0;padding:0;display:flow-root;font:14px/20px Roboto,Arial,sans-serif;color:#1f1f1f;word-wrap:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`
 }
 
