@@ -100,6 +100,8 @@ function inertHtml(html: string, id?: string, files: MailMessage['attachments'] 
       return aid ? q + attUrl(id, aid, true) + q : all
     })
   }
+  // http:// pictures: browsers upgrade them to https on their own, the Android app's WebView blocks them.
+  html = html.replace(/(\bsrc\s*=\s*["']?)http:\/\//gi, '$1https://')
   // A picture the mail pointed at but did not keep (mail stored before pictures were saved).
   html = html.replace(/<img\b[^>]*\bsrc\s*=\s*(["'])cid:[^"']*\1[^>]*>/gi,
     '<span style="display:inline-block;padding:6px 10px;border:1px dashed #c4c7c5;border-radius:6px;color:#5f6368;font-size:12px">Picture not saved</span>')
