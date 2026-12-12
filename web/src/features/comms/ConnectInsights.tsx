@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Card, ErrorState, Loading, SEG_BAR_FILL, segClass } from '@/components/ui'
+import { plainReason } from './connect-errors'
 
 /* The original app's periods (owner, 2026-11-23: "insights like Connect"). */
 type Days = 7 | 30 | 90 | 'year' | 'all'
@@ -125,7 +126,7 @@ function Body({ d }: { d: ConnectInsightsData }) {
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Card className="min-w-0">
-          <Head title="Delivery funnel" note="Each step is part of the one before it." />
+          <Head title="Message performance" note="Each step is part of the one before it." />
           <div className="space-y-3 p-[var(--card-pad)]">
             <Bar label="Sent" value={d.sent} max={d.sent} right={n(d.sent)} cls="bg-primary" />
             <Bar label="Delivered" value={d.delivered} max={d.sent} right={`${n(d.delivered)} · ${d.delivered_pct}%`} cls="bg-success" />
@@ -159,13 +160,13 @@ function Body({ d }: { d: ConnectInsightsData }) {
         </Card>
 
         <Card className="min-w-0">
-          <Head title="Why messages failed" note="The reason WhatsApp or the queue gave, most common first." />
+          <Head title="Why messages failed" note="Failures by cause · share of failed messages" />
           {d.failures.length === 0
             ? <p className="p-[var(--card-pad)] text-sm text-muted-foreground">No failures recorded.</p>
             : <ul className="divide-y">
                 {d.failures.map((f) => (
                   <li key={f.reason} className="flex items-start gap-3 px-[var(--card-pad)] py-3 text-sm">
-                    <span className="min-w-0 flex-1 break-words">{f.reason}</span>
+                    <span className="min-w-0 flex-1 break-words">{plainReason(f.reason)}</span>
                     <span className="shrink-0 rounded-full bg-destructive/10 px-2.5 py-0.5 font-semibold tabular-nums text-destructive">{n(f.n)}</span>
                   </li>
                 ))}
