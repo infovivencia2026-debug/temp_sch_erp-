@@ -12,6 +12,9 @@ describe('mail icon subset', () => {
     for (const f of readdirSync(__dirname)) {
       if (!/\.tsx?$/.test(f) || f.endsWith('.test.ts')) continue
       const s = readFileSync(join(__dirname, f), 'utf8')
+      // Only Mail's own screens draw from this font (they use its gm- classes); a word
+      // like 'balance' in the SMS screen is not an icon (2026-12-12).
+      if (!/gm-/.test(s)) continue
       for (const m of s.matchAll(/'([a-z0-9_]+)'|"([a-z0-9_]+)"/g)) { const w = m[1] || m[2]; if (w && all.has(w) && w.length > 2) used.add(w) }
     }
     const have = new Set(subset as string[])
