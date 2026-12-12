@@ -70,7 +70,7 @@ export default function GalleryAlbums() {
 
 function NewAlbum({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
   const qc = useQueryClient()
-  const aud = useQuery({ queryKey: [KEY, 'audiences'], queryFn: () => api.get<GalleryAudiences>('/gallery/audiences') })
+  const aud = useQuery({ queryKey: [KEY, 'audiences'], queryFn: () => api.get<GalleryAudiences>('/api/v1/gallery/audiences') })
   const [title, setTitle] = useState('')
   const [desc, setDesc] = useState('')
   const [school, setSchool] = useState(false)
@@ -158,7 +158,7 @@ function uploadFile(albumId: string, f: File, onPct: (p: number) => void): Promi
 
 function AlbumScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: [KEY, 'album', id], queryFn: () => api.get<GalleryAlbumDetail>(`/gallery/${id}`) })
+  const q = useQuery({ queryKey: [KEY, 'album', id], queryFn: () => api.get<GalleryAlbumDetail>(`/api/v1/gallery/${id}`) })
   const list = useQuery({ queryKey: [KEY, 'mine'], queryFn: () => api.call('GET /gallery', { query: { view: 'mine' } }) })
   const [at, setAt] = useState<number | null>(null)
   const [reviewOnly, setReviewOnly] = useState(false)
@@ -202,7 +202,7 @@ function AlbumScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const reviewing = can_decide && (a.status === 'pending' || pendingFiles.length > 0)
 
   const decideFile = async (f: GalleryAlbumFile, decision: 'approved' | 'rejected', why: string) => {
-    await api.post(`/gallery/${id}/items/${f.id}/decide`, { decision, note: why || undefined })
+    await api.post(`/api/v1/gallery/${id}/items/${f.id}/decide`, { decision, note: why || undefined })
     await refresh()
     const rest = shown.filter((x) => x.id !== f.id && x.status === 'pending')
     if (!rest.length) setAt(null)
@@ -238,18 +238,18 @@ function AlbumScreen({ id, onBack }: { id: string; onBack: () => void }) {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {canSend && <Button pending={busy} disabled={uploading} onClick={() => void run(() => api.post(`/gallery/${id}/submit`), 'Sent for approval.')}>Send for approval</Button>}
-            {admin && a.mine && a.status === 'draft' && items.length > 0 && <Button pending={busy} disabled={uploading} onClick={() => void run(() => api.post(`/gallery/${id}/submit`), 'Published. Families are told.')}>Publish</Button>}
+            {canSend && <Button pending={busy} disabled={uploading} onClick={() => void run(() => api.post(`/api/v1/gallery/${id}/submit`), 'Sent for approval.')}>Send for approval</Button>}
+            {admin && a.mine && a.status === 'draft' && items.length > 0 && <Button pending={busy} disabled={uploading} onClick={() => void run(() => api.post(`/api/v1/gallery/${id}/submit`), 'Published. Families are told.')}>Publish</Button>}
             {reviewing && !refusing && (
               <>
                 {pendingFiles.length > 0 && <Button variant="secondary" onClick={() => { setReviewOnly(true); setAt(0) }}>Review {pendingFiles.length} waiting</Button>}
-                <Button pending={busy} onClick={() => void run(() => api.post(`/gallery/${id}/decide`, { decision: 'approved' }), 'Approved. Families are told.')}>{a.status === 'live' ? 'Approve all waiting' : 'Approve album'}</Button>
+                <Button pending={busy} onClick={() => void run(() => api.post(`/api/v1/gallery/${id}/decide`, { decision: 'approved' }), 'Approved. Families are told.')}>{a.status === 'live' ? 'Approve all waiting' : 'Approve album'}</Button>
                 <Button variant="secondary" onClick={() => setRefusing(true)}>{a.status === 'live' ? 'Refuse all waiting' : 'Refuse album'}</Button>
               </>
             )}
             {(a.mine || admin) && (
               <ConfirmButton variant="ghost" tone="danger" confirmLabel="Delete album" question="Delete this album and all its photos and videos?"
-                onConfirm={() => void run(async () => { await api.del(`/gallery/${id}`); onBack() })}>Delete album</ConfirmButton>
+                onConfirm={() => void run(async () => { await api.del(`/api/v1/gallery/${id}`); onBack() })}>Delete album</ConfirmButton>
             )}
           </div>
           {refusing && (
@@ -257,7 +257,7 @@ function AlbumScreen({ id, onBack }: { id: string; onBack: () => void }) {
               <Field label="Why is it refused?" required hint="The teacher sees this."><Textarea value={note} onChange={setNote} rows={2} /></Field>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => setRefusing(false)}>Cancel</Button>
-                <Button tone="danger" pending={busy} disabled={!note.trim()} onClick={() => void run(async () => { await api.post(`/gallery/${id}/decide`, { decision: 'rejected', note: note.trim() }); setRefusing(false); setNote('') }, 'Refused. The teacher is told.')}>Refuse</Button>
+                <Button tone="danger" pending={busy} disabled={!note.trim()} onClick={() => void run(async () => { await api.post(`/api/v1/gallery/${id}/decide`, { decision: 'rejected', note: note.trim() }); setRefusing(false); setNote('') }, 'Refused. The teacher is told.')}>Refuse</Button>
               </div>
             </div>
           )}

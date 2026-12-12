@@ -44,8 +44,8 @@ function parts(text: string) {
 
 export default function Sms() {
   const [tab, setTab] = useState<'send' | 'sent' | 'bal'>('send')
-  const setup = useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api.get<SmsSetup>('/comms/sms/setup') })
-  const bal = useQuery({ queryKey: [KEY, 'balance'], queryFn: () => api.get<SmsBalance>('/comms/sms/balance'), staleTime: 60_000 })
+  const setup = useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api.get<SmsSetup>('/api/v1/comms/sms/setup') })
+  const bal = useQuery({ queryKey: [KEY, 'balance'], queryFn: () => api.get<SmsBalance>('/api/v1/comms/sms/balance'), staleTime: 60_000 })
   const balanceLine = bal.data?.balance_rs != null ? `₹${bal.data.balance_rs.toFixed(2)}` : bal.isLoading ? '…' : 'not available'
   return (
     <>
@@ -214,7 +214,7 @@ function Send({ setup, balance, onSent }: { setup: SmsSetup; balance: number | n
       const shared: Record<string, string> = {}
       for (const k of manual) shared[k] = vals[k] ?? ''
       const body: SmsSendBody = { template_code: code, contacts: [...contacts], vars: shared, targets }
-      return api.post<SmsSendResult>('/comms/sms/send', body)
+      return api.post<SmsSendResult>('/api/v1/comms/sms/send', body)
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: [KEY] }) },
   })
@@ -481,8 +481,8 @@ function Multi({ all, set, setSet, label }: { all: string[]; set: Set<string>; s
 
 function Sent() {
   const [open, setOpen] = useState<string | null>(null)
-  const jobs = useQuery({ queryKey: [KEY, 'sent'], queryFn: () => api.get<{ items: SmsJob[] }>('/comms/sms/sent') })
-  const rows = useQuery({ queryKey: [KEY, 'sent', open], queryFn: () => api.get<{ items: SmsJobRow[] }>(`/comms/sms/sent/${encodeURIComponent(open!)}`), enabled: !!open })
+  const jobs = useQuery({ queryKey: [KEY, 'sent'], queryFn: () => api.get<{ items: SmsJob[] }>('/api/v1/comms/sms/sent') })
+  const rows = useQuery({ queryKey: [KEY, 'sent', open], queryFn: () => api.get<{ items: SmsJobRow[] }>(`/api/v1/comms/sms/sent/${encodeURIComponent(open!)}`), enabled: !!open })
   if (jobs.isError) return <ErrorState error={jobs.error} onRetry={() => jobs.refetch()} />
   if (!jobs.data) return <Loading />
   const J = jobs.data.items

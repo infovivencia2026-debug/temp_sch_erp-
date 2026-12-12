@@ -35,7 +35,7 @@ export default function Albums() {
 
 function AlbumView({ id, onBack }: { id: string; onBack: () => void }) {
   const [at, setAt] = useState<number | null>(null)
-  const q = useQuery({ queryKey: ['school_life.albums', id], queryFn: () => api.get<AlbumsDetail>(`/portal/albums/${id}`) })
+  const q = useQuery({ queryKey: ['school_life.albums', id], queryFn: () => api.get<AlbumsDetail>(`/api/v1/portal/albums/${id}`) })
   const a = q.data?.album
   return (
     <>
