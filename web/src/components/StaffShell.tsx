@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { AssistantHeaderButton } from './assistant/AssistantHeaderButton'
 import { LayoutSwitch } from './LayoutSwitch'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { COMBOS, MOVES, comboOf, regroupAdmin, regroupRole } from '@/components/StaffCombos'
 import { useQuery } from '@tanstack/react-query'
@@ -17,7 +17,7 @@ import { HelpButton } from '@/features/help/HelpEntry'
 import { usePhone } from '@/lib/viewport'
 import { featurePath, useCatalogIfAny, type ApiSection } from '@/lib/catalog'
 import { sectionPath, viewMatches } from '@/features/portal/parent-nav'
-import { CONNECT_MENU, CONNECT_SLUG } from '@/features/comms/connect-menu'
+import { CONNECT_SLUG } from '@/features/comms/connect-menu'
 import { SIGN_INS_PATH, type TodaySignIns } from '@/lib/staff-layout'
 import { useSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
@@ -327,24 +327,17 @@ export function StaffNavList({ roleKey, workspaces, items, onNavigate, label }: 
         )
       })}
       {connect && (() => {
-        const base = goTo(connect.section, connect.f)
+        /* One entry, as Mail is (owner, 2026-12-12: "need it like Mail in our OS"):
+           Yajur Connect opens as its own app with its own menu inside. */
         const onConnect = pathname.endsWith('/' + CONNECT_SLUG)
-        const current = onConnect ? (new URLSearchParams(search).get('tab') ?? 'overview') : ''
-        const currentKey = current === 'campaigns' || current === 'scheduled' ? 'history' : current
         return (
-          <StaffNavGroup key="yajur_connect" slug="yajur_connect" name="Yajur Connect"
-            hue={PILL_HUES[row++ % PILL_HUES.length]} icon={uniqueIcon('whatsapp chat messages connect', usedIcons)}>
-            {CONNECT_MENU.map((m, i) => (
-              <Fragment key={m.key}>
-                {(i === 0 || CONNECT_MENU[i - 1].group !== m.group) && <span className="nav-sub-group">{m.group}</span>}
-                <NavLink data-row to={`${base}?tab=${m.key}`} onClick={onNavigate} title={m.label}
-                  className={() => staffItemClass(onConnect && currentKey === m.key, connect!.f.live)}>
-                  <m.icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
-                  <span className="nav-sub-label">{m.label}</span>
-                </NavLink>
-              </Fragment>
-            ))}
-          </StaffNavGroup>
+          <NavLink key="yajur_connect" to={goTo(connect.section, connect.f)} onClick={onNavigate} title={connect.f.summary}
+            style={{ '--h': PILL_HUES[row++ % PILL_HUES.length] } as React.CSSProperties}
+            className={() => cn('nav-pill nav-pill__head nav-tap shrink-0', onConnect && 'nav-pill--on')}>
+            <PillBadge icon={uniqueIcon('whatsapp chat messages connect', usedIcons)} />
+            <span className="min-w-0 flex-1 truncate">Yajur Connect</span>
+            <ChevronRight aria-hidden className="nav-pill__arrow" />
+          </NavLink>
         )
       })()}
     </>
