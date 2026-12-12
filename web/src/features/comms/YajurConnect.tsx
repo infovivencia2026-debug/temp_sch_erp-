@@ -209,9 +209,9 @@ export default function YajurConnect() {
     </div>
   )
   /* On a phone the original app's bottom bar; More opens the whole menu. */
-  const bottom: { key: Tab | 'more'; label: string; icon: typeof Home }[] = [
+  const bottom: { key: Tab | 'drawer'; label: string; icon: typeof Home }[] = [
     { key: 'overview', label: 'Home', icon: Home }, { key: 'chats', label: 'Inbox', icon: MessagesSquare },
-    ...(canWrite ? [{ key: 'send' as const, label: 'Send notice', icon: Send }] : []), { key: 'more', label: 'More', icon: MenuIcon },
+    ...(canWrite ? [{ key: 'send' as const, label: 'Send notice', icon: Send }] : []), { key: 'drawer', label: 'More', icon: MenuIcon },
   ]
   const chatOpen = tab === 'chats' && !!openId
 
@@ -245,10 +245,10 @@ export default function YajurConnect() {
         {phone && !chatOpen && (
           <nav aria-label="Yajur Connect shortcuts" className="flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)]">
             {bottom.map((b) => {
-              const on = b.key === tab || (b.key === 'more' && !bottom.some((x) => x.key === tab))
+              const on = b.key === tab || (b.key === 'drawer' && !bottom.some((x) => x.key === tab))
               return (
                 <button key={b.key} type="button" aria-current={on ? 'page' : undefined}
-                  onClick={() => (b.key === 'more' ? setDrawer(true) : goTab(b.key))}
+                  onClick={() => (b.key === 'drawer' ? setDrawer(true) : goTab(b.key))}
                   className={cn('flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium', on ? 'text-primary' : 'text-muted-foreground')}>
                   <b.icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.75} aria-hidden />{b.label}
                 </button>
