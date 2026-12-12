@@ -202,7 +202,7 @@ export interface ConnectLogItem {
   id: string; recipient: string; name: string | null; template_code: string | null; status: ConnectRecipientStatus
   error: string | null; queued_at: string; sent_at: string | null
 }
-export interface ConnectLogList { items: ConnectLogItem[]; total: number; page: number; page_size: number }
+export interface ConnectLogList { items: ConnectLogItem[]; total: number; page: number; page_size: number; counts?: { delivered: number; read: number; failed: number; replies: number } }
 
 export interface YajurConnectApi {
   'GET /comms/yajur-connect': { query?: { q?: string; state?: ConnectState | 'all'; mine?: '1'; who?: 'unassigned' | 'others' }; res: ConnectList }
