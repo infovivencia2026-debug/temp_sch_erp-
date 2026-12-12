@@ -398,7 +398,7 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
   /* The 24-hour reply window, as the original app's badge says it. */
   const hoursLeft = d?.conversation.last_inbound_at ? Math.max(0, Math.round((Date.parse(d.conversation.last_inbound_at) + 24 * 3600_000 - Date.now()) / 3600_000)) : 0
   const windowBadge = d ? (d.sending.window_open
-    ? <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11.5px] font-semibold text-success">{hoursLeft}h open</span>
+    ? <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11.5px] font-semibold text-success"><span className="size-1.5 rounded-full bg-success" aria-hidden />Window open · ~{hoursLeft}h left</span>
     : <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground">Window closed, template only</span>) : null
   const raw = d?.messages ?? []
   /* A reaction is not a message of its own: WhatsApp pins the emoji on the
@@ -446,7 +446,7 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
       title={title || 'Chat'}
       subtitle={d ? <span className="inline-flex flex-wrap items-center gap-2">{`+${d.conversation.phone}${d.conversation.student_name ? ' · ' + d.conversation.student_name : ''}`}{windowBadge}</span> : undefined}
       onBack={onClose}
-      actions={<button type="button" title={details ? 'Hide details' : 'Details'} aria-label={details ? 'Hide details' : 'Details'} aria-expanded={details} onClick={() => setDetails((v) => !v)} className={cn('grid h-9 w-9 place-items-center rounded-full transition-colors xl:hidden', details ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/70')}><InfoIcon className="h-[18px] w-[18px]" /></button>}
+      actions={<button type="button" aria-expanded={details} onClick={() => setDetails((v) => !v)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors xl:hidden', details ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}><InfoIcon className="h-4 w-4" aria-hidden />Details</button>}
     >
       {t.isLoading ? <Loading /> : t.error ? <ErrorState error={t.error} /> : d && (
         <>
@@ -464,6 +464,7 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
             canSend={canWrite && d.sending.window_open}
             cannotSendNote={canWrite ? <TemplatePicker thread={d} pending={send.isPending} onSend={(code, vars) => send.mutate({ template_code: code, vars })} error={send.error} />
               : 'You can read this chat. Replying needs the Manage Yajur Connect permission.'}
+            composerTools={canWrite && d.sending.window_open ? (draft, setDraft) => <QuickReplies draft={draft} setDraft={setDraft} /> : undefined}
             onSend={(m) => send.mutateAsync({ text: m.body })}
             onRetryDelivery={canWrite ? (mid) => fix.mutate({ mid, discard: false }) : undefined}
             onDiscardDelivery={canWrite ? (mid) => fix.mutate({ mid, discard: true }) : undefined}
@@ -534,17 +535,22 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
 function Info({ thread, canWrite, onSaved, column = false }: { thread: ConnectThread; canWrite: boolean; onSaved: () => void; column?: boolean }) {
   const c = thread.conversation
   const { guardian, student } = thread.contact
-  const [labels, setLabels] = useState(c.labels.join(', '))
-  useEffect(() => setLabels(c.labels.join(', ')), [c.id, c.labels])
+  const [adding, setAdding] = useState(false)
+  const [newLabel, setNewLabel] = useState('')
+  useEffect(() => { setAdding(false); setNewLabel('') }, [c.id])
   const staff = useQuery({ queryKey: ['connect', 'staff'], queryFn: () => api.call('GET /comms/yajur-connect/staff'), enabled: canWrite, staleTime: 300_000 })
   const save = useMutation({
     mutationFn: (body: { assigned_to?: string | null; labels?: string[]; state?: ConnectState }) =>
       api.call('PUT /comms/yajur-connect/{id}', { params: { id: c.id }, body }),
     onSuccess: onSaved,
   })
-  const labelList = labels.split(',').map((l) => l.trim()).filter(Boolean)
+  const addLabel = () => {
+    const l = newLabel.trim()
+    if (l && !c.labels.includes(l)) save.mutate({ labels: [...c.labels, l] })
+    setNewLabel(''); setAdding(false)
+  }
   return (
-    <div className={cn('min-w-0 shrink-0 space-y-3 text-[14px]', column ? 'w-full p-4' : 'max-h-[45dvh] overflow-y-auto border-b px-4 py-3')}>
+    <div className={cn('min-w-0 shrink-0 space-y-3 text-[14px]', column ? 'flex min-h-full w-full flex-col p-4' : 'max-h-[45dvh] overflow-y-auto border-b px-4 py-3')}>
       {column && (
         <div className="text-center">
           <div className="mx-auto mb-2 w-fit"><PersonAvatar name={c.name} size={64} /></div>
@@ -572,7 +578,7 @@ function Info({ thread, canWrite, onSaved, column = false }: { thread: ConnectTh
         <dd>{c.last_inbound_at ? formatDateTime(c.last_inbound_at) : 'None from the parent'}</dd>
       </dl>
       {canWrite && (
-        <div className={cn('grid min-w-0 gap-3', column ? 'grid-cols-1 [&>*]:col-span-1' : 'sm:grid-cols-2')}>
+        <div className={cn('grid min-w-0 gap-3', column ? 'flex-1 grid-cols-1 content-start [&>*]:col-span-1' : 'sm:grid-cols-2')}>
           <Field label="Assign to">
             <Select
               value={c.assigned_to ?? ''}
@@ -580,16 +586,30 @@ function Info({ thread, canWrite, onSaved, column = false }: { thread: ConnectTh
               options={[{ value: '', label: 'Nobody' }, ...(staff.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))]}
             />
           </Field>
-          <Field label="Labels" hint="Separate with commas">
-            <div className="flex gap-2">
-              <div className="min-w-0 flex-1"><Input value={labels} onChange={setLabels} placeholder="Fees, Transport" /></div>
-              <Button variant="secondary" disabled={labelList.join(',') === c.labels.join(',')} pending={save.isPending} onClick={() => save.mutate({ labels: labelList })}>Save</Button>
+          <div className="min-w-0">
+            <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Labels</div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {c.labels.map((l) => (
+                <span key={l} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pe-1 ps-2.5 text-[13px]">
+                  {l}
+                  <button type="button" aria-label={`Remove label ${l}`} onClick={() => save.mutate({ labels: c.labels.filter((x) => x !== l) })}
+                    className="grid size-6 place-items-center rounded-full hover:bg-muted"><X className="size-3.5" aria-hidden /></button>
+                </span>
+              ))}
+              {adding ? (
+                <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); addLabel() }}>
+                  <div className="w-36"><Input value={newLabel} onChange={setNewLabel} placeholder="Fees" srLabel="New label" /></div>
+                  <Button type="submit" variant="secondary" size="sm" pending={save.isPending}>Add</Button>
+                </form>
+              ) : (
+                <button type="button" onClick={() => setAdding(true)} className="rounded-full border border-dashed px-3 py-1 text-[13px] text-muted-foreground hover:bg-muted">+ Add label</button>
+              )}
             </div>
-          </Field>
-          <div className="sm:col-span-2">
+          </div>
+          <div className={cn('sm:col-span-2', column && 'mt-auto pt-3')}>
             {c.state === 'open'
-              ? <Button variant="secondary" pending={save.isPending} onClick={() => save.mutate({ state: 'resolved' })}>Mark resolved</Button>
-              : <Button variant="secondary" pending={save.isPending} onClick={() => save.mutate({ state: 'open' })}>Reopen</Button>}
+              ? <Button variant="secondary" className={column ? 'w-full' : undefined} pending={save.isPending} onClick={() => save.mutate({ state: 'resolved' })}>Mark resolved</Button>
+              : <Button variant="secondary" className={column ? 'w-full' : undefined} pending={save.isPending} onClick={() => save.mutate({ state: 'open' })}>Reopen</Button>}
           </div>
           <div className="sm:col-span-2"><FormNotice error={save.error} /></div>
         </div>
@@ -653,5 +673,38 @@ function AutoReplies() {
         <Button disabled={!keyword.trim() || !text.trim()} pending={add.isPending} onClick={() => add.mutate()}>Add auto-reply</Button>
       </div>
     </Card>
+  )
+}
+
+/* Quick replies above the reply box, as the original Connect app has them:
+   four built in, plus the school's own saved with "Save current". */
+const BUILT_IN_REPLIES = ['Thank you 🙏', 'Office hours are 9 AM–4 PM.', 'Please visit the school office.', 'We will check and update you.']
+function QuickReplies({ draft, setDraft }: { draft: string; setDraft: (t: string) => void }) {
+  const qc = useQueryClient()
+  const saved = useQuery({ queryKey: ['connect', 'quick-replies'], queryFn: () => api.call('GET /comms/yajur-connect/quick-replies'), staleTime: 300_000 })
+  const add = useMutation({
+    mutationFn: (text: string) => api.call('POST /comms/yajur-connect/quick-replies', { body: { text } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['connect', 'quick-replies'] }),
+  })
+  const del = useMutation({
+    mutationFn: (id: string) => api.call('DELETE /comms/yajur-connect/quick-replies/{id}', { params: { id } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['connect', 'quick-replies'] }),
+  })
+  const chip = 'rounded-full border bg-card px-3 py-1 text-[13px] hover:bg-muted'
+  const text = draft.trim()
+  const known = [...BUILT_IN_REPLIES, ...(saved.data?.items ?? []).map((r) => r.text)]
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {BUILT_IN_REPLIES.map((r) => <button key={r} type="button" className={chip} onClick={() => setDraft(r)}>{r}</button>)}
+      {(saved.data?.items ?? []).map((r) => (
+        <span key={r.id} className="inline-flex max-w-full items-center rounded-full border bg-card text-[13px]">
+          <button type="button" className="min-w-0 truncate py-1 ps-3 pe-1 hover:underline" onClick={() => setDraft(r.text)}>{r.text}</button>
+          <button type="button" aria-label={`Remove quick reply ${r.text}`} className="grid size-7 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => del.mutate(r.id)}><X className="size-3.5" aria-hidden /></button>
+        </span>
+      ))}
+      <button type="button" className={cn(chip, 'text-muted-foreground')} disabled={!text || known.includes(text) || add.isPending}
+        title={text ? undefined : 'Type a reply first, then save it'} onClick={() => add.mutate(text)}>+ Save current</button>
+      {(add.error || del.error) && <FormNotice error={add.error ?? del.error} />}
+    </div>
   )
 }

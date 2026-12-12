@@ -218,6 +218,30 @@ export function registerYajurConnect(r: Router): void {
     return { items: rows.results }
   })
 
+  /* Quick-reply chips the school adds with "Save current" in the inbox. */
+  r.typed('GET /comms/yajur-connect/quick-replies', READ, async (c) => {
+    const rows = await c.db.prepare(`SELECT id, text FROM wa_quick_replies ORDER BY created_at LIMIT 50`).all<{ id: string; text: string }>()
+    return { items: rows.results }
+  })
+
+  r.typed('POST /comms/yajur-connect/quick-replies', WRITE, async (c) => {
+    const text = String((await readJSON<{ text?: unknown }>(c.req)).text ?? '').trim()
+    if (!text) throw badRequest('type the reply first')
+    if (text.length > 500) throw badRequest('a quick reply is at most 500 characters')
+    const n = (await c.db.prepare(`SELECT count(*) AS n FROM wa_quick_replies`).first<{ n: number }>())?.n ?? 0
+    if (n >= 50) throw badRequest('50 quick replies is the most; remove one first')
+    const id = uuid()
+    await c.db.prepare(`INSERT INTO wa_quick_replies (id, institution_id, text, created_by, created_at) VALUES (?,?,?,?,?)`)
+      .bind(id, c.id.institution!.id, text, c.id.userId, now()).run()
+    return reply({ id, text }, 201)
+  })
+
+  r.typed('DELETE /comms/yajur-connect/quick-replies/{id}', WRITE, async (c) => {
+    if (!isUUID(c.params.id)) throw badRequest('invalid quick reply id')
+    await c.db.prepare(`DELETE FROM wa_quick_replies WHERE id = ?`).bind(c.params.id).run()
+    return { ok: true as const }
+  })
+
   r.typed('GET /comms/yajur-connect/autoreplies', READ, async (c) => {
     const rows = await c.db.prepare(`SELECT * FROM wa_autoreplies ORDER BY position, created_at`).all<RuleRow>()
     return { items: rows.results.map(viewRule) }
