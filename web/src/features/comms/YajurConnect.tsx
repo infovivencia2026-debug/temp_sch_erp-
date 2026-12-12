@@ -158,7 +158,7 @@ export default function YajurConnect() {
     : tab === 'send' ? <SendTab onOpenChat={setOpenId} initialCode={params.get('template') ?? ''} presetGuardian={params.get('guardian') ?? ''} presetStudent={params.get('student') ?? ''} />
     : tab === 'people' ? <ConnectPeople onMessage={(guardianId, studentId) => goTab('send', { guardian: guardianId, student: studentId })} />
     : tab === 'templates' ? <TemplatesTab onUse={(code) => { const next = new URLSearchParams(params); next.set('tab', 'send'); next.set('template', code); setParams(next, { replace: true }) }} />
-    : tab === 'history' ? <ConnectHistory />
+    : tab === 'history' ? <ConnectHistory onNew={() => goTab('send')} />
     : tab === 'workbooks' ? <ConnectWorkbooks />
     : tab === 'insights' ? <ConnectInsights />
     : tab === 'events' ? <ConnectEvents onSend={(pre) => goTab('send', { notice: pre.name, ...(pre.sections.length ? { sections: pre.sections.join(',') } : {}) })} />

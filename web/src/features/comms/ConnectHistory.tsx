@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { ChevronRight, MessageSquareText, Send } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { ConnectCampaign, ConnectRecipientStatus, ConnectRepeat, ConnectSchedule } from '@shared/api/feature_yajur_connect'
@@ -6,117 +7,146 @@ import {
   Badge, Button, Card, ConfirmButton, Dialog, EmptyState, ErrorState, FormNotice, Loading, Switch, Table, Td, SEG_BAR, segClass,
 } from '@/components/ui'
 import { formatDateTime } from '@/lib/utils'
+import { SearchBox } from '@/components/rows'
 import { STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
 
-/* Notice history: every notice (broadcast) sent or scheduled, with how it
+/* Notice history, as the original Connect app lays it out (owner, 2026-12-12):
+   All / Sent / Scheduled, a search, New, "N campaigns" and one row card per
+   notice with its picture, audience and an "x of y sent · z failed" bar.
+   Earlier note: Notice history: every notice (broadcast) sent or scheduled, with how it
    went. Reads GET /comms/yajur-connect/campaigns, campaigns/{id} and
    schedules; a schedule can be paused, resumed or deleted as on the Send screen. */
 
 const REPEAT_LABEL: Record<ConnectRepeat, string> = { once: 'Once', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' }
 const n = (c: ConnectCampaign, k: ConnectRecipientStatus) => c.counts[k] ?? 0
 
-export default function ConnectHistory() {
-  const [tab, setTab] = useState<'sent' | 'scheduled'>('sent')
-  const [open, setOpen] = useState<string | null>(null)
+const dt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+type Tab = 'all' | 'sent' | 'scheduled'
+
+function Row({ image, title, meta, right, onOpen, extra }: { image: string | null; title: string; meta: string[]; right: ReactNode; onOpen?: () => void; extra?: ReactNode }) {
+  const inner = (
+    <>
+      {image
+        ? <img src={image} alt="" loading="lazy" decoding="async" className="size-11 shrink-0 rounded-md border object-cover" />
+        : <span className="grid size-11 shrink-0 place-items-center rounded-md bg-muted"><MessageSquareText className="size-5 text-muted-foreground" aria-hidden /></span>}
+      <div className="min-w-0 flex-1">
+        <div className="break-words font-medium">{title}</div>
+        <div className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">{meta.filter(Boolean).map((m, i) => <span key={i} className="break-words">{m}</span>)}</div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1 max-sm:w-full max-sm:items-start">{right}</div>
+    </>
+  )
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="sr-only">Notice history</h1>
+    <li className="border-b last:border-b-0">
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 sm:flex-nowrap">
+          {inner}<ChevronRight className="size-4 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden />
+        </button>
+      ) : <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">{inner}</div>}
+      {extra}
+    </li>
+  )
+}
+
+function Progress({ c }: { c: ConnectCampaign }) {
+  const failed = n(c, 'failed') + n(c, 'blocked')
+  const sent = Math.max(0, c.recipient_count - n(c, 'queued') - failed)
+  const total = Math.max(1, c.recipient_count)
+  return (
+    <div className="w-full sm:w-44">
+      <div className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <span className="bg-primary" style={{ width: `${(sent / total) * 100}%` }} />
+        <span className="bg-destructive" style={{ width: `${(failed / total) * 100}%` }} />
       </div>
-      <div className={SEG_BAR} role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'sent'} className={segClass(tab === 'sent')} onClick={() => setTab('sent')}>Sent</button>
-        <button type="button" role="tab" aria-selected={tab === 'scheduled'} className={segClass(tab === 'scheduled')} onClick={() => setTab('scheduled')}>Scheduled</button>
+      <div className="mt-1 text-[12px] text-muted-foreground sm:text-right">
+        {sent} of {c.recipient_count} sent{failed > 0 && <> · <span className="text-destructive">{failed} failed</span></>}
       </div>
-      {tab === 'sent' ? <Sent onOpen={setOpen} /> : <Scheduled onOpen={setOpen} />}
-      {open && <CampaignDetail id={open} onClose={() => setOpen(null)} />}
     </div>
   )
 }
 
-function Sent({ onOpen }: { onOpen: (id: string) => void }) {
-  const list = useQuery({ queryKey: ['connect', 'campaigns'], queryFn: () => api.call('GET /comms/yajur-connect/campaigns'), refetchInterval: 30_000 })
-  if (list.isLoading) return <Loading />
-  if (list.error) return <ErrorState error={list.error} />
-  const items = list.data?.items ?? []
-  if (items.length === 0) return <Card><EmptyState title="No notices sent yet." body="A notice sent to many parents from the Send screen is kept here with each parent's status." /></Card>
-  return (
-    <Table head={['Title', 'Template', 'Recipients', 'Sent at', 'Delivered · Read · Failed', 'Status', '']} noExport>
-      {items.map((c) => {
-        const waiting = n(c, 'queued')
-        return (
-          <tr key={c.id}>
-            <Td label="Title" className="max-w-[220px] truncate font-medium">{c.name}</Td>
-            <Td label="Template" className="max-w-[200px] truncate">{c.template_name ?? c.template_code}</Td>
-            <Td label="Recipients" className="tabular-nums">{c.recipient_count}</Td>
-            <Td label="Sent at" className="whitespace-nowrap">{formatDateTime(c.created_at)}</Td>
-            <Td label="Delivered · Read · Failed" className="whitespace-nowrap tabular-nums">
-              {`${n(c, 'delivered') + n(c, 'read')} · ${n(c, 'read')} · ${n(c, 'failed') + n(c, 'blocked')}`}
-            </Td>
-            <Td label="Status"><Badge tone={waiting ? 'neutral' : 'success'}>{waiting ? `Sending, ${waiting} left` : 'Sent'}</Badge></Td>
-            <Td label=""><Button size="sm" variant="secondary" onClick={() => onOpen(c.id)}>Open</Button></Td>
-          </tr>
-        )
-      })}
-    </Table>
-  )
-}
-
-function scheduleState(s: ConnectSchedule): { label: string; tone: 'info' | 'neutral' | 'success' } {
-  if (!s.next_run_at) return { label: 'Done', tone: 'success' }
-  return s.active ? { label: 'Scheduled', tone: 'info' } : { label: 'Paused', tone: 'neutral' }
-}
-
-function Scheduled({ onOpen }: { onOpen: (id: string) => void }) {
+export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
   const qc = useQueryClient()
-  const list = useQuery({ queryKey: ['connect', 'schedules'], queryFn: () => api.call('GET /comms/yajur-connect/schedules'), refetchInterval: 60_000 })
+  const [tab, setTab] = useState<Tab>('all')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  const camps = useQuery({ queryKey: ['connect', 'campaigns'], queryFn: () => api.call('GET /comms/yajur-connect/campaigns'), refetchInterval: 30_000 })
+  const scheds = useQuery({ queryKey: ['connect', 'schedules'], queryFn: () => api.call('GET /comms/yajur-connect/schedules'), refetchInterval: 60_000 })
   const done = () => qc.invalidateQueries({ queryKey: ['connect', 'schedules'] })
   const toggle = useMutation({
     mutationFn: (v: { id: string; active: boolean }) => api.call('PUT /comms/yajur-connect/schedules/{id}', { params: { id: v.id }, body: { active: v.active } }),
     onSuccess: done,
   })
   const remove = useMutation({ mutationFn: (id: string) => api.call('DELETE /comms/yajur-connect/schedules/{id}', { params: { id } }), onSuccess: done })
-  if (list.isLoading) return <Loading />
-  if (list.error) return <ErrorState error={list.error} />
-  const items = list.data?.items ?? []
+  const term = q.trim().toLowerCase()
+  const hit = (...xs: (string | null | undefined)[]) => !term || xs.some((x) => (x ?? '').toLowerCase().includes(term))
+  const sent = (camps.data?.items ?? []).filter((c) => hit(c.name, c.template_name, c.template_code, c.audience_label, c.rendered))
+  const sched = (scheds.data?.items ?? []).filter((x) => hit(x.name, x.template_code, x.audience_label))
+  const count = (tab !== 'scheduled' ? sent.length : 0) + (tab !== 'sent' ? sched.length : 0)
+  const loading = camps.isLoading || scheds.isLoading
+  const err = camps.error ?? scheds.error
+
   return (
-    <div className="space-y-2">
-      {items.length === 0 ? (
-        <Card><EmptyState title="Nothing scheduled." body="On the Send screen, choose Later to send a notice at a set time or on repeat." /></Card>
-      ) : (
-        <Table head={['Title', 'Template', 'Recipients', 'Next send', 'Repeat', 'Status', '']} noExport noRowHover>
-          {items.map((s) => {
-            const st = scheduleState(s)
-            return (
-              <tr key={s.id}>
-                <Td label="Title" className="max-w-[220px] truncate font-medium">{s.name}</Td>
-                <Td label="Template" className="max-w-[200px] truncate">{s.template_code}</Td>
-                <Td label="Recipients" className="max-w-[220px] truncate">{s.audience_label}</Td>
-                <Td label="Next send" className="whitespace-nowrap">
-                  {s.next_run_at && s.active ? formatDateTime(s.next_run_at) : ''}
-                  {s.last_run_at && <div className="text-[12px] text-muted-foreground">Last {formatDateTime(s.last_run_at)}</div>}
-                </Td>
-                <Td label="Repeat" className="whitespace-nowrap">{REPEAT_LABEL[s.repeat] ?? s.repeat}</Td>
-                <Td label="Status">
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                  {s.last_error && <div className="mt-1 max-w-[260px] break-words text-[12px] text-destructive">{s.last_error}</div>}
-                </Td>
-                <Td label="">
-                  <div className="flex items-center gap-2">
-                    {s.next_run_at && <Switch on={s.active} onChange={(v) => toggle.mutate({ id: s.id, active: v })} label={`Run ${s.name}`} />}
-                    {s.last_campaign_id && <Button size="sm" variant="secondary" onClick={() => onOpen(s.last_campaign_id!)}>Open</Button>}
-                    <ConfirmButton variant="ghost" size="sm" tone="danger" question={`Delete the schedule "${s.name}"?`} confirmLabel="Delete" onConfirm={() => remove.mutate(s.id)}>
-                      Delete
-                    </ConfirmButton>
-                  </div>
-                </Td>
-              </tr>
-            )
-          })}
-        </Table>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={SEG_BAR} role="tablist">
+          {(['all', 'sent', 'scheduled'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={segClass(tab === k)} onClick={() => setTab(k)}>{k === 'all' ? 'All' : k === 'sent' ? 'Sent' : 'Scheduled'}</button>
+          ))}
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <SearchBox value={q} onChange={setQ} placeholder="Search name, description or template" className="min-w-0 flex-1 sm:w-80" />
+          {onNew && <Button onClick={onNew}><Send className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New</Button>}
+        </div>
+      </div>
+      {loading ? <Loading /> : err ? <ErrorState error={err} /> : (
+        <>
+          <p className="text-[13px] text-muted-foreground">{count} {count === 1 ? 'campaign' : 'campaigns'}</p>
+          {count === 0 ? (
+            <Card><EmptyState title={term ? 'Nothing matches.' : tab === 'scheduled' ? 'Nothing scheduled.' : 'No notices sent yet.'} body="A notice sent or scheduled from Send a notice is kept here." /></Card>
+          ) : (
+            <Card>
+              <ul>
+                {tab !== 'sent' && sched.map((x) => {
+                  const st = scheduleState(x)
+                  return (
+                    <Row key={`s${x.id}`} image={null} title={x.name}
+                      meta={[x.template_code, x.audience_label, x.next_run_at && x.active ? `Next ${dt(x.next_run_at)}` : '', REPEAT_LABEL[x.repeat] ?? x.repeat, x.last_run_at ? `Last ${dt(x.last_run_at)}` : '']}
+                      right={<>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                        <div className="flex items-center gap-2">
+                          {x.next_run_at && <Switch on={x.active} onChange={(v) => toggle.mutate({ id: x.id, active: v })} label={`Run ${x.name}`} />}
+                          {x.last_campaign_id && <Button size="sm" variant="secondary" onClick={() => setOpen(x.last_campaign_id!)}>Open</Button>}
+                          <ConfirmButton variant="ghost" size="sm" tone="danger" question={`Delete the schedule "${x.name}"?`} confirmLabel="Delete" onConfirm={() => remove.mutate(x.id)}>Delete</ConfirmButton>
+                        </div>
+                      </>}
+                      extra={x.last_error ? <p className="px-4 pb-3 text-[12px] text-destructive">{x.last_error}</p> : undefined} />
+                  )
+                })}
+                {tab !== 'scheduled' && sent.map((c) => {
+                  const waiting = n(c, 'queued')
+                  return (
+                    <Row key={c.id} image={c.header_image_url} onOpen={() => setOpen(c.id)}
+                      title={`${c.name}${c.name.includes(day(c.created_at)) ? '' : ` · ${day(c.created_at)}`}`}
+                      meta={[c.template_name ?? c.template_code, c.audience_label, dt(c.created_at)]}
+                      right={<><Badge tone={waiting ? 'neutral' : 'success'}>{waiting ? `Sending, ${waiting} left` : 'Sent'}</Badge><Progress c={c} /></>} />
+                  )
+                })}
+              </ul>
+            </Card>
+          )}
+        </>
       )}
       <FormNotice error={toggle.error ?? remove.error} />
+      {open && <CampaignDetail id={open} onClose={() => setOpen(null)} />}
     </div>
   )
+}
+
+function scheduleState(s: ConnectSchedule): { label: string; tone: 'info' | 'neutral' | 'success' } {
+  if (!s.next_run_at) return { label: 'Done', tone: 'success' }
+  return s.active ? { label: 'Scheduled', tone: 'info' } : { label: 'Paused', tone: 'neutral' }
 }
 
 function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
