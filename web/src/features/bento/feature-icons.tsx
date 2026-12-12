@@ -66,6 +66,7 @@ export const FEATURE_ICONS: Record<string, string> = {
   class_360: 'hub', // Class 360
   student_absentees: 'person_off', // Student absentees
   inbox: 'inbox', // Inbox (a staff member's own school email)
+  sms: 'sms', // SMS (send an approved SMS to parents, staff or numbers)
   mail_addresses: 'manage_accounts', // Mail addresses
   subject_overview: 'insights', // Subject overview
   subject_meetings: 'meeting_room', // Subject meetings

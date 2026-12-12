@@ -324,7 +324,7 @@
       "module": "comms",
       "webDir": "comms",
       "planModule": "communication",
-      "apiBase": "C:/Program Files/Git/comms/mail",
+      "apiBase": "/comms/mail",
       "readPerm": "comms.mail.read",
       "writePerm": "comms.mail.write",
       "table": null,
@@ -707,6 +707,126 @@
         "worker/src/routes/comms/parent_concerns.ts",
         "worker/test/integration/feature_parent_concerns.test.ts",
         "worker/migrations/tenant/0102_feature_parent_concerns.sql"
+      ]
+    },
+    "communication.sms": {
+      "name": "SMS",
+      "summary": "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to typed numbers. Check each family's own message first, then see what was sent and the wallet balance.",
+      "section": "communication",
+      "sectionName": "Communication",
+      "slug": "sms",
+      "roles": [
+        "institution_admin",
+        "hod",
+        "front_office",
+        "finance",
+        "admissions"
+      ],
+      "keys": [
+        "institution_admin.communication.sms",
+        "hod.communication.sms",
+        "front_office.communication.sms",
+        "finance.communication.sms",
+        "admissions.communication.sms"
+      ],
+      "module": "comms",
+      "webDir": "comms",
+      "planModule": "communication",
+      "apiBase": "/comms/sms",
+      "readPerm": "comms.sms.read",
+      "writePerm": "comms.sms.write",
+      "table": null,
+      "group": "communication_sms",
+      "createdPerms": [
+        {
+          "key": "comms.sms.read",
+          "module": "comms",
+          "desc": "View SMS"
+        },
+        {
+          "key": "comms.sms.write",
+          "module": "comms",
+          "desc": "Manage SMS"
+        }
+      ],
+      "grants": {
+        "institution_admin": [
+          "comms.sms.read",
+          "comms.sms.write"
+        ],
+        "hod": [
+          "comms.sms.read",
+          "comms.sms.write"
+        ],
+        "front_office": [
+          "comms.sms.read",
+          "comms.sms.write"
+        ],
+        "finance": [
+          "comms.sms.read",
+          "comms.sms.write"
+        ],
+        "admissions": [
+          "comms.sms.read",
+          "comms.sms.write"
+        ]
+      },
+      "grantWhere": {
+        "institution_admin comms.sms.read": [
+          "static_data"
+        ],
+        "institution_admin comms.sms.write": [
+          "static_data"
+        ],
+        "hod comms.sms.read": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "hod comms.sms.write": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "front_office comms.sms.read": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "front_office comms.sms.write": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "finance comms.sms.read": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "finance comms.sms.write": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "admissions comms.sms.read": [
+          "go",
+          "static_data",
+          "setup_common"
+        ],
+        "admissions comms.sms.write": [
+          "go",
+          "static_data",
+          "setup_common"
+        ]
+      },
+      "addedSectionModule": false,
+      "migration": "worker/migrations/tenant/0144_feature_sms.sql",
+      "files": [
+        "shared/api/feature_sms.ts",
+        "web/src/features/comms/Sms.tsx",
+        "worker/migrations/tenant/0144_feature_sms.sql",
+        "worker/src/routes/comms/sms.ts",
+        "worker/test/integration/feature_sms.test.ts"
       ]
     },
     "communication.website_forms": {

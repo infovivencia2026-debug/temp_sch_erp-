@@ -80,7 +80,7 @@ type Role struct {
 	Sections []Section
 }
 
-// Roles is the catalog: 24 roles, 492 features.
+// Roles is the catalog: 24 roles, 497 features.
 var Roles = []Role{
 	{
 		Key:  "seller_admin",
@@ -393,6 +393,7 @@ var Roles = []Role{
 					{Key: "institution_admin.communication.website_forms", Slug: "website_forms", Name: "Website forms", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Build forms like Google Forms for the school website (careers, contact, events and more). Copy the embed code to the website; every response lands here with its date and time."},
 					{Key: "institution_admin.communication.yajur_connect", Slug: "yajur_connect", Name: "Yajur Connect", Scope: Scope("institution"), Tier: Tier("core"), Summary: "WhatsApp chats with parents in one place. Read what parents send, reply inside the 24-hour window or with an approved template after it, assign a chat to a colleague, label it, resolve it, and set keyword auto-replies."},
 					{Key: "institution_admin.communication.gallery_albums", Slug: "gallery_albums", Name: "Gallery albums", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal's approval before families see them."},
+					{Key: "institution_admin.communication.sms", Slug: "sms", Name: "SMS", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to typed numbers. Check each family's own message first, then see what was sent and the wallet balance."},
 				},
 			},
 			{
@@ -688,6 +689,7 @@ var Roles = []Role{
 					{Key: "hod.communication.communication", Slug: "communication", Name: "Communication", Scope: Scope("assigned_classes"), Tier: Tier("core"), Summary: "Notices home to the classes they teach, and the thread with a parent about one child."},
 					{Key: "hod.communication.messages", Slug: "messages", Name: "Messages", Scope: Scope("assigned_classes"), Tier: Tier("core"), Summary: "One colleague at a time. The staff address book and the thread with each of them."},
 					{Key: "hod.communication.inbox", Slug: "inbox", Name: "Inbox", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox."},
+					{Key: "hod.communication.sms", Slug: "sms", Name: "SMS", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to typed numbers. Check each family's own message first, then see what was sent and the wallet balance."},
 				},
 			},
 			{
@@ -1470,6 +1472,7 @@ var Roles = []Role{
 				Features: []Feature{
 					{Key: "finance.communication.messages", Slug: "messages", Name: "Messages", Scope: Scope("institution"), Tier: Tier("core"), Summary: "One colleague at a time. The staff address book, every teacher and every member of staff, and the thread you have with each of them, for asking a class teacher or the office something rather than sending a notice to the school."},
 					{Key: "finance.communication.inbox", Slug: "inbox", Name: "Inbox", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox."},
+					{Key: "finance.communication.sms", Slug: "sms", Name: "SMS", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to typed numbers. Check each family's own message first, then see what was sent and the wallet balance."},
 				},
 			},
 			{
@@ -1554,6 +1557,7 @@ var Roles = []Role{
 					{Key: "admissions.communication.applicant_communication", Slug: "applicant_communication", Name: "Applicant communication", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Tell a family their offer is out, what paperwork is still missing, or when the entrance test is, by SMS, WhatsApp or email, to the families behind the applications you choose."},
 					{Key: "admissions.communication.inbox", Slug: "inbox", Name: "Inbox", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox."},
 					{Key: "admissions.communication.parent_concerns", Slug: "parent_concerns", Name: "Parent concerns", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Concerns parents send to the front desk. Filter by class, section or student, pass one to that class teacher or subject teacher, see which the teacher has resolved, and tell the parent it is resolved."},
+					{Key: "admissions.communication.sms", Slug: "sms", Name: "SMS", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to typed numbers. Check each family's own message first, then see what was sent and the wallet balance."},
 				},
 			},
 			{
@@ -1614,6 +1618,7 @@ var Roles = []Role{
 					{Key: "front_office.communication.messages", Slug: "messages", Name: "Messages", Scope: Scope("institution"), Tier: Tier("core"), Summary: "One colleague at a time. The staff address book, and the thread you have with each of them, for asking the office or a class teacher something, rather than sending a notice to the school."},
 					{Key: "front_office.communication.inbox", Slug: "inbox", Name: "Inbox", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox."},
 					{Key: "front_office.communication.parent_concerns", Slug: "parent_concerns", Name: "Parent concerns", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Concerns parents send to the front desk. Filter by class, section or student, pass one to that class teacher or subject teacher, see which the teacher has resolved, and tell the parent it is resolved."},
+					{Key: "front_office.communication.sms", Slug: "sms", Name: "SMS", Scope: Scope("institution"), Tier: Tier("core"), Summary: "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to typed numbers. Check each family's own message first, then see what was sent and the wallet balance."},
 				},
 			},
 			{

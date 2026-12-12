@@ -287,6 +287,11 @@ export const FEATURE_COMPONENTS: Record<string, LazyExoticComponent<ComponentTyp
   'faculty.communication.gallery_albums': screen(() => import('./comms/GalleryAlbums')), // feature:communication.gallery_albums
   'institution_admin.communication.gallery_albums': screen(() => import('./comms/GalleryAlbums')), // feature:communication.gallery_albums
   'parent.school_life.albums': screen(() => import('./portal/Albums')), // feature:school_life.albums
+  'institution_admin.communication.sms': screen(() => import('./comms/Sms')), // feature:communication.sms
+  'hod.communication.sms': screen(() => import('./comms/Sms')), // feature:communication.sms
+  'front_office.communication.sms': screen(() => import('./comms/Sms')), // feature:communication.sms
+  'finance.communication.sms': screen(() => import('./comms/Sms')), // feature:communication.sms
+  'admissions.communication.sms': screen(() => import('./comms/Sms')), // feature:communication.sms
      Class 360's "Mark attendance" button navigates('/go/take_attendance'). */
   'faculty.attendance.take_attendance': screen(() => import('./shared/Attendance')),
   'institution_admin.communication.website_forms': screen(() => import('./comms/WebsiteForms')), // feature:communication.website_forms

@@ -1,0 +1,59 @@
+/* SMS screen (features/comms/Sms.tsx). Tokens only. */
+.sms-steps { display: flex; gap: 6px; margin: 4px 0 16px; }
+.sms-steps > div { flex: 1; font-size: 13px; color: hsl(var(--muted-foreground)); border-top: 3px solid hsl(var(--border)); padding-top: 6px; }
+.sms-steps > div[data-on='true'] { color: hsl(var(--primary)); border-color: hsl(var(--primary)); font-weight: 600; }
+.sms-steps > div[data-done='true'] { color: hsl(var(--foreground)); border-color: hsl(var(--primary) / 0.45); }
+.sms-grp { font-size: 12px; font-weight: 700; color: hsl(var(--muted-foreground)); text-transform: uppercase; letter-spacing: .04em; margin: 16px 0 8px; }
+.sms-pick { display: flex; gap: 12px; align-items: flex-start; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+.sms-pick:hover { border-color: hsl(var(--primary) / 0.5); }
+.sms-pick:has(input:checked) { border-color: hsl(var(--primary)); box-shadow: 0 0 0 1px hsl(var(--primary)) inset; background: hsl(var(--primary) / 0.05); }
+.sms-pick input { margin-top: 3px; width: 18px; height: 18px; accent-color: hsl(var(--primary)); flex-shrink: 0; }
+.sms-pick b { display: block; font-size: 15px; font-weight: 600; }
+.sms-pick small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.sms-who { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1200px) { .sms-who { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .sms-who { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sms-who .sms-pick { margin: 0; min-height: 64px; }
+.sms-who .sms-pick small { -webkit-line-clamp: 1; }
+.sms-multi { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.sms-list { border: 1px solid hsl(var(--border)); border-radius: 12px; max-height: 360px; overflow: auto; }
+.sms-list > label { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-bottom: 1px solid hsl(var(--border) / 0.6); font-size: 14px; cursor: pointer; }
+.sms-list > label:last-child { border-bottom: 0; }
+.sms-list > label input { width: 18px; height: 18px; accent-color: hsl(var(--primary)); flex-shrink: 0; }
+.sms-list > label em { margin-left: auto; font-style: normal; font-size: 12px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.sms-note { background: hsl(var(--primary) / 0.06); border: 1px solid hsl(var(--primary) / 0.25); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.sms-warn { background: hsl(var(--warning) / 0.1); border: 1px solid hsl(var(--warning) / 0.4); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.sms-pv { background: hsl(var(--muted)); border-radius: 12px; padding: 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sms-pv mark { background: hsl(var(--warning) / 0.25); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 600; }
+.sms-pv mark[data-miss='true'] { background: hsl(var(--destructive) / 0.15); color: hsl(var(--destructive)); }
+.sms-rc { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 12px; margin-bottom: 8px; background: hsl(var(--card)); }
+.sms-rc[data-off='true'] { opacity: .5; }
+.sms-rc .top { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; }
+.sms-rc .top input { width: 20px; height: 20px; accent-color: hsl(var(--primary)); }
+.sms-rc .top b { font-size: 15px; }
+.sms-rc .meta { flex-basis: 100%; padding-left: 30px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.sms-rc .ed { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
+.sms-rc .ed.one { grid-template-columns: minmax(0, 220px); }
+@media (max-width: 639px) { .sms-rc .ed { grid-template-columns: 1fr; } }
+.sms-rc .msg { font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
+.sms-rc .msg mark { background: none; color: inherit; font-weight: 600; }
+.sms-pend { color: hsl(var(--destructive)); font-weight: 600; }
+.sms-bar { position: sticky; bottom: var(--page-foot, 0px); z-index: 5; margin-top: 16px; background: hsl(var(--card) / 0.95); backdrop-filter: blur(10px); border: 1px solid hsl(var(--border)); border-radius: 14px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; }
+.sms-bar .msg { flex: 1; min-width: 0; font-size: 14px; }
+.sms-sum { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; font-size: 15px; }
+.sms-sum dt { color: hsl(var(--muted-foreground)); }
+.sms-sum dd { margin: 0; font-weight: 600; }
+@media (max-width: 639px) { .sms-sum { grid-template-columns: 1fr; } }
+.sms-big { font-size: 34px; font-weight: 700; line-height: 1.2; }
+.sms-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sms-row > .grow { flex: 1; min-width: 0; }
+.sms-link { color: hsl(var(--primary)); font-size: 14px; text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; }
+.sms-jobs { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sms-jobs th { text-align: left; font-size: 12px; color: hsl(var(--muted-foreground)); font-weight: 600; padding: 8px; border-bottom: 1px solid hsl(var(--border)); }
+.sms-jobs td { padding: 10px 8px; border-bottom: 1px solid hsl(var(--border) / 0.6); vertical-align: top; }
+.sms-jobs tr[data-click] { cursor: pointer; }
+.sms-jobs tr[data-click]:hover td { background: hsl(var(--muted)); }
+.sms-small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.sms-ok { color: hsl(var(--success)); font-weight: 600; }
+.sms-bad { color: hsl(var(--destructive)); font-weight: 600; }
+.sms-wait { color: hsl(var(--warning)); font-weight: 600; }

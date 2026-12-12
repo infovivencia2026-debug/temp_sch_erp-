@@ -33,7 +33,7 @@ export interface Role {
   sections: Section[]
 }
 
-/** 24 roles, 492 features. */
+/** 24 roles, 497 features. */
 export const ROLES: Role[] = [
   {
     key: 'seller_admin',
@@ -346,6 +346,7 @@ export const ROLES: Role[] = [
           { key: 'institution_admin.communication.website_forms', slug: 'website_forms', name: 'Website forms', scope: 'institution', tier: 'core', summary: 'Build forms like Google Forms for the school website (careers, contact, events and more). Copy the embed code to the website; every response lands here with its date and time.' },
           { key: 'institution_admin.communication.yajur_connect', slug: 'yajur_connect', name: 'Yajur Connect', scope: 'institution', tier: 'core', summary: 'WhatsApp chats with parents in one place. Read what parents send, reply inside the 24-hour window or with an approved template after it, assign a chat to a colleague, label it, resolve it, and set keyword auto-replies.' },
           { key: 'institution_admin.communication.gallery_albums', slug: 'gallery_albums', name: 'Gallery albums', scope: 'institution', tier: 'core', summary: 'Albums of photos and videos for families. A class teacher sends an album to their own sections; staff allowed to post to anyone choose the whole school, classes or sections. Albums from staff wait for the principal\'s approval before families see them.' },
+          { key: 'institution_admin.communication.sms', slug: 'sms', name: 'SMS', scope: 'institution', tier: 'core', summary: 'Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today\'s absentees or children with fees due, to staff or to typed numbers. Check each family\'s own message first, then see what was sent and the wallet balance.' },
         ],
       },
       {
@@ -641,6 +642,7 @@ export const ROLES: Role[] = [
           { key: 'hod.communication.communication', slug: 'communication', name: 'Communication', scope: 'assigned_classes', tier: 'core', summary: 'Notices home to the classes they teach, and the thread with a parent about one child.' },
           { key: 'hod.communication.messages', slug: 'messages', name: 'Messages', scope: 'assigned_classes', tier: 'core', summary: 'One colleague at a time. The staff address book and the thread with each of them.' },
           { key: 'hod.communication.inbox', slug: 'inbox', name: 'Inbox', scope: 'institution', tier: 'core', summary: 'Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox.' },
+          { key: 'hod.communication.sms', slug: 'sms', name: 'SMS', scope: 'institution', tier: 'core', summary: 'Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today\'s absentees or children with fees due, to staff or to typed numbers. Check each family\'s own message first, then see what was sent and the wallet balance.' },
         ],
       },
       {
@@ -1423,6 +1425,7 @@ export const ROLES: Role[] = [
         features: [
           { key: 'finance.communication.messages', slug: 'messages', name: 'Messages', scope: 'institution', tier: 'core', summary: 'One colleague at a time. The staff address book, every teacher and every member of staff, and the thread you have with each of them, for asking a class teacher or the office something rather than sending a notice to the school.' },
           { key: 'finance.communication.inbox', slug: 'inbox', name: 'Inbox', scope: 'institution', tier: 'core', summary: 'Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox.' },
+          { key: 'finance.communication.sms', slug: 'sms', name: 'SMS', scope: 'institution', tier: 'core', summary: 'Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today\'s absentees or children with fees due, to staff or to typed numbers. Check each family\'s own message first, then see what was sent and the wallet balance.' },
         ],
       },
       {
@@ -1507,6 +1510,7 @@ export const ROLES: Role[] = [
           { key: 'admissions.communication.applicant_communication', slug: 'applicant_communication', name: 'Applicant communication', scope: 'institution', tier: 'core', summary: 'Tell a family their offer is out, what paperwork is still missing, or when the entrance test is, by SMS, WhatsApp or email, to the families behind the applications you choose.' },
           { key: 'admissions.communication.inbox', slug: 'inbox', name: 'Inbox', scope: 'institution', tier: 'core', summary: 'Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox.' },
           { key: 'admissions.communication.parent_concerns', slug: 'parent_concerns', name: 'Parent concerns', scope: 'institution', tier: 'core', summary: 'Concerns parents send to the front desk. Filter by class, section or student, pass one to that class teacher or subject teacher, see which the teacher has resolved, and tell the parent it is resolved.' },
+          { key: 'admissions.communication.sms', slug: 'sms', name: 'SMS', scope: 'institution', tier: 'core', summary: 'Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today\'s absentees or children with fees due, to staff or to typed numbers. Check each family\'s own message first, then see what was sent and the wallet balance.' },
         ],
       },
       {
@@ -1567,6 +1571,7 @@ export const ROLES: Role[] = [
           { key: 'front_office.communication.messages', slug: 'messages', name: 'Messages', scope: 'institution', tier: 'core', summary: 'One colleague at a time. The staff address book, and the thread you have with each of them, for asking the office or a class teacher something, rather than sending a notice to the school.' },
           { key: 'front_office.communication.inbox', slug: 'inbox', name: 'Inbox', scope: 'institution', tier: 'core', summary: 'Your own school email address. Read what arrives, reply, write new mail and keep it in folders. Only you can open your mailbox.' },
           { key: 'front_office.communication.parent_concerns', slug: 'parent_concerns', name: 'Parent concerns', scope: 'institution', tier: 'core', summary: 'Concerns parents send to the front desk. Filter by class, section or student, pass one to that class teacher or subject teacher, see which the teacher has resolved, and tell the parent it is resolved.' },
+          { key: 'front_office.communication.sms', slug: 'sms', name: 'SMS', scope: 'institution', tier: 'core', summary: 'Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today\'s absentees or children with fees due, to staff or to typed numbers. Check each family\'s own message first, then see what was sent and the wallet balance.' },
         ],
       },
       {

@@ -46,6 +46,7 @@ import type { WebsiteFormsApi } from './feature_website_forms' // feature:commun
 import type { YajurConnectApi } from './feature_yajur_connect' // feature:communication.yajur_connect
 import type { GalleryAlbumsApi } from './feature_gallery_albums' // feature:communication.gallery_albums
 import type { AlbumsApi } from './feature_albums' // feature:school_life.albums
+import type { SmsApi } from './feature_sms' // feature:communication.sms
 
 export interface Api extends SessionApi, CatalogApi, StudentsApi, AttendanceApi, TimetableApi, FeesApi, ExamsApi,
-  StaffApi, NotificationsApi, MessagesApi, DashboardsApi, BootstrapApi, ClassStatusApi, HelpdeskApi, YearEndPayoutApi, SubjectOverviewApi, SubjectMeetingsApi, InboxApi, MailAddressesApi, ParentConcernsApi, ConcernsFromParentsApi, SchoolActivityApi, WebsiteFormsApi, YajurConnectApi, GalleryAlbumsApi, AlbumsApi {}
+  StaffApi, NotificationsApi, MessagesApi, DashboardsApi, BootstrapApi, ClassStatusApi, HelpdeskApi, YearEndPayoutApi, SubjectOverviewApi, SubjectMeetingsApi, InboxApi, MailAddressesApi, ParentConcernsApi, ConcernsFromParentsApi, SchoolActivityApi, WebsiteFormsApi, YajurConnectApi, GalleryAlbumsApi, AlbumsApi, SmsApi {}

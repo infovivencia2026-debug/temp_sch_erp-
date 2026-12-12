@@ -83,6 +83,7 @@ export const FEATURE_ROUTES: Record<string, string[]> = {
   'communication.yajur_connect': ['/comms/yajur-connect'], // feature:communication.yajur_connect
   'communication.gallery_albums': ['/gallery'], // feature:communication.gallery_albums
   'school_life.albums': ['/portal/albums'], // feature:school_life.albums
+  'communication.sms': ['/comms/sms'], // feature:communication.sms
 }
 
 export interface Override { enabled: boolean; ends_at: string | null; note: string; updated_at: string }

@@ -166,6 +166,8 @@ const (
 	CommsWebFormsToggle  = "comms.website_forms.toggle"  // feature:communication.website_forms
 	GalleryPost          = "gallery.post"                // feature:communication.gallery_albums
 	GalleryPostAny       = "gallery.post_any"            // feature:communication.gallery_albums
+	CommsSmsRead         = "comms.sms.read"              // feature:communication.sms
+	CommsSmsWrite        = "comms.sms.write"             // feature:communication.sms
 )
 
 // Permission is a seedable row.
@@ -286,6 +288,8 @@ var All = []Permission{
 	{CommsWebFormsToggle, "comms", "Open or close a website form (Taking responses)"},                           // feature:communication.website_forms
 	{GalleryPost, "gallery", "Post gallery albums to the sections you are class teacher of"},                    // feature:communication.gallery_albums
 	{GalleryPostAny, "gallery", "Post gallery albums to anyone: whole school, chosen classes or sections"},      // feature:communication.gallery_albums
+	{CommsSmsRead, "comms", "View SMS"},                                                                         // feature:communication.sms
+	{CommsSmsWrite, "comms", "Manage SMS"},                                                                      // feature:communication.sms
 }
 
 // Role is a seeded system role and the keys it grants.
@@ -432,6 +436,8 @@ var SystemRoles = []Role{
 	// not a class teacher"): a HOD who runs a class also holds Class Teacher,
 	// which carries it, so Take attendance shows for them and no one else.
 	{"hod", "HOD / Department Head", []string{
+		CommsSmsWrite,  // feature:communication.sms
+		CommsSmsRead,   // feature:communication.sms
 		CommsMailWrite, // feature:communication.inbox
 		CommsMailRead,  // feature:communication.inbox
 		StudentsRead, AcademicsRead, AcademicsWrite, TimetableRead, TimetableWrite,

@@ -44,6 +44,7 @@ import { registerWebsiteForms } from './comms/website_forms' // feature:communic
 import { registerYajurConnect } from './comms/yajur_connect' // feature:communication.yajur_connect
 import { registerGalleryAlbums } from './comms/gallery_albums' // feature:communication.gallery_albums
 import { registerAlbums } from './portal/albums' // feature:school_life.albums
+import { registerSms } from './comms/sms' // feature:communication.sms
 
 /* Every ported domain registers here, one module per Go handler group.
    Routes match in registration order, so within a module literal paths
@@ -95,5 +96,6 @@ export function buildRouter(): Router {
   registerYajurConnect(r) // feature:communication.yajur_connect
   registerGalleryAlbums(r) // feature:communication.gallery_albums
   registerAlbums(r) // feature:school_life.albums
+  registerSms(r) // feature:communication.sms
   return r
 }

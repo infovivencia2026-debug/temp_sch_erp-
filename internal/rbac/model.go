@@ -498,6 +498,16 @@ var Groups = []Group{
 		ScopeNote: "The whole school.",
 	},
 	// feature:communication.gallery_albums end
+	// feature:communication.sms begin
+	{
+		Key: "communication_sms", Name: "SMS", Band: BandOptional,
+		Blurb:     "Send an approved SMS to the parents of the whole school, chosen classes, sections or students, today's absentees or children with fees due, to staff or to ty...",
+		View:      []string{CommsSmsRead},
+		Manage:    []string{CommsSmsWrite},
+		Scopes:    fixed("institution"),
+		ScopeNote: "The whole school.",
+	},
+	// feature:communication.sms end
 }
 
 // GroupByKey looks a group up by key.
