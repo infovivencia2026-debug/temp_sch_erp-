@@ -1515,6 +1515,29 @@ const chatCSS = `
   .chat-send { background-color: #2f6bff; }
   .chat-send:hover:not(:disabled) { background-color: #245ae6; }
 }
+/* Yajur Connect is WhatsApp: it keeps the paper and the green on a desk too
+   (owner, 2026-12-12: "make it same like the original"). */
+@media (min-width: 768px) {
+  .wa-green .chat-paper { background-color: #efeae2; background-image: radial-gradient(rgba(0,0,0,0.035) 1px, transparent 1px); background-size: 14px 14px; }
+  .wa-green .chat-theirs { background-color: #ffffff; color: #111b21; border-radius: 12px; border-top-left-radius: 4px; box-shadow: 0 1px 0.5px rgba(11,20,26,0.13); }
+  .wa-green .chat-mine { background-color: #d9fdd3; color: #111b21; border-radius: 12px; border-top-right-radius: 4px; box-shadow: 0 1px 0.5px rgba(11,20,26,0.13); }
+  .wa-green .chat-theirs.chat-run, .wa-green .chat-mine.chat-run { border-radius: 12px; }
+  .wa-green .chat-mine .chat-meta, .wa-green .chat-mine .text-muted-foreground { color: #667781; }
+  .wa-green .chat-mine a { color: #027eb5; }
+  .wa-green .chat-mine .chat-meta svg { color: #53bdeb; }
+  .wa-green .chat-mine .chat-quote { border-color: #06cf9c; background: rgba(11,20,26,0.05); }
+  .wa-green .chat-mine .chat-quote__who { color: #06886a; }
+  .wa-green .chat-mine .chat-quote__body { color: #667781; }
+  .wa-green .chat-mine .chat-file { background: rgba(11,20,26,0.05); color: #111b21; }
+  .wa-green .chat-mine .chat-file .text-muted-foreground { color: #667781; }
+  .wa-green .chat-mine .chat-voice__bar { background: #9fd9b9; }
+  .wa-green .chat-mine .chat-voice__bar.is-played { background: #1fa855; }
+  .wa-green .chat-mine .chat-voice__play { background: #00a884; color: #ffffff; }
+  .wa-green .chat-mine .chat-voice__time { color: #667781; }
+  .wa-green .chat-daypill { background-color: #ffffff; color: #54656f; box-shadow: 0 1px 0.5px rgba(11,20,26,0.13); }
+  .wa-green .chat-send { background-color: #00a884; }
+  .wa-green .chat-send:hover:not(:disabled) { background-color: #008f6f; }
+}
 
 .chat-scrim {
   background: rgba(0, 0, 0, 0.42);
