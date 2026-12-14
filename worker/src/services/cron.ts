@@ -3,6 +3,7 @@ import type { Institution } from '../tenant'
 import { tenantDb } from '../tenant'
 import { enqueueMany } from './jobs'
 import { activeSchools } from './background/schools'
+import { PENDING_MEDIA } from './wa_media'
 
 /* The schedule from internal/queue/cron.go (plus the bus-tracker and
    login-security entries internal/api appended), driven by one Cron Trigger
@@ -60,6 +61,10 @@ export const SCHEDULES: Schedule[] = [
   { name: 'connect_schedules', spec: '* * * * *', kind: 'connect:schedules', perInstitution: true,
     only: async (db) => !!(await db.prepare(`SELECT 1 AS x FROM wa_schedules WHERE active = 1 AND next_run_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now') LIMIT 1`)
       .first().catch(() => null)),
+    payload: env0 },
+  // Yajur Connect photos and videos (services/wa_media.ts): copied to our bucket while WhatsApp still has them (about 30 days).
+  { name: 'connect_media_keep', spec: '*/5 * * * *', kind: 'connect:media_keep', perInstitution: true,
+    only: async (db) => !!(await db.prepare(`SELECT 1 AS x FROM wa_messages WHERE ${PENDING_MEDIA} LIMIT 1`).first().catch(() => null)),
     payload: env0 },
   // Staff Mail scheduled send (services/mail_send.ts): mail whose time has come goes out.
   { name: 'mail_scheduled', spec: '* * * * *', kind: 'mail:scheduled', perInstitution: true,

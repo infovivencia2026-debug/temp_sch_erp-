@@ -1254,7 +1254,7 @@ function AttachmentView({ a, lifted }: { a: Attachment; lifted?: boolean }) {
       <FileText className="h-4 w-4 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{a.name}</span>
-        <span className="text-[11.5px] text-muted-foreground">{sizeOf(a.size_bytes)}</span>
+        {a.size_bytes > 0 && <span className="text-[11.5px] text-muted-foreground">{sizeOf(a.size_bytes)}</span>}
       </span>
       <Download className="h-4 w-4 shrink-0 text-muted-foreground" />
     </a>

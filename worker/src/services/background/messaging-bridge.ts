@@ -6,6 +6,7 @@ import { sendReportDigest } from './report-digest'
 import { dispatchMessages } from '../messaging'
 import { runMessagePlans } from '../message_rules'
 import { runDueSchedules } from '../wa_send'
+import { keepConnectMedia } from '../wa_media'
 
 /* The jobs that hand work to the messaging feature (Go's queue.Messaging):
    draining message_log, the reminder plans and the report digests.
@@ -25,6 +26,11 @@ registerJob('message:plans', async (env, job) => {
 registerJob('connect:schedules', async (env, job) => {
   const { inst, db } = await jobSchool(env, job)
   await runDueSchedules({ env, db, inst: inst.id })
+})
+registerJob('connect:media_keep', async (env, job) => {
+  const { inst, db } = await jobSchool(env, job)
+  const res = await keepConnectMedia(env, db, inst.id)
+  if (res.kept || res.gone) console.log('connect media kept', { institution_id: inst.id, ...res })
 })
 registerJob('report:digest_daily', async (env, job) => {
   const { inst, db } = await jobSchool(env, job)
