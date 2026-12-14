@@ -93,9 +93,14 @@ export async function storedFiles(env: Env, db: D1Database, user: string, messag
 }
 
 /** Sends one message as the person. Returns what the stored copy needs. */
-export async function transmit(env: Env, db: D1Database, inst: string, user: string, fromName: string, o: Outgoing) {
+export async function transmit(env: Env, db: D1Database, inst: string, user: string, personName: string, o: Outgoing) {
   checkRecipients(o.to, o.cc, o.bcc ?? [])
   const fromAddress = await sender(db, user, o.from)
+  /* A shared address (info@ and other aliases) sends under the school's name,
+     not the name of whoever is signed in (owner, 2026-12-14). */
+  const own = await db.prepare('SELECT address FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string }>()
+  const fromName = own && own.address.toLowerCase() === fromAddress.toLowerCase() ? personName
+    : ((await db.prepare('SELECT name FROM institutions WHERE id = ?').bind(inst).first<{ name: string }>())?.name || personName)
   let parent: ParentRow | null = null
   if (o.reply_to_id) {
     parent = await db.prepare('SELECT message_id, references_list, thread_key FROM mail_messages WHERE id = ? AND user_id = ?').bind(o.reply_to_id, user).first<ParentRow>()
@@ -136,7 +141,7 @@ export async function transmit(env: Env, db: D1Database, inst: string, user: str
     if (err instanceof HttpError) throw err
     throw new HttpError(422, 'the mail was not sent: ' + (err as Error).message, { code: 'mail_send_failed' })
   }
-  return { fromAddress, messageId, refs, parent, html, files }
+  return { fromAddress, fromName, messageId, refs, parent, html, files }
 }
 
 const list = (xs: string[]) => JSON.stringify(xs.map((address) => ({ name: '', address })))
@@ -162,7 +167,7 @@ export async function sendAndStore(env: Env, db: D1Database, inst: string, user:
     db.prepare(`INSERT INTO mail_messages (id, user_id, folder, from_address, from_name, to_list, cc_list, subject, snippet, text_body, html_body,
       message_id, in_reply_to, references_list, thread_key, has_attachments, read_at, send_status, received_at, created_at)
       VALUES (?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
-      .bind(id, user, t.fromAddress, fromName, list(o.to), list(o.cc), o.subject, snippetOf(o.text), o.text, t.html, t.messageId,
+      .bind(id, user, t.fromAddress, t.fromName, list(o.to), list(o.cc), o.subject, snippetOf(o.text), o.text, t.html, t.messageId,
         t.parent?.message_id ?? null, t.refs.length ? t.refs.join(' ') : null, t.parent?.thread_key ?? t.parent?.message_id ?? t.messageId,
         f.count ? 1 : 0, at, at, at),
     ...f.rows,
