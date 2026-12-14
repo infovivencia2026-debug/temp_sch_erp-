@@ -33,6 +33,14 @@ export const useConnectOverview = () =>
   useQuery({ queryKey: ['connect', 'overview'], queryFn: () => api.get<ConnectOverviewData>('/api/v1/comms/yajur-connect/overview') })
 
 const n = (v: number) => v.toLocaleString('en-IN')
+/** As the original app's list: 12:01 pm today, Yesterday, then 10 Dec. */
+function shortWhen(iso: string): string {
+  const d = new Date(iso), now = new Date()
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+  const y = new Date(now); y.setDate(now.getDate() - 1)
+  if (d.toDateString() === y.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+}
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
 /* The one card shape on this screen: rounded, bordered, and it lifts on hover when it does something. */
 const CARD = 'rounded-[20px] border bg-card shadow-sm'
@@ -161,7 +169,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
                         <span className="block truncate text-sm text-muted-foreground">{x.preview || (x.student_name ?? '')}</span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-right text-xs text-muted-foreground">{formatDateTime(x.at)}</span>
+                        <span className="text-right text-xs text-muted-foreground">{shortWhen(x.at)}</span>
                         {x.unread > 0 && <Badge tone="success">{`${x.unread} new`}</Badge>}
                       </span>
                     </button>
@@ -199,7 +207,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
           {events.length === 0
             ? <div className="mx-[var(--card-pad)] mb-[var(--card-pad)] grid place-items-center gap-1 rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
                 <CalendarDays className="size-6" aria-hidden />No upcoming events
-                <button type="button" onClick={() => go('events')} className="inline-flex min-h-9 items-center gap-1 font-semibold text-foreground hover:text-primary">Events &amp; reminders<ArrowRight className="size-3.5" aria-hidden /></button>
+                <button type="button" onClick={() => go('events')} className="inline-flex min-h-9 items-center gap-1 font-semibold text-foreground hover:text-primary">Add an event<ArrowRight className="size-3.5" aria-hidden /></button>
               </div>
             : <ul className="divide-y px-2 pb-2">
                 {events.map((e) => (

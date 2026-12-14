@@ -49,11 +49,19 @@ export function registerYajurConnectLog(r: Router, perm: string): void {
     if (to) { where.push(`substr(m.queued_at, 1, 10) <= ?`); args.push(to) }
 
     // Every known number with its name: guardians first, then staff.
-    const people = await c.db.prepare(`SELECT full_name AS name, phone FROM guardians WHERE trim(coalesce(phone, '')) <> ''
-        UNION ALL SELECT trim(first_name || ' ' || coalesce(last_name, '')), phone FROM employees WHERE trim(coalesce(phone, '')) <> ''`)
-      .all<{ name: string; phone: string }>()
+    // With a guardian, the relation and one of their children, shown under the number.
+    const people = await c.db.prepare(`SELECT g.full_name AS name, g.phone, g.relation,
+          (SELECT trim(s.first_name || ' ' || coalesce(s.last_name, '')) FROM student_guardians sg JOIN students s ON s.id = sg.student_id
+            WHERE sg.guardian_id = g.id ORDER BY sg.is_primary DESC LIMIT 1) AS student
+        FROM guardians g WHERE trim(coalesce(g.phone, '')) <> ''
+        UNION ALL SELECT trim(first_name || ' ' || coalesce(last_name, '')), phone, NULL, NULL FROM employees WHERE trim(coalesce(phone, '')) <> ''`)
+      .all<{ name: string; phone: string; relation: string | null; student: string | null }>()
     const names = new Map<string, string>()
-    for (const p of people.results) { const k = last10(p.phone); if (k && !names.has(k)) names.set(k, p.name) }
+    const extra = new Map<string, { relation: string | null; student: string | null }>()
+    for (const p of people.results) {
+      const k = last10(p.phone)
+      if (k && !names.has(k)) { names.set(k, p.name); extra.set(k, { relation: p.relation, student: p.student }) }
+    }
 
     const term = (q.get('q') ?? '').trim().slice(0, 60)
     if (term) {
@@ -68,15 +76,27 @@ export function registerYajurConnectLog(r: Router, perm: string): void {
     const n = Number(q.get('page') ?? 0)
     const page = Number.isInteger(n) && n >= 0 ? n : 0
     const w = where.join(' AND ')
+    // The count chips: the same filters without the status one, plus parents' replies in the date range.
+    const noStatus = status ? where.filter((x) => x !== STATUS_SQL[status as ConnectRecipientStatus]).join(' AND ') : w
+    const tally = await c.db.prepare(`SELECT sum(m.status = 'delivered') AS delivered, sum(m.status = 'read') AS read, sum(m.status IN ('failed','suppressed')) AS failed
+        FROM message_log m WHERE ${noStatus}`).bind(...args).first<{ delivered: number | null; read: number | null; failed: number | null }>()
+    const rw = [`direction = 'in'`], ra: unknown[] = []
+    if (from) { rw.push(`substr(at, 1, 10) >= ?`); ra.push(from) }
+    if (to) { rw.push(`substr(at, 1, 10) <= ?`); ra.push(to) }
+    const replies = await c.db.prepare(`SELECT count(*) AS n FROM wa_messages WHERE ${rw.join(' AND ')}`).bind(...ra).first<{ n: number }>()
     const total = await c.db.prepare(`SELECT count(*) AS n FROM message_log m WHERE ${w}`).bind(...args).first<{ n: number }>()
     const rows = await c.db.prepare(`SELECT m.id, m.recipient, m.template_code, m.status, m.error, m.body, m.source_kind, ${isoZ('m.queued_at')} AS queued_at, ${isoZ('m.sent_at')} AS sent_at
         FROM message_log m WHERE ${w} ORDER BY m.queued_at DESC, m.id LIMIT ? OFFSET ?`).bind(...args, PAGE, page * PAGE)
       .all<{ id: string; recipient: string; template_code: string | null; status: string; error: string | null; body: string | null; source_kind: string | null; queued_at: string; sent_at: string | null }>()
     // body and type ride along beyond ConnectLogItem; the Delivery log reads them.
-    const items: (ConnectLogItem & { body: string | null; type: ConnectLogType })[] = rows.results.map((m) => ({
+    const items: (ConnectLogItem & { body: string | null; type: ConnectLogType; relation: string | null; student_name: string | null })[] = rows.results.map((m) => ({
       id: m.id, recipient: m.recipient, name: names.get(last10(m.recipient)) ?? null, template_code: m.template_code,
       status: recipientStatus(m.status), error: m.error, queued_at: m.queued_at, sent_at: m.sent_at, body: m.body, type: typeOf(m.source_kind),
+      relation: extra.get(last10(m.recipient))?.relation ?? null, student_name: extra.get(last10(m.recipient))?.student ?? null,
     }))
-    return { items, total: Number(total?.n ?? 0), page, page_size: PAGE }
+    return {
+      items, total: Number(total?.n ?? 0), page, page_size: PAGE,
+      counts: { delivered: Number(tally?.delivered ?? 0), read: Number(tally?.read ?? 0), failed: Number(tally?.failed ?? 0), replies: Number(replies?.n ?? 0) },
+    }
   })
 }

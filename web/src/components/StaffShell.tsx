@@ -17,7 +17,6 @@ import { HelpButton } from '@/features/help/HelpEntry'
 import { usePhone } from '@/lib/viewport'
 import { featurePath, useCatalogIfAny, type ApiSection } from '@/lib/catalog'
 import { sectionPath, viewMatches } from '@/features/portal/parent-nav'
-import { CONNECT_SLUG } from '@/features/comms/connect-menu'
 import { SIGN_INS_PATH, type TodaySignIns } from '@/lib/staff-layout'
 import { useSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
@@ -235,12 +234,8 @@ export function StaffNavList({ roleKey, workspaces, items, onNavigate, label }: 
   const target = (slug: string, from: string) => (MOVES[slug] && present.has(MOVES[slug]) ? MOVES[slug] : from)
   const concerns = useOpenConcerns(held.has('concerns_from_parents'))
   const bySection = new Map<string, { section: string; f: ApiSection['features'][number] }[]>()
-  /* Yajur Connect is its own group in the menu, not a line under
-     Communication (owner, 2026-11-23). Only roles that hold the screen see it:
-     Institution Admin by default, anyone else only when granted. */
-  let connect: { section: string; f: ApiSection['features'][number] } | null = null
   for (const g of listed) for (const f of g.list) {
-    if (f.slug === CONNECT_SLUG && !connect) { connect = { section: g.section.slug, f }; continue }
+    // Under Communication like every other screen (owner, 2026-12-12: "shift Yajur Connect under communication").
     if (hidden.has(f.slug)) continue
     const to = target(f.slug, g.section.slug)
     if (!bySection.has(to)) bySection.set(to, [])
@@ -326,20 +321,7 @@ export function StaffNavList({ roleKey, workspaces, items, onNavigate, label }: 
           </StaffNavGroup>
         )
       })}
-      {connect && (() => {
-        /* One entry, as Mail is (owner, 2026-12-12: "need it like Mail in our OS"):
-           Yajur Connect opens as its own app with its own menu inside. */
-        const onConnect = pathname.endsWith('/' + CONNECT_SLUG)
-        return (
-          <NavLink key="yajur_connect" to={goTo(connect.section, connect.f)} onClick={onNavigate} title={connect.f.summary}
-            style={{ '--h': PILL_HUES[row++ % PILL_HUES.length] } as React.CSSProperties}
-            className={() => cn('nav-pill nav-pill__head nav-tap shrink-0', onConnect && 'nav-pill--on')}>
-            <PillBadge icon={uniqueIcon('whatsapp chat messages connect', usedIcons)} />
-            <span className="min-w-0 flex-1 truncate">Yajur Connect</span>
-            <ChevronRight aria-hidden className="nav-pill__arrow" />
-          </NavLink>
-        )
-      })()}
+
     </>
   )
 }

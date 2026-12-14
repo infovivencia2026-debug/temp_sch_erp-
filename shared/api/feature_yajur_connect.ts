@@ -202,11 +202,14 @@ export interface ConnectLogItem {
   id: string; recipient: string; name: string | null; template_code: string | null; status: ConnectRecipientStatus
   error: string | null; queued_at: string; sent_at: string | null
 }
-export interface ConnectLogList { items: ConnectLogItem[]; total: number; page: number; page_size: number }
+export interface ConnectLogList { items: ConnectLogItem[]; total: number; page: number; page_size: number; counts?: { delivered: number; read: number; failed: number; replies: number } }
 
 export interface YajurConnectApi {
   'GET /comms/yajur-connect': { query?: { q?: string; state?: ConnectState | 'all'; mine?: '1'; who?: 'unassigned' | 'others' }; res: ConnectList }
   'GET /comms/yajur-connect/staff': { res: List<ConnectStaff> }
+  'GET /comms/yajur-connect/quick-replies': { res: List<ConnectQuickReply> }
+  'POST /comms/yajur-connect/quick-replies': { body: { text: string }; res: ConnectQuickReply }
+  'DELETE /comms/yajur-connect/quick-replies/{id}': { res: Ok }
   'GET /comms/yajur-connect/autoreplies': { res: List<ConnectAutoReply> }
   'POST /comms/yajur-connect/autoreplies': { body: ConnectAutoReplyBody; res: ConnectAutoReply }
   'PUT /comms/yajur-connect/autoreplies/{id}': { body: Partial<ConnectAutoReplyBody>; res: ConnectAutoReply }
@@ -232,3 +235,6 @@ export interface YajurConnectApi {
   'POST /comms/yajur-connect/{id}/messages/{mid}/retry': { res: ConnectMessage }
   'DELETE /comms/yajur-connect/{id}/messages/{mid}': { res: { ok: true } }
 }
+
+/** A quick-reply chip the school saved in the inbox (the four built-in ones are in the screen). */
+export interface ConnectQuickReply { id: string; text: string }

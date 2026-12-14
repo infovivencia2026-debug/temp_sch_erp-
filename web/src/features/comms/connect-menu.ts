@@ -11,19 +11,19 @@ import {
    Notice history. */
 export type ConnectTabKey = 'overview' | 'chats' | 'send' | 'workbooks' | 'people' | 'templates' | 'history' | 'campaigns' | 'scheduled' | 'log' | 'insights' | 'events' | 'rules' | 'settings'
 
-export const CONNECT_MENU: { key: ConnectTabKey; label: string; group: string; icon: LucideIcon; reader?: boolean }[] = [
-  { key: 'overview', label: 'Overview', group: 'Communication', icon: LayoutDashboard, reader: true },
-  { key: 'chats', label: 'Parent inbox', group: 'Communication', icon: MessagesSquare, reader: true },
-  { key: 'send', label: 'Send a notice', group: 'Communication', icon: Send },
-  { key: 'workbooks', label: 'Daily workbooks', group: 'Communication', icon: NotebookPen },
-  { key: 'people', label: 'Students & parents', group: 'School directory', icon: Users },
-  { key: 'templates', label: 'Message templates', group: 'School directory', icon: FileText, reader: true },
-  { key: 'history', label: 'Notice history', group: 'Activity', icon: Megaphone },
-  { key: 'log', label: 'Delivery log', group: 'Activity', icon: ScrollText, reader: true },
-  { key: 'insights', label: 'Insights', group: 'Activity', icon: BarChart3, reader: true },
-  { key: 'events', label: 'Events & reminders', group: 'Activity', icon: CalendarDays },
-  { key: 'rules', label: 'Auto-replies', group: 'Workspace', icon: Bot },
-  { key: 'settings', label: 'Settings', group: 'Workspace', icon: Settings },
+export const CONNECT_MENU: { key: ConnectTabKey; label: string; group: string; icon: LucideIcon; reader?: boolean; subtitle: string }[] = [
+  { key: 'overview', label: 'Overview', group: 'Communication', icon: LayoutDashboard, reader: true, subtitle: "Today at a glance: replies waiting, notices sent and what is coming up." },
+  { key: 'chats', label: 'Parent inbox', group: 'Communication', icon: MessagesSquare, reader: true, subtitle: "" },
+  { key: 'send', label: 'Send a notice', group: 'Communication', icon: Send, subtitle: "Choose who receives it, personalise your message, then review before sending." },
+  { key: 'workbooks', label: 'Daily workbooks', group: 'Communication', icon: NotebookPen, subtitle: "Each class-section has its own locked row — you can never pick the wrong grade. Attach the photo, verify, send." },
+  { key: 'people', label: 'Students & parents', group: 'School directory', icon: Users, subtitle: "Find a student, check their guardian details, or message a parent." },
+  { key: 'templates', label: 'Message templates', group: 'School directory', icon: FileText, reader: true, subtitle: "Approved starting points for school notices. Choose a template to make it yours." },
+  { key: 'history', label: 'Notice history', group: 'Activity', icon: Megaphone, subtitle: "" },
+  { key: 'log', label: 'Delivery log', group: 'Activity', icon: ScrollText, reader: true, subtitle: "Check what happened to each message, from submission to delivery." },
+  { key: 'insights', label: 'Insights', group: 'Activity', icon: BarChart3, reader: true, subtitle: "Understand message delivery and see what needs your attention." },
+  { key: 'events', label: 'Events & reminders', group: 'Activity', icon: CalendarDays, subtitle: "Plan school events and keep parents informed at the right time." },
+  { key: 'rules', label: 'Auto-replies', group: 'Workspace', icon: Bot, subtitle: "Automatic answers to common parent messages." },
+  { key: 'settings', label: 'Settings', group: 'Workspace', icon: Settings, subtitle: "Manage your account, team, connections and workspace preferences." },
 ]
 
 /** The feature slug the main menu lifts out of Communication into its own group. */
