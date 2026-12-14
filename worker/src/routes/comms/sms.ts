@@ -222,6 +222,8 @@ export function registerSms(r: Router): void {
       const t = (await r2.text()).trim()
       const n = Number(t)
       if (!r2.ok || !Number.isFinite(n)) return { balance_rs: null, error: 'MSG91 did not give a balance', rate_rs: RATE_RS }
+      // balance.php reports old route credits, not the rupee wallet; 0 here does not mean the wallet is empty.
+      if (n <= 0) return { balance_rs: null, error: 'See the wallet in MSG91 (press Add money in MSG91)', rate_rs: RATE_RS }
       return { balance_rs: n, error: null, rate_rs: RATE_RS }
     } catch {
       return { balance_rs: null, error: 'Could not reach MSG91', rate_rs: RATE_RS }

@@ -46,17 +46,19 @@ export default function Sms() {
   const [tab, setTab] = useState<'send' | 'sent' | 'bal'>('send')
   const setup = useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api.get<SmsSetup>('/api/v1/comms/sms/setup') })
   const bal = useQuery({ queryKey: [KEY, 'balance'], queryFn: () => api.get<SmsBalance>('/api/v1/comms/sms/balance'), staleTime: 60_000 })
-  const balanceLine = bal.data?.balance_rs != null ? `₹${bal.data.balance_rs.toFixed(2)}` : bal.isLoading ? '…' : 'not available'
+  const balanceLine = bal.data?.balance_rs != null ? `₹${bal.data.balance_rs.toFixed(2)}` : bal.isLoading ? '…' : 'see MSG91'
   return (
     <>
-      <PageHead eyebrow="Communication" title="SMS" width="full"
-        actions={<div className="sms-small" style={{ textAlign: 'right' }}>Wallet <b style={{ color: 'hsl(var(--foreground))', fontSize: 16 }}>{balanceLine}</b><br />
-          <a href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" className="sms-link">Add money</a></div>} />
+      <PageHead eyebrow="Communication" title="SMS" width="full" />
       <PageBody width="full">
-        <div className={TAB_BAR} role="tablist" style={{ marginBottom: 16 }}>
-          {([['send', 'Send SMS'], ['sent', 'Sent'], ['bal', 'Balance']] as const).map(([k, t]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tabClass(tab === k)} onClick={() => setTab(k)}>{t}</button>
-          ))}
+        <div className="sms-top">
+          <div className={TAB_BAR} role="tablist">
+            {([['send', 'Send SMS'], ['sent', 'Sent'], ['bal', 'Balance']] as const).map(([k, t]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tabClass(tab === k)} onClick={() => setTab(k)}>{t}</button>
+            ))}
+          </div>
+          <div className="sms-small sms-wallet">Wallet <b>{balanceLine}</b>{' '}
+            <a href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" className="sms-link">Add money</a></div>
         </div>
         {setup.isError ? <ErrorState error={setup.error} onRetry={() => setup.refetch()} />
           : !setup.data ? <Loading />
@@ -339,25 +341,27 @@ function Send({ setup, balance, onSent }: { setup: SmsSetup; balance: number | n
               )}
             </div>
           </Card>
-          {studentBased && (
-            <Card className="p-4">
-              <div className="sms-row">
-                <div className="grow" style={{ minWidth: 180 }}><Select value={gender} onChange={setGender} options={[{ value: 'all', label: 'Boys and girls' }, { value: 'male', label: 'Boys' }, { value: 'female', label: 'Girls' }]} /></div>
-                <div className="grow" style={{ minWidth: 180 }}><Select value={bus} onChange={setBus} options={[{ value: 'all', label: 'Bus and no bus' }, { value: 'yes', label: 'Uses school bus' }, { value: 'no', label: 'No school bus' }]} /></div>
+          <Card className="p-4">
+            {studentBased && (
+              <div className="sms-filters">
+                <div className="sms-row">
+                  <div className="grow" style={{ minWidth: 180 }}><Select value={gender} onChange={setGender} options={[{ value: 'all', label: 'Boys and girls' }, { value: 'male', label: 'Boys' }, { value: 'female', label: 'Girls' }]} /></div>
+                  <div className="grow" style={{ minWidth: 180 }}><Select value={bus} onChange={setBus} options={[{ value: 'all', label: 'Bus and no bus' }, { value: 'yes', label: 'Uses school bus' }, { value: 'no', label: 'No school bus' }]} /></div>
+                </div>
+                <div className="sms-sendto">
+                  <span className="sms-flabel">Send to</span>
+                  {([['main', 'Main contact'], ['father', 'Father'], ['mother', 'Mother']] as const).map(([k, t]) => (
+                    <Checkbox key={k} label={t} checked={contacts.has(k)} onChange={(v) => sel(contacts, setContacts, k, v)} />
+                  ))}
+                  <span className="sms-fhint">Same number for both parents gets one SMS.</span>
+                </div>
               </div>
-              <p className="sms-small" style={{ margin: '14px 0 6px', fontWeight: 600 }}>Send to</p>
-              <div className="sms-multi">
-                {([['main', 'Main contact'], ['father', 'Father'], ['mother', 'Mother']] as const).map(([k, t]) => (
-                  <Checkbox key={k} label={t} checked={contacts.has(k)} onChange={(v) => sel(contacts, setContacts, k, v)} />
-                ))}
-              </div>
-              <p className="sms-small" style={{ marginTop: 6 }}>If father and mother share one number, it gets one SMS.</p>
-            </Card>
-          )}
-          <Card className="p-4"><p className="sms-small">
-            {recipients.length ? <>{gender !== 'all' || bus !== 'all' ? <span className="sms-wait">Filter: {[gender !== 'all' ? (gender === 'male' ? 'boys only' : 'girls only') : '', bus !== 'all' ? (bus === 'yes' ? 'bus users only' : 'no-bus only') : ''].filter(Boolean).join(', ')} · </span> : null}
-              <b>{recipients.length}</b> {who === 'staff' ? 'staff' : who === 'numbers' ? 'numbers' : 'children'} · <b>{totals.msgs}</b> SMS{totals.noPhone ? <span className="sms-bad"> · {totals.noPhone} have no number for this choice</span> : null}</> : 'No one selected yet.'}
-          </p></Card>
+            )}
+            <div className="sms-total">
+              {recipients.length ? <>{gender !== 'all' || bus !== 'all' ? <span className="sms-wait">Filter: {[gender !== 'all' ? (gender === 'male' ? 'boys only' : 'girls only') : '', bus !== 'all' ? (bus === 'yes' ? 'bus users only' : 'no-bus only') : ''].filter(Boolean).join(', ')} · </span> : null}
+                <b>{recipients.length}</b> {who === 'staff' ? 'staff' : who === 'numbers' ? 'numbers' : 'children'} · <b>{totals.msgs}</b> SMS{totals.noPhone ? <span className="sms-bad"> · {totals.noPhone} have no number for this choice</span> : null}</> : 'No one selected yet.'}
+            </div>
+          </Card>
         </>
       )}
 

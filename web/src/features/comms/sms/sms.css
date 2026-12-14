@@ -57,3 +57,15 @@
 .sms-ok { color: hsl(var(--success)); font-weight: 600; }
 .sms-bad { color: hsl(var(--destructive)); font-weight: 600; }
 .sms-wait { color: hsl(var(--warning)); font-weight: 600; }
+
+.sms-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; min-width: 0; }
+.sms-top > [role='tablist'] { flex: 1 1 auto; min-width: 0; margin: 0; }
+.sms-wallet { flex: 0 0 auto; white-space: nowrap; }
+.sms-wallet b { color: hsl(var(--foreground)); font-size: 16px; }
+
+.sms-filters { display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid hsl(var(--border)); }
+.sms-sendto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.sms-flabel { font-size: 13px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.sms-fhint { font-size: 13px; color: hsl(var(--muted-foreground)); margin-left: auto; }
+.sms-total { font-size: 15px; color: hsl(var(--foreground)); }
+@media (max-width: 639px) { .sms-fhint { margin-left: 0; flex-basis: 100%; } }
