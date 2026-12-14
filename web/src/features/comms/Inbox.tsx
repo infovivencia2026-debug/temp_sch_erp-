@@ -984,6 +984,22 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
     if (!only.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
     putSig(only)
   }
+  const [sigKey, setSigKey] = useState('')
+  const sigChoices = [...(sigs.length ? sigs.map((x) => ({ value: x.key, label: x.label })) : signature.trim() ? [{ value: 'mine', label: 'My signature' }] : []),
+    ...(sigs.length || signature.trim() ? [{ value: '', label: 'None' }] : [])]
+  const chooseSig = (key: string) => {
+    const box = ed.current
+    if (!box) return
+    box.querySelectorAll('[data-sig]').forEach((n) => n.remove())
+    const text = key === 'mine' && !sigs.length ? signature : sigs.find((y) => y.key === key)?.text ?? ''
+    if (text.trim()) {
+      const div = document.createElement('div')
+      div.setAttribute('data-sig', '')
+      div.innerHTML = `<br>-- <br>${sigHtml(text.trim(), sigLogo(session))}`
+      box.appendChild(div)
+    }
+    setSigKey(key); touch()
+  }
   const pickSig = (key: string) => { const x = sigs.find((y) => y.key === key); if (x) putSig(x.text) }
   const many = sigs.length > 1
   const sigItems = many ? sigs.map((x) => ({ value: 'sig:' + x.key, label: `Signature: ${x.label}` })) : [{ value: 'sig', label: 'Insert signature' }]
@@ -1084,6 +1100,16 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
       <div className="gm-cline">
         <input className="gm-cline-input" value={d.subject} onChange={(e) => set('subject')(e.target.value)} placeholder="Subject" aria-label="Subject" />
       </div>
+      {/* Signature as a visible choice (owner, 2026-12-14): picking one puts it at
+          the end of the message, replacing the one picked before. */}
+      {sigChoices.length > 0 && (
+        <div className="gm-cline">
+          <span className="gm-cline-label">Signature</span>
+          <PickerMenu<string> ariaLabel="Signature" value={sigKey} options={sigChoices} onChange={chooseSig}>
+            <span className="gm-cline-input inline-flex items-center gap-1 cursor-pointer">{sigChoices.find((o) => o.value === sigKey)?.label ?? 'None'}<Sym name="arrow_drop_down" /></span>
+          </PickerMenu>
+        </div>
+      )}
     </>
   )
 
