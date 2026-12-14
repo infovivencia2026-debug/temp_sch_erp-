@@ -15,7 +15,7 @@
    see and edit each child's amount. */
 import type { Router } from '../../router'
 import type { Ctx } from '../../router'
-import { Messenger, MessagingError, openSecretEnv, scopeOf } from '../../services/messaging'
+import { Messenger, MessagingError, scopeOf } from '../../services/messaging'
 import { normalisePhone } from '../admin/msg_guard'
 import { badRequest, readJSON, uuid } from '../../http'
 import type { SmsBalance, SmsDue, SmsJob, SmsJobRow, SmsSendBody, SmsSendResult, SmsSetup, SmsStaff, SmsStudent, SmsTemplate } from '@shared/api/feature_sms'
@@ -23,6 +23,13 @@ import type { SmsBalance, SmsDue, SmsJob, SmsJobRow, SmsSendBody, SmsSendResult,
 const RATE_RS = 0.25 // shown as "about"; the real price is on the MSG91 account
 const MAX_TARGETS = 3000
 const MAX_VAR = 30 // DLT: a variable holds at most 30 characters
+
+/** SMS parts a text costs: GSM 160 (153 per part when longer), Unicode 70 (67). */
+function smsParts(t: string): number {
+  const gsm = /^[\x20-\x7E\n\r£¥èéùìòÇØøÅå€]*$/.test(t)
+  const one = gsm ? 160 : 70, many = gsm ? 153 : 67
+  return t.length <= one ? 1 : Math.ceil(t.length / many)
+}
 
 const todayIST = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
 
@@ -223,21 +230,11 @@ export function registerSms(r: Router): void {
   })
 
   r.typed('GET /comms/sms/balance', 'comms.sms.read', async (c): Promise<SmsBalance> => {
-    const row = await c.db.prepare(`SELECT config, credentials FROM integrations WHERE kind = 'messaging' AND provider = 'sms' AND institution_id IS NOT NULL`)
-      .first<{ config: string | null; credentials: ArrayBuffer | null }>()
-    if (!row) return { balance_rs: null, error: 'SMS is not set up: Message Channels', rate_rs: RATE_RS }
-    if (!/msg91/i.test(row.config ?? '')) return { balance_rs: null, error: 'The balance can be read only for MSG91', rate_rs: RATE_RS }
-    try {
-      const key = await openSecretEnv(c.env, row.credentials)
-      const r2 = await fetch(`https://control.msg91.com/api/balance.php?authkey=${encodeURIComponent(key)}&type=4`)
-      const t = (await r2.text()).trim()
-      const n = Number(t)
-      if (!r2.ok || !Number.isFinite(n)) return { balance_rs: null, error: 'MSG91 did not give a balance', rate_rs: RATE_RS }
-      // balance.php reports old route credits, not the rupee wallet; 0 here does not mean the wallet is empty.
-      if (n <= 0) return { balance_rs: null, error: 'See the wallet in MSG91 (press Add money in MSG91)', rate_rs: RATE_RS }
-      return { balance_rs: n, error: null, rate_rs: RATE_RS }
-    } catch {
-      return { balance_rs: null, error: 'Could not reach MSG91', rate_rs: RATE_RS }
-    }
+    const from = todayIST().slice(0, 8) + '01'
+    const rows = (await c.db.prepare(`SELECT body FROM message_log WHERE channel = 'sms' AND status IN ('sent', 'delivered')
+        AND substr(datetime(queued_at, '+330 minutes'), 1, 10) >= ?1`).bind(from).all<{ body: string | null }>()).results
+    let credits = 0
+    for (const r of rows) credits += smsParts(r.body ?? '')
+    return { month_sms: rows.length, month_credits: credits, month_rs: Math.round(credits * RATE_RS * 100) / 100, rate_rs: RATE_RS }
   })
 }

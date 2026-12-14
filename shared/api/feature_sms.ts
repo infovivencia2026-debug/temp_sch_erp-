@@ -44,7 +44,8 @@ export interface SmsSendResult { job: string; queued: number; held: number; no_n
 
 export interface SmsJob { job: string; at: string; template_code: string; name: string; from: string; people: number; sent: number; failed: number; waiting: number; cost_rs: number }
 export interface SmsJobRow { to: string; name: string; text: string; status: string; error: string | null }
-export interface SmsBalance { balance_rs: number | null; error: string | null; rate_rs: number }
+/** What this school sent by SMS this calendar month (IST), counted here; MSG91 gives no wallet API. */
+export interface SmsBalance { month_sms: number; month_credits: number; month_rs: number; rate_rs: number }
 
 export interface SmsApi {
   'GET /comms/sms/setup': { res: SmsSetup }

@@ -46,7 +46,7 @@ export default function Sms() {
   const [tab, setTab] = useState<'send' | 'sent' | 'bal'>('send')
   const setup = useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api.get<SmsSetup>('/api/v1/comms/sms/setup') })
   const bal = useQuery({ queryKey: [KEY, 'balance'], queryFn: () => api.get<SmsBalance>('/api/v1/comms/sms/balance'), staleTime: 60_000 })
-  const balanceLine = bal.data?.balance_rs != null ? `₹${bal.data.balance_rs.toFixed(2)}` : bal.isLoading ? '…' : 'see MSG91'
+  const usedLine = bal.data ? `This month ${bal.data.month_sms} SMS · about ₹${bal.data.month_rs.toFixed(2)}` : ''
   return (
     <>
       <PageHead eyebrow="Communication" title="SMS" width="full" />
@@ -57,12 +57,12 @@ export default function Sms() {
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tabClass(tab === k)} onClick={() => setTab(k)}>{t}</button>
             ))}
           </div>
-          <div className="sms-small sms-wallet">Wallet <b>{balanceLine}</b>{' '}
+          <div className="sms-small sms-wallet">{usedLine && <span>{usedLine}</span>}
             <a href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" className="sms-link">Add money</a></div>
         </div>
         {setup.isError ? <ErrorState error={setup.error} onRetry={() => setup.refetch()} />
           : !setup.data ? <Loading />
-          : tab === 'send' ? <Send setup={setup.data} balance={bal.data?.balance_rs ?? null} onSent={() => setTab('sent')} />
+          : tab === 'send' ? <Send setup={setup.data} onSent={() => setTab('sent')} />
           : tab === 'sent' ? <Sent />
           : <Balance setup={setup.data} bal={bal.data} refetch={() => bal.refetch()} refreshing={bal.isFetching} />}
       </PageBody>
@@ -72,7 +72,7 @@ export default function Sms() {
 
 /* ------------------------------------------------------------------ send */
 
-function Send({ setup, balance, onSent }: { setup: SmsSetup; balance: number | null; onSent: () => void }) {
+function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
   const qc = useQueryClient()
   const mayWrite = useCan()('comms.sms.write')
   const [step, setStep] = useState(1)
@@ -199,7 +199,6 @@ function Send({ setup, balance, onSent }: { setup: SmsSetup; balance: number | n
       if (!totals.msgs) return 'No one to send to'
       const blank = live.find((r) => r.to.length && fill(r).miss)
       if (blank) return blank.name + ': a value is empty'
-      if (step === 4 && balance != null && totals.cost > balance) return `Not enough money: needs about ₹${totals.cost.toFixed(2)}, wallet has ₹${balance.toFixed(2)}`
     }
     return ''
   })()
@@ -439,7 +438,7 @@ function Send({ setup, balance, onSent }: { setup: SmsSetup; balance: number | n
             <dt>Message</dt><dd>{tpl.name}</dd>
             <dt>Going to</dt><dd>{totals.kids} {who === 'staff' ? 'staff' : who === 'numbers' ? 'numbers' : 'children'}{studentBased ? ' · ' + [...contacts].map((c) => ({ main: 'main contact', father: 'father', mother: 'mother' } as Record<string, string>)[c]).join(', ') : ''}</dd>
             <dt>SMS</dt><dd>{totals.msgs} SMS · {totals.sms} credits</dd>
-            <dt>Cost</dt><dd>about ₹{totals.cost.toFixed(2)} {balance != null && <span className="sms-small">(wallet ₹{balance.toFixed(2)})</span>}</dd>
+            <dt>Cost</dt><dd>about ₹{totals.cost.toFixed(2)}</dd>
             <dt>From</dt><dd>YAJURS</dd>
           </dl>
           {totals.noPhone > 0 && <div className="sms-warn" style={{ marginTop: 12 }}>{totals.noPhone} have no mobile number for this choice and will not get it.</div>}
@@ -542,16 +541,15 @@ function FragmentRow({ j, open, onToggle, when, rows, loading }: { j: SmsJob; op
 /* --------------------------------------------------------------- balance */
 
 function Balance({ setup, bal, refetch, refreshing }: { setup: SmsSetup; bal?: SmsBalance; refetch: () => void; refreshing: boolean }) {
-  const b = bal?.balance_rs ?? null
   return (
     <>
       <Card className="p-4">
         <div className="sms-row">
-          <div className="grow"><p className="sms-small">MSG91 wallet</p><div className="sms-big">{b != null ? `₹${b.toFixed(2)}` : '—'}</div>
-            <p className="sms-small">{b != null ? `About ${Math.floor(b / setup.rate_rs)} SMS left at about ₹${setup.rate_rs.toFixed(2)} each` : bal?.error ?? 'Reading…'}</p></div>
+          <div className="grow"><p className="sms-small">Sent this month</p>
+            <div className="sms-big">{bal ? `${bal.month_sms} SMS` : '…'}</div>
+            <p className="sms-small">{bal ? `${bal.month_credits} credits · about ₹${bal.month_rs.toFixed(2)} at about ₹${bal.rate_rs.toFixed(2)} each. Counted here; MSG91 shows the exact wallet.` : 'Reading…'}</p></div>
           <a className="btn inline-flex items-center rounded-sm px-4 font-medium" data-variant="primary" data-size="md" href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>Add money in MSG91</a>
         </div>
-        {b != null && b < 100 && <div className="sms-warn" style={{ marginTop: 10 }}>Low balance. Top up in MSG91 before sending to the whole school (about ₹{Math.ceil(setup.students.length * setup.rate_rs * 1.6)} for one SMS to every family).</div>}
       </Card>
       <Card className="p-4">
         <dl className="sms-sum">
@@ -567,9 +565,8 @@ function Balance({ setup, bal, refetch, refreshing }: { setup: SmsSetup; bal?: S
           <li>Sign in with the school’s MSG91 account.</li>
           <li>Open <b>Wallet</b> and press <b>Add Money</b>.</li>
           <li>Pay by UPI, card or net banking. GST is added on top.</li>
-          <li>Come back here and press <b>Refresh balance</b>.</li>
         </ol>
-        <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={refetch} pending={refreshing}>Refresh balance</Button></div>
+        <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={refetch} pending={refreshing}>Refresh count</Button></div>
       </Card>
     </>
   )
