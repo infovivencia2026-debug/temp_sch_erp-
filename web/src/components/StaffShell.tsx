@@ -356,7 +356,8 @@ export function StaffHeaderContent({ signIns, dashboard, extra, menu }: { signIn
          being squeezed letter by letter beside it (index.css). */
       /* Menu on the left, photo on the right (owner, 2026-12-14). */
       <div className="phone-head-wrap"><div className="phone-head flex min-w-0 flex-1 items-center gap-3">
-        {menu}
+        {/* order-first: the shared button carries order-last for the wider bars. */}
+        <div className="order-first shrink-0 [&>button]:ml-0">{menu}</div>
         <div className="phone-head-name min-w-0 flex-1">
           {dashboard && <>
             <p className="text-[18px] font-extrabold leading-tight tracking-[-0.01em] overflow-hidden text-ellipsis [overflow-wrap:normal]">{fullName || first}</p>
