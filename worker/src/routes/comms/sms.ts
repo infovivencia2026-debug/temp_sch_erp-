@@ -35,9 +35,20 @@ const NAMES: Record<string, [string, string]> = {
   'school.closure': ['School closed', 'Holidays and closures'], 'school.closure_reopen': ['School closed, reopens on', 'Holidays and closures'],
   'transport.buses_off': ['Buses not running', 'Holidays and closures'],
   'ptm.notice': ['PTM notice', 'School'], 'student.birthday': ['Birthday wish', 'School'],
-  'admissions.enquiry_link': ['Enquiry link', 'Admissions'], 'admissions.application_received': ['Application received', 'Admissions'], 'admissions.accepted': ['Admission accepted', 'Admissions'],
+  'admissions.enquiry_link': ['Thank you for your interest', 'Admissions'], 'admissions.application_received': ['Enquiry received, with code', 'Admissions'], 'admissions.accepted': ['Admission accepted', 'Admissions'],
+  'attendance.present': ['Present today', 'Attendance'],
+  'fees.due_detailed': ['Fee reminder (long)', 'Fees'], 'fees.due_instalment': ['Fee due – instalment', 'Fees'], 'fees.balance_due': ['Balance fee due', 'Fees'],
+  'fees.payment_confirmed_short': ['Fee received (short)', 'Fees'],
+  'school.reopen_half_day': ['School reopens – half day', 'Holidays and closures'], 'transport.no_bus_reason': ['No bus – any reason', 'Holidays and closures'],
+  'ptm.latest': ['PTM – half day, grades', 'School'], 'ptm.half_day': ['PTM – half day', 'School'], 'ptm.schedule': ['PTM – roll number slots', 'School'],
+  'ptm.half_day_sa1': ['PTM SA-1, 22 Nov 2025 (fixed text)', 'School'], 'school.sports_meet_invite': ['Sports meet closing (fixed text)', 'School'],
+  'school.colour_dress': ['Colour dress tomorrow', 'School'], 'school.uniform_measurements': ['Uniform measurements', 'School'],
+  'school.uniform_measurements_buy': ['Uniform measurements – buy new', 'School'], 'school.check_mcb_app': ['Check the MCB app', 'School'],
+  'exams.marks': ['Marks', 'Exams'], 'exams.marks_percent': ['Marks with percentage', 'Exams'],
+  'staff.birthday': ['Staff birthday', 'Staff'],
+  'parent.logins_new': ['App login details (MCB app)', 'Other'], 'parent.logins_old': ['App login details – old (MCB app)', 'Other'],
 }
-const GROUP_ORDER = ['Attendance', 'Fees', 'Holidays and closures', 'School', 'Admissions', 'Other']
+const GROUP_ORDER = ['Attendance', 'Fees', 'Holidays and closures', 'School', 'Exams', 'Admissions', 'Staff', 'Other']
 
 async function templates(c: Ctx): Promise<SmsTemplate[]> {
   const rows = (await c.db.prepare(`SELECT code, body FROM message_templates WHERE channel = 'sms' AND COALESCE(is_active, 1) = 1
