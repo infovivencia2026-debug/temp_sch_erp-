@@ -196,11 +196,8 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                     <div key={f} className="min-w-0 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[14px] font-medium">{fieldLabel(f)}</span>
-                        <select aria-label={`Insert into ${fieldLabel(f)}`} value="" onChange={(e) => e.target.value && insert(f, e.target.value)}
-                          className="max-w-[45%] rounded-md bg-transparent text-[13px] text-muted-foreground">
-                          <option value="">Insert…</option>
-                          {(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => <option key={k} value={k}>{fieldLabel(k)}</option>)}
-                        </select>
+                        <div className="w-36 shrink-0"><Select value="" placeholder="Insert…" onChange={(v) => v && insert(f, v)}
+                          options={(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => ({ value: k, label: fieldLabel(k) }))} /></div>
                       </div>
                       <Input srLabel={fieldLabel(f)} value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} placeholder={`Enter ${fieldLabel(f).toLowerCase()}…`} />
                     </div>
