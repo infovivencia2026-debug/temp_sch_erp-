@@ -369,7 +369,7 @@ export function StaffHeaderContent({ signIns, dashboard, extra, menu }: { signIn
             )}
           </>}
         </div>
-        <div className="flex shrink-0 items-center gap-1"><AssistantHeaderButton /><CommandSearch /><Notifications /><PersonAvatar name={fullName || '?'} photoId={session.user?.avatar_key} size={44} /></div>
+        <div className="flex shrink-0 items-center gap-1"><AssistantHeaderButton /><CommandSearch /><Notifications /><span className="ml-3 shrink-0"><PersonAvatar name={fullName || '?'} photoId={session.user?.avatar_key} size={44} /></span></div>
       </div></div>
     )
   }
