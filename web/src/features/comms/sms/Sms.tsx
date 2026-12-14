@@ -46,7 +46,7 @@ export default function Sms() {
   const [tab, setTab] = useState<'send' | 'sent' | 'bal'>('send')
   const setup = useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api.get<SmsSetup>('/api/v1/comms/sms/setup') })
   const bal = useQuery({ queryKey: [KEY, 'balance'], queryFn: () => api.get<SmsBalance>('/api/v1/comms/sms/balance'), staleTime: 60_000 })
-  const usedLine = bal.data ? `This month ${bal.data.month_sms} SMS · about ₹${bal.data.month_rs.toFixed(2)}` : ''
+  const usedLine = bal.data ? `${bal.data.month_sms} SMS · ₹${bal.data.month_rs.toFixed(2)}` : ''
   return (
     <>
       <PageHead eyebrow="Communication" title="SMS" width="full" />
@@ -250,9 +250,15 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
   }
 
   const stepNames = ['Message', 'Who', 'Check', 'Send']
+  const goTo = (to: number) => { if (to === 3 && step < 3) { setListQ(''); setShown(50) } setStep(to); window.scrollTo(0, 0) }
   return (
     <>
-      <div className="sms-steps">{stepNames.map((n, i) => <div key={n} data-on={i + 1 === step} data-done={i + 1 < step}>{i + 1} · {n}</div>)}</div>
+      <nav className="sms-steps" aria-label="Steps">{stepNames.map((n, i) => {
+        const to = i + 1
+        const can = to < step || (to === step + 1 && !problem)
+        return <button key={n} type="button" data-on={to === step} data-done={to < step} disabled={!can && to !== step} aria-current={to === step ? 'step' : undefined}
+          onClick={() => can && goTo(to)}>{to} · {n}</button>
+      })}</nav>
       {!setup.sms_on && <div className="sms-warn" style={{ marginBottom: 12 }}>SMS is switched off. Turn it on in Message Channels → SMS vendor.</div>}
 
       {step === 1 && (
@@ -450,12 +456,12 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
       )}
 
       <div className="sms-bar">
-        {step > 1 && <Button variant="secondary" onClick={() => { setStep(step - 1); window.scrollTo(0, 0) }}>Back</Button>}
+        {step > 1 && <Button variant="secondary" onClick={() => goTo(step - 1)}>Back</Button>}
         <div className="msg">{problem ? <span className="sms-bad">{problem}</span>
           : step > 1 ? <><b>{totals.msgs}</b> SMS to send · {totals.sms} credit{totals.sms === 1 ? '' : 's'} · about ₹{totals.cost.toFixed(2)}</> : tpl?.name}
           {problem.startsWith('Not enough money') && <> <a className="sms-link" href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer">Add money</a></>}</div>
         <Button disabled={!!problem} pending={send.isPending} needsNetwork={step === 4}
-          onClick={() => { if (problem) return; if (step === 4) send.mutate(); else { setStep(step + 1); if (step + 1 === 3) { setListQ(''); setShown(50) } window.scrollTo(0, 0) } }}>
+          onClick={() => { if (problem) return; if (step === 4) send.mutate(); else goTo(step + 1) }}>
           {step === 4 ? `Send ${totals.msgs} SMS` : 'Next'}
         </Button>
       </div>
@@ -542,32 +548,18 @@ function FragmentRow({ j, open, onToggle, when, rows, loading }: { j: SmsJob; op
 
 function Balance({ setup, bal, refetch, refreshing }: { setup: SmsSetup; bal?: SmsBalance; refetch: () => void; refreshing: boolean }) {
   return (
-    <>
-      <Card className="p-4">
-        <div className="sms-row">
-          <div className="grow"><p className="sms-small">Sent this month</p>
-            <div className="sms-big">{bal ? `${bal.month_sms} SMS` : '…'}</div>
-            <p className="sms-small">{bal ? `${bal.month_credits} credits · about ₹${bal.month_rs.toFixed(2)} at about ₹${bal.rate_rs.toFixed(2)} each. Counted here; MSG91 shows the exact wallet.` : 'Reading…'}</p></div>
-          <a className="btn inline-flex items-center rounded-sm px-4 font-medium" data-variant="primary" data-size="md" href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>Add money in MSG91</a>
-        </div>
-      </Card>
-      <Card className="p-4">
-        <dl className="sms-sum">
-          <dt>SMS</dt><dd className={setup.sms_on ? 'sms-ok' : 'sms-bad'}>{setup.sms_on ? 'On' : 'Off'}</dd>
-          <dt>Who can receive</dt><dd>{setup.test_numbers.length ? `Test mode: ${setup.test_numbers.length} number${setup.test_numbers.length > 1 ? 's' : ''}` : 'Everyone'}</dd>
-        </dl>
-        <p className="sms-small" style={{ marginTop: 12 }}>To change the vendor, wording or test numbers: Message Channels.</p>
-      </Card>
-      <Card className="p-4">
-        <h2 className="text-xl font-semibold">How to add money</h2>
-        <ol className="sms-small" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.9 }}>
-          <li>Press <b>Add money in MSG91</b>. It opens MSG91 in a new tab.</li>
-          <li>Sign in with the school’s MSG91 account.</li>
-          <li>Open <b>Wallet</b> and press <b>Add Money</b>.</li>
-          <li>Pay by UPI, card or net banking. GST is added on top.</li>
-        </ol>
-        <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={refetch} pending={refreshing}>Refresh count</Button></div>
-      </Card>
-    </>
+    <Card className="p-4 sms-bal">
+      <div className="sms-bal-stats">
+        <div><span>SMS this month</span><b>{bal ? bal.month_sms : '…'}</b></div>
+        <div><span>Cost this month</span><b>{bal ? `₹${bal.month_rs.toFixed(2)}` : '…'}</b></div>
+        <div><span>SMS</span><b className={setup.sms_on ? 'sms-ok' : 'sms-bad'}>{setup.sms_on ? 'On' : 'Off'}</b></div>
+        <div><span>Who gets it</span><b>{setup.test_numbers.length ? `Test: ${setup.test_numbers.length} numbers` : 'Everyone'}</b></div>
+      </div>
+      <div className="sms-bal-act">
+        <a className="btn inline-flex items-center rounded-sm px-4 font-medium" data-variant="primary" data-size="md" href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>Add money in MSG91</a>
+        <Button variant="secondary" onClick={refetch} pending={refreshing}>Refresh</Button>
+      </div>
+      <p className="sms-bal-note">Cost is an estimate at about ₹{setup.rate_rs.toFixed(2)} per SMS. The exact wallet is in MSG91 → Wallet.</p>
+    </Card>
   )
 }

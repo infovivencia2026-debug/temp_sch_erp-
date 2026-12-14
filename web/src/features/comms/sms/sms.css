@@ -1,8 +1,11 @@
 /* SMS screen (features/comms/Sms.tsx). Tokens only. */
 .sms-steps { display: flex; gap: 6px; margin: 4px 0 16px; }
-.sms-steps > div { flex: 1; font-size: 13px; color: hsl(var(--muted-foreground)); border-top: 3px solid hsl(var(--border)); padding-top: 6px; }
-.sms-steps > div[data-on='true'] { color: hsl(var(--primary)); border-color: hsl(var(--primary)); font-weight: 600; }
-.sms-steps > div[data-done='true'] { color: hsl(var(--foreground)); border-color: hsl(var(--primary) / 0.45); }
+.sms-steps > button { appearance: none; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; font: inherit; cursor: pointer; min-height: 40px; }
+.sms-steps > button:disabled { cursor: default; opacity: .6; }
+.sms-steps > button:not(:disabled):hover { color: hsl(var(--primary)); }
+.sms-steps > button { flex: 1; font-size: 13px; color: hsl(var(--muted-foreground)); border-top: 3px solid hsl(var(--border)); padding-top: 6px; }
+.sms-steps > button[data-on='true'] { color: hsl(var(--primary)); border-color: hsl(var(--primary)); font-weight: 600; }
+.sms-steps > button[data-done='true'] { color: hsl(var(--foreground)); border-color: hsl(var(--primary) / 0.45); }
 .sms-grp { font-size: 12px; font-weight: 700; color: hsl(var(--muted-foreground)); text-transform: uppercase; letter-spacing: .04em; margin: 16px 0 8px; }
 .sms-pick { display: flex; gap: 12px; align-items: flex-start; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
 .sms-pick:hover { border-color: hsl(var(--primary) / 0.5); }
@@ -76,3 +79,14 @@
   .sms-wallet { text-align: right; }
 }
 .sms-wallet { display: inline-flex; gap: 10px; align-items: baseline; justify-content: flex-end; }
+
+/* keep Next clear of the floating assistant button at the bottom right */
+.sms-bar { padding-right: 84px; }
+
+.sms-bal-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.sms-bal-stats > div { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; }
+.sms-bal-stats span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.sms-bal-stats b { font-size: 22px; font-weight: 700; }
+.sms-bal-act { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.sms-bal-note { margin: 12px 0 0; padding: 0; font-size: 13px; color: hsl(var(--muted-foreground)); }
+@media (max-width: 639px) { .sms-bal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
