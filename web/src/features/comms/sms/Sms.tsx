@@ -29,7 +29,7 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 const toDMY = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('-') : '')
 const toISO = (dmy: string) => (dmy ? dmy.split('-').reverse().join('-') : '')
 const inr = (n: number) => n.toLocaleString('en-IN')
-const clsOf = (s: SmsStudent) => s.cls + (s.section ? '-' + s.section : '')
+const clsOf = (s: SmsStudent) => (s.cls.trim() + (s.section.trim() ? '-' + s.section.trim() : '')).replace(/\s+/g, ' ')
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
 type Who = 'school' | 'class' | 'section' | 'students' | 'staff' | 'numbers'
@@ -108,7 +108,7 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
   const pool = useMemo(() => mode === 'absent' ? setup.students.filter((s) => absent.has(s.id))
     : mode === 'fees' ? setup.students.filter((s) => dueMap.has(s.id)) : setup.students, [mode, setup.students, absent, dueMap])
   const classes = useMemo(() => [...new Set(pool.map((s) => s.cls))], [pool])
-  const sections = useMemo(() => [...new Set(pool.map(clsOf))], [pool])
+  const sections = useMemo(() => [...new Set(pool.map(clsOf))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [pool])
   const groups = useMemo(() => [...new Set(setup.staff.map((s) => s.group))], [setup.staff])
 
   const contactsOf = (s: SmsStudent) => {
