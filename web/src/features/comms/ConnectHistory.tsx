@@ -25,12 +25,17 @@ const dt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeri
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 type Tab = 'all' | 'sent' | 'scheduled'
 
+/* The notice's picture, like the original app's row thumbnail; the message icon when there is none or its link has expired. */
+function Thumb({ image }: { image: string | null }) {
+  const [broken, setBroken] = useState(false)
+  if (image && !broken) return <img src={image} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="size-11 shrink-0 rounded-md border object-cover" />
+  return <span className="grid size-11 shrink-0 place-items-center rounded-md bg-muted"><MessageSquareText className="size-5 text-muted-foreground" aria-hidden /></span>
+}
+
 function Row({ image, title, meta, right, onOpen, extra }: { image: string | null; title: string; meta: string[]; right: ReactNode; onOpen?: () => void; extra?: ReactNode }) {
   const inner = (
     <>
-      {image
-        ? <img src={image} alt="" loading="lazy" decoding="async" className="size-11 shrink-0 rounded-md border object-cover" />
-        : <span className="grid size-11 shrink-0 place-items-center rounded-md bg-muted"><MessageSquareText className="size-5 text-muted-foreground" aria-hidden /></span>}
+      <Thumb image={image} />
       <div className="min-w-0 flex-1">
         <div className="break-words font-medium">{title}</div>
         <div className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">{meta.filter(Boolean).map((m, i) => <span key={i} className="break-words">{m}</span>)}</div>
@@ -112,7 +117,7 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
                 {tab !== 'sent' && sched.map((x) => {
                   const st = scheduleState(x)
                   return (
-                    <Row key={`s${x.id}`} image={null} title={x.name}
+                    <Row key={`s${x.id}`} image={x.header_image_url} title={x.name}
                       meta={[x.template_code, x.audience_label, x.next_run_at && x.active ? `Next ${dt(x.next_run_at)}` : '', REPEAT_LABEL[x.repeat] ?? x.repeat, x.last_run_at ? `Last ${dt(x.last_run_at)}` : '']}
                       right={<>
                         <Badge tone={st.tone}>{st.label}</Badge>

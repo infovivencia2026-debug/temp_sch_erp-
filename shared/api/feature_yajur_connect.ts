@@ -111,7 +111,7 @@ export const CONNECT_MERGE_TOKENS = ['parent_name', 'student_name', 'class'] as 
 export type ConnectRelation = 'father' | 'mother' | 'both'
 /** Parents (school, classes, sections) or staff (staff = all, departments = chosen). relation applies to parents only. */
 export interface ConnectAudience { scope: 'school' | 'classes' | 'sections' | 'staff' | 'departments'; ids: string[]; relation: ConnectRelation }
-export interface ConnectAudienceOptions { classes: { id: string; name: string; sections: { id: string; name: string }[] }[]; departments: { id: string; name: string }[] }
+export interface ConnectAudienceOptions { classes: { id: string; name: string; sections: { id: string; name: string; /** Messages a notice to this section queues (opted-out and unreadable numbers left out). */ parents: number }[] }[]; departments: { id: string; name: string }[] }
 
 /** A parent (and one child) found by name, number or admission number. */
 export interface ConnectPerson {
@@ -195,6 +195,8 @@ export interface ConnectSchedule {
   active: boolean
   template_code: string
   audience_label: string
+  /** The picture the notice carries, if its template has a picture header. */
+  header_image_url: string | null
 }
 
 /** One WhatsApp message from message_log, for the Log tab. name: the parent or staff member whose number it is. */

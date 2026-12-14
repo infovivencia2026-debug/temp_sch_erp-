@@ -33,7 +33,8 @@ const dayLabel = (ymd: string) => {
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
 
 type Photo = { url: string; name: string }
-type Section = { id: string; label: string }
+type Section = { id: string; label: string; parents?: number }
+const parentCount = (k: number | undefined) => (k == null ? '' : `${k} ${k === 1 ? 'parent' : 'parents'}`)
 
 /** The template's non-merge fields, filled from what this screen knows: the day and the section. Anything else stays empty and blocks sending. */
 function workbookValues(t: ConnectSendTemplate, date: string, section: string): Record<string, string> {
@@ -82,7 +83,7 @@ export default function ConnectWorkbooks() {
     return hits.find((x) => x.has_image_header) ?? hits[0] ?? withPicture[0]
   }, [list, withPicture])
   const t = list.find((x) => x.code === code) ?? auto
-  const sections = useMemo<Section[]>(() => (audiences.data?.classes ?? []).flatMap((c) => c.sections.map((s) => ({ id: s.id, label: `${c.name} ${s.name}` }))), [audiences.data])
+  const sections = useMemo<Section[]>(() => (audiences.data?.classes ?? []).flatMap((c) => c.sections.map((s) => ({ id: s.id, label: `${c.name} ${s.name}`, parents: s.parents }))), [audiences.data])
   const todayYmd = today()
   const sentToday = useMemo(() => {
     const out: Record<string, ConnectCampaign[]> = {}
@@ -221,7 +222,7 @@ function SectionCard({ section, date, template: t, sent, photos, setPhotos, addP
     audience: { scope: 'sections', ids: [section.id], relation: 'both' },
   })
   const ready = !!t && photos.length > 0 && verified && !missing(t, values)
-  // Counted as soon as a template is chosen, so each card shows its parents before a photo is added.
+  // The audiences list gives each card its parent count at once; once a template is chosen the preview count takes over.
   const preview = useQuery({
     queryKey: ['connect', 'preview', 'workbook', section.id, date, t?.code ?? ''],
     queryFn: () => api.call('POST /comms/yajur-connect/send/preview', { body: body(undefined, 1) }),
@@ -262,7 +263,7 @@ function SectionCard({ section, date, template: t, sent, photos, setPhotos, addP
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="truncate text-[16px] font-semibold">{section.label}</div>
-            <div className="text-[12px] text-muted-foreground">{p ? `${p.count} ${p.count === 1 ? 'parent' : 'parents'}` : preview.isFetching ? 'Counting…' : ''}</div>
+            <div className="text-[12px] text-muted-foreground">{parentCount(p?.count ?? section.parents)}</div>
           </div>
           {sent.map((c) => <Badge key={c.id} tone="success">{`Sent ${timeLabel(c.created_at)} · ${c.recipient_count}`}</Badge>)}
         </div>

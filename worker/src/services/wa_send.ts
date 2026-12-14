@@ -145,6 +145,26 @@ export async function resolveAudience(db: D1Database, a: ConnectAudience): Promi
   return { list, opted_out: opted, no_phone: noPhone }
 }
 
+/** Per section, how many messages a notice to it queues: resolveAudience's count, for every section at once. */
+export async function parentCountsBySection(db: D1Database): Promise<Map<string, number>> {
+  const rows = await db.prepare(`SELECT en.section_id, g.phone, s.id AS student_id
+      FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id JOIN students s ON s.id = sg.student_id
+      JOIN enrollments en ON en.student_id = s.id
+      WHERE s.status = 'active' AND en.status = 'active' AND en.section_id IS NOT NULL`).all<{ section_id: string; phone: string | null; student_id: string }>()
+  const opts = await optOutSet(db)
+  const seen = new Set<string>()
+  const out = new Map<string, number>()
+  for (const r of rows.results) {
+    const phone = normalisePhone(r.phone ?? '')
+    if (!phone || opts.has(normaliseRecipient('+' + phone))) continue
+    const key = r.section_id + '|' + phone + '|' + r.student_id
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.set(r.section_id, (out.get(r.section_id) ?? 0) + 1)
+  }
+  return out
+}
+
 /** Active staff with their own phone from the staff records; one message per number. */
 async function resolveStaff(db: D1Database, a: ConnectAudience): Promise<{ list: Recipient[]; opted_out: number; no_phone: number }> {
   const dept = a.scope === 'departments' ? `AND e.department_id IN (${a.ids.map(() => '?').join(',')})` : ''
@@ -290,6 +310,7 @@ export function viewSchedule(r: ScheduleRow, label: string): ConnectSchedule {
   return {
     id: r.id, name: r.name, repeat: r.repeat, first_run_at: r.first_run_at, next_run_at: r.next_run_at, last_run_at: r.last_run_at,
     last_campaign_id: r.last_campaign_id, last_error: r.last_error, active: r.active === 1, template_code: String(p.template_code ?? ''), audience_label: label,
+    header_image_url: typeof p.header_image_url === 'string' && p.header_image_url ? p.header_image_url : null,
   }
 }
 

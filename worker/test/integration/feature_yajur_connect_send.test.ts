@@ -66,6 +66,18 @@ describe('communication.yajur_connect sending', () => {
     expect(p.body.sample).toBe('Dear Pavan Parent, about Chirag Test of Class 5 A: Sports day for Chirag Test is on Friday.')
     const mothers = await api('admin', 'POST', '/comms/yajur-connect/send/preview', body({ audience: { scope: 'sections', ids: [IDS.section], relation: 'mother' } }))
     expect(mothers.body.count).toBe(0)
+    // Daily workbooks shows each section's parents before a template is chosen: the same count the preview gives.
+    const a = await api('admin', 'GET', '/comms/yajur-connect/send/audiences')
+    const sec = a.body.classes.flatMap((c: { sections: { id: string; parents: number }[] }) => c.sections).find((s: { id: string }) => s.id === IDS.section)
+    expect(sec.parents).toBe(p.body.count)
+  })
+
+  it('insights counts chats and prices delivered messages; refuses a bad period', async () => {
+    const r = await api('admin', 'GET', '/comms/yajur-connect/insights?days=30')
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ conversations: expect.any(Number), parent_started: expect.any(Number), price_paise: expect.any(Number) })
+    expect(r.body.estimated_cost_paise).toBe(r.body.delivered * r.body.price_paise)
+    expect((await api('admin', 'GET', '/comms/yajur-connect/insights?days=5')).status).toBe(400)
   })
 
   let campaignId = ''
@@ -110,6 +122,7 @@ describe('communication.yajur_connect sending', () => {
     const made = await db().prepare(`SELECT count(*) AS n FROM wa_campaigns WHERE schedule_id = ?`).bind(s.body.id).first<{ n: number }>()
     expect(made!.n).toBe(1)
     const list = await api('admin', 'GET', '/comms/yajur-connect/schedules')
+    expect(list.body.items[0]).toHaveProperty('header_image_url')
     expect(list.body.items.find((x: { id: string }) => x.id === s.body.id)).toMatchObject({ active: false, next_run_at: null })
     expect((await api('admin', 'PUT', `/comms/yajur-connect/schedules/${s.body.id}`, { active: true })).status).toBe(400)
 

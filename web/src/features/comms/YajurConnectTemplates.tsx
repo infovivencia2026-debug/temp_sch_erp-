@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Lightbulb, Plus, RefreshCw } from 'lucide-react'
 import { api } from '@/lib/api'
 import {
   Badge, Button, Card, ConfirmButton, Dialog, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea, SEG_BAR, segClass,
@@ -67,6 +67,8 @@ export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
   const [status, setStatus] = useState<'all' | 'APPROVED' | 'PENDING'>('all')
   const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<TplItem | 'new' | null>(null)
+  const [seed, setSeed] = useState<Suggestion | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
   const [viewing, setViewing] = useState<TplItem | null>(null)
   const del = useMutation({
     mutationFn: (t: TplItem) => api.del(`/api/v1/comms/yajur-connect/templates/${encodeURIComponent(t.name)}${t.id ? `?id=${t.id}` : ''}`),
@@ -88,8 +90,9 @@ export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
   return (
     <div className="space-y-4">
       <TitleActions className="flex flex-wrap justify-end gap-2">
+        {d.can_write && <Button variant="secondary" onClick={() => setSuggesting(true)}><Lightbulb className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Template Suggestions</Button>}
         <Button variant="secondary" pending={list.isFetching} onClick={() => void list.refetch()}><RefreshCw className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Sync from Meta</Button>
-        {d.can_write && <Button onClick={() => setEditing('new')}><Plus className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New Template</Button>}
+        {d.can_write && <Button onClick={() => { setSeed(null); setEditing('new') }}><Plus className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New Template</Button>}
       </TitleActions>
       {!d.live && <FormNotice error={d.reason || 'The live status from WhatsApp could not be read; the school’s saved templates are shown.'} />}
       <div className="flex flex-wrap items-center gap-2">
@@ -171,23 +174,24 @@ export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
           </div>
         </Dialog>
       )}
-      {editing && <TemplateForm editing={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {suggesting && <Suggestions have={new Set(d.items.map((t) => t.name))} onClose={() => setSuggesting(false)} onPick={(s) => { setSeed(s); setEditing('new') }} />}
+      {editing && <TemplateForm editing={editing === 'new' ? null : editing} seed={editing === 'new' ? seed : null} onClose={() => setEditing(null)} />}
     </div>
   )
 }
 
 interface FieldRow { name: string; sample: string }
 
-function TemplateForm({ editing, onClose }: { editing: TplItem | null; onClose: () => void }) {
+function TemplateForm({ editing, seed, onClose }: { editing: TplItem | null; seed: Suggestion | null; onClose: () => void }) {
   const qc = useQueryClient()
-  const [name, setName] = useState(editing?.name ?? '')
-  const [category, setCategory] = useState(editing?.category || 'UTILITY')
+  const [name, setName] = useState(editing?.name ?? seed?.name ?? '')
+  const [category, setCategory] = useState(editing?.category || seed?.category || 'UTILITY')
   const [language, setLanguage] = useState(editing?.language || 'en')
   const [headerType, setHeaderType] = useState<'none' | 'text' | 'image'>(editing?.header ? (editing.header.format === 'IMAGE' ? 'image' : 'text') : 'none')
   const [headerText, setHeaderText] = useState(editing?.header?.text ?? '')
   const [picture, setPicture] = useState<UploadedFile | null>(null)
-  const [body, setBody] = useState(editing?.body ?? '')
-  const [rows, setRows] = useState<FieldRow[]>(editing?.fields.map((f) => ({ name: f.label, sample: f.sample })) ?? [])
+  const [body, setBody] = useState(editing?.body ?? seed?.body ?? '')
+  const [rows, setRows] = useState<FieldRow[]>(editing?.fields.map((f) => ({ name: f.label, sample: f.sample })) ?? seed?.fields.map((name) => ({ name, sample: '' })) ?? [])
   const [footer, setFooter] = useState(editing?.footer ?? '')
   const [buttons, setButtons] = useState<TplButton[]>(editing?.buttons ?? [])
   const nums = [...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1]))
@@ -302,6 +306,62 @@ function TemplateForm({ editing, onClose }: { editing: TplItem | null; onClose: 
             <ul className="list-disc space-y-1 pl-4">{RULES.map((r) => <li key={r}>{r}</li>)}</ul>
           </div>
         </aside>
+      </div>
+    </Dialog>
+  )
+}
+
+/* Template Suggestions, as in the original app: ready-made school wordings.
+   Choosing one opens New template filled in; nothing reaches WhatsApp until
+   Send for approval is pressed there. */
+interface Suggestion { name: string; title: string; category: 'UTILITY' | 'MARKETING'; body: string; fields: string[] }
+const SUGGESTIONS: Suggestion[] = [
+  { name: 'fee_due_reminder', title: 'Fee due reminder', category: 'UTILITY', fields: ['Parent name', 'Fee name', 'Student name', 'Due date'],
+    body: 'Dear {{1}}, this is a reminder that the {{2}} for {{3}} is due on {{4}}. Please pay before the due date. Ignore this message if already paid.' },
+  { name: 'fee_payment_received', title: 'Fee payment received', category: 'UTILITY', fields: ['Parent name', 'Amount', 'Student name', 'Receipt number'],
+    body: 'Dear {{1}}, we have received your payment of Rs {{2}} towards the fees of {{3}}. Receipt number: {{4}}. Thank you.' },
+  { name: 'absent_today', title: 'Absent today', category: 'UTILITY', fields: ['Parent name', 'Student name', 'Date'],
+    body: 'Dear {{1}}, {{2}} was marked absent on {{3}}. If this is unexpected, please contact the school office.' },
+  { name: 'exam_schedule', title: 'Exam schedule', category: 'UTILITY', fields: ['Parent name', 'Exam name', 'Student name', 'Start date'],
+    body: 'Dear {{1}}, the {{2}} for {{3}} begins on {{4}}. The timetable is in the parent app. Please make sure your child is prepared.' },
+  { name: 'results_published', title: 'Results published', category: 'UTILITY', fields: ['Parent name', 'Exam name', 'Student name'],
+    body: 'Dear {{1}}, the results of {{2}} for {{3}} are now published. Please open the parent app to see the report card.' },
+  { name: 'ptm_invitation', title: 'Parent-teacher meeting', category: 'UTILITY', fields: ['Parent name', 'Class', 'Date', 'Time'],
+    body: 'Dear {{1}}, a parent-teacher meeting for {{2}} is on {{3}} at {{4}}. Please attend to discuss your child\'s progress.' },
+  { name: 'holiday_notice', title: 'Holiday notice', category: 'UTILITY', fields: ['Parent name', 'Date', 'Reason', 'Reopening date'],
+    body: 'Dear {{1}}, the school will remain closed on {{2}} for {{3}}. Classes resume on {{4}}.' },
+  { name: 'transport_delay', title: 'School bus delay', category: 'UTILITY', fields: ['Parent name', 'Route', 'Minutes'],
+    body: 'Dear {{1}}, the school bus on route {{2}} is running about {{3}} minutes late today. We regret the inconvenience.' },
+  { name: 'school_notice_image', title: 'Notice with a picture', category: 'UTILITY', fields: ['Parent name', 'Subject'],
+    body: 'Dear {{1}}, please see the attached notice about {{2}}. Contact the school office for any questions.' },
+  { name: 'event_invitation', title: 'Event invitation', category: 'MARKETING', fields: ['Parent name', 'Event name', 'Date', 'Venue'],
+    body: 'Dear {{1}}, you are invited to {{2}} on {{3}} at {{4}}. We look forward to seeing you.' },
+  { name: 'admissions_open', title: 'Admissions open', category: 'MARKETING', fields: ['Parent name', 'Academic year', 'Last date'],
+    body: 'Dear {{1}}, admissions for the academic year {{2}} are open. Apply before {{3}}. Contact the school office for details.' },
+]
+
+function Suggestions({ have, onPick, onClose }: { have: Set<string>; onPick: (s: Suggestion) => void; onClose: () => void }) {
+  return (
+    <Dialog open onClose={onClose} size="xl" title="Template Suggestions"
+      description="Ready-made wordings for common school messages. Choose one to open it in New template, change it as you like, then send it for approval.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SUGGESTIONS.map((s) => {
+          const exists = have.has(s.name)
+          return (
+            <Card key={s.name} className="flex min-w-0 flex-col gap-2 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em]', s.category === 'MARKETING' ? 'bg-warning/15 text-warning' : 'bg-info/15 text-info')}>{s.category}</span>
+                {exists && <Badge tone="neutral">Already on your account</Badge>}
+              </div>
+              <div className="min-w-0">
+                <div className="break-words text-[16px] font-semibold">{s.title}</div>
+                <div className="break-words text-[12px] text-muted-foreground">{s.name} · {s.fields.length} variables</div>
+              </div>
+              <div className="rounded-md bg-muted/50 px-3 py-2 text-muted-foreground"><Body t={{ body: s.body, fields: s.fields.map((label, i) => ({ key: String(i), label, sample: '' })) }} /></div>
+              <div className="mt-auto pt-1"><Button size="sm" variant="secondary" className="w-full" onClick={() => onPick(exists ? { ...s, name: '' } : s)}>Use this wording</Button></div>
+            </Card>
+          )
+        })}
       </div>
     </Dialog>
   )

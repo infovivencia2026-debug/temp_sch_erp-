@@ -33,10 +33,13 @@ interface ConnectInsightsData {
   top_templates: { code: string; name: string; sent: number; read: number; read_pct: number }[]
   failures: { reason: string; n: number }[]
   conversations: number
+  parent_started?: number
+  price_paise?: number
   estimated_cost_paise: number
 }
 
 const n = (v: number) => v.toLocaleString('en-IN')
+const rupees = (paise: number) => (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
 function replyTime(m: number | null): string {
   if (m === null) return '-'
@@ -166,12 +169,12 @@ function Body({ d }: { d: ConnectInsightsData }) {
         </Card>
 
         <Card className="min-w-0">
-          <Head title="Conversations & cost" note="WhatsApp charges once per number per 24 hours a message is sent (about Rs 0.35 for a school notice)." />
+          <Head title="Conversations & cost" note={d.price_paise ? `Meta charges for each template message delivered (₹${rupees(d.price_paise)} a message).` : 'Parent chats with a message either way in this period.'} />
           <div className="grid grid-cols-2 gap-3 p-[var(--card-pad)]">
-            <div className="rounded-2xl bg-muted/50 px-4 py-3"><div className="text-2xl font-bold tabular-nums">{n(d.conversations)}</div><div className="text-sm text-muted-foreground">Conversations</div></div>
-            <div className="rounded-2xl bg-muted/50 px-4 py-3"><div className="text-2xl font-bold tabular-nums">{`Rs ${(d.estimated_cost_paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}</div><div className="text-sm text-muted-foreground">Estimated spend</div></div>
+            <div className="min-w-0 rounded-2xl bg-muted/50 px-4 py-3"><div className="text-2xl font-bold tabular-nums">{n(d.conversations)}</div><div className="text-sm text-muted-foreground">Conversations</div><div className="text-[12px] text-muted-foreground">{d.parent_started != null && `${n(d.parent_started)} with a parent message`}</div></div>
+            {!!d.price_paise && <div className="min-w-0 rounded-2xl bg-muted/50 px-4 py-3"><div className="text-2xl font-bold tabular-nums">{`₹${rupees(d.estimated_cost_paise)}`}</div><div className="text-sm text-muted-foreground">Estimated spend</div><div className="text-[12px] text-muted-foreground">{`${n(d.delivered)} delivered`}</div></div>}
           </div>
-          <p className="px-[var(--card-pad)] pb-[var(--card-pad)] text-[12.5px] text-muted-foreground">An estimate from what was sent; the bill from Meta is the exact figure.</p>
+          <p className="px-[var(--card-pad)] pb-[var(--card-pad)] text-[12.5px] text-muted-foreground">From the messages and chats on record; the bill from Meta is the exact figure.</p>
         </Card>
 
         <Card className="min-w-0">

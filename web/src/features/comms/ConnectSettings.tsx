@@ -7,9 +7,11 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Bot, ChevronDown, Clock, MessageCircle, PlugZap, RefreshCw, ShieldCheck, Store, UserCircle, type LucideIcon } from 'lucide-react'
+import { Bot, ChevronDown, Clock, MessageCircle, PlugZap, RefreshCw, ShieldCheck, SlidersHorizontal, Store, UserCircle, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
-import { Badge, Button, Card, ErrorState, Loading } from '@/components/ui'
+import { Badge, Button, Card, ErrorState, Loading, Select, Switch, SEG_BAR, segClass } from '@/components/ui'
+import { THEMES, useTheme, type Theme } from '@/lib/theme'
+import { TEXT_SIZES, useAppearance, type TextSize } from '@/lib/appearance'
 import { useSession } from '@/lib/session'
 import { useFeatureHref } from '@/features/bento/bento-kit'
 import { PersonAvatar } from '@/components/ChatScreen'
@@ -34,6 +36,48 @@ function Section({ icon: Icon, title, children, open = false }: { icon: LucideIc
         <div className="min-w-0 space-y-2 px-4 pb-4 text-[14px] sm:ps-16">{children}</div>
       </details>
     </Card>
+  )
+}
+
+/* The original app's Appearance & Preferences, wired to the ERP's own settings:
+   theme (saved to the account), text size and haptics (this device). Nothing
+   else from that section has a meaning here, so it is left out. */
+const THEME_LABEL: Record<Theme, string> = { system: 'Match device', light: 'Light', dark: 'Dark' }
+const TEXT_LABEL: Record<TextSize, string> = { small: 'Small', default: 'Default', large: 'Large', larger: 'Larger' }
+
+function PrefRow({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t py-3 first:border-t-0 first:pt-0">
+      <div className="min-w-0 flex-1 basis-56">
+        <div className="font-medium">{label}</div>
+        <div className="text-[13px] text-muted-foreground">{hint}</div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Appearance() {
+  const { theme, setTheme } = useTheme()
+  const { appearance, set } = useAppearance()
+  return (
+    <div>
+      <PrefRow label="Theme" hint="Saved to your account, so it follows you to other devices.">
+        <div className={SEG_BAR} role="tablist" aria-label="Theme">
+          {THEMES.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={theme === k} className={segClass(theme === k)} onClick={() => setTheme(k)}>{THEME_LABEL[k]}</button>
+          ))}
+        </div>
+      </PrefRow>
+      <PrefRow label="Text size" hint="On this device, for every screen.">
+        <div className="w-full sm:w-44">
+          <Select value={appearance.text} onChange={(v) => set('text', v as TextSize)} options={TEXT_SIZES.map((k) => ({ value: k, label: TEXT_LABEL[k] }))} />
+        </div>
+      </PrefRow>
+      <PrefRow label="Vibrate on tap" hint="A light tick when you press a button on a phone. On this device.">
+        <Switch on={appearance.haptics !== 'off'} onChange={(v) => set('haptics', v ? 'on' : 'off')} label="Vibrate on tap" />
+      </PrefRow>
+    </div>
   )
 }
 
@@ -67,6 +111,10 @@ export default function ConnectSettings({ goRules }: { goRules: () => void }) {
           </div>
           {!user?.day_code && <Button size="sm" onClick={() => navigate('/account')}>Change password</Button>}
         </div>
+      </Section>
+
+      <Section icon={SlidersHorizontal} title="Appearance & Preferences">
+        <Appearance />
       </Section>
 
       <Section icon={MessageCircle} title="WhatsApp Numbers">

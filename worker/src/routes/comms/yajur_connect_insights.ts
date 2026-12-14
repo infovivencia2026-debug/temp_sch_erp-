@@ -4,13 +4,12 @@
 import type { Router } from '../../router'
 import { ok, badRequest } from '../../http'
 import { recipientStatus } from '../../services/wa_send'
+import { pricesOf } from '../../services/delivery'
 
 /* The original app's periods (owner, 2026-11-23, "insights like Connect"):
    last 7 or 30 days, 90 days, this year (since 1 January), and everything kept. */
 const DAYS = [7, 30, 90] as const
 type Period = 7 | 30 | 90 | 'year' | 'all'
-/* Meta bills per 24-hour conversation; a school's utility message is about this much (₹, paise). */
-const UTILITY_PAISE_PER_CONVERSATION = 35
 
 export function registerYajurConnectInsights(r: Router, perm: string): void {
   r.get('/comms/yajur-connect/insights', perm, async (c) => {
@@ -53,16 +52,17 @@ export function registerYajurConnectInsights(r: Router, perm: string): void {
           FROM message_log m WHERE m.channel = 'whatsapp' AND m.queued_at >= datetime('now', ?) AND m.status IN ('failed', 'suppressed', 'blocked')
           GROUP BY reason ORDER BY n DESC LIMIT 6`).bind(since)
         .all<{ reason: string; n: number }>(),
-      // Conversations Meta bills for: one per number per 24 hours with something sent.
-      c.db.prepare(`SELECT count(*) AS n FROM (SELECT m.recipient, date(m.queued_at) AS d FROM message_log m
-          WHERE m.channel = 'whatsapp' AND m.queued_at >= datetime('now', ?) AND m.status IN ('sent', 'delivered', 'read') GROUP BY m.recipient, d)`).bind(since)
-        .first<{ n: number }>(),
+      // Parent chats with any message either way in the period, and those the parent wrote in.
+      c.db.prepare(`SELECT count(DISTINCT conversation_id) AS n, count(DISTINCT CASE WHEN direction = 'in' THEN conversation_id END) AS parent
+          FROM wa_messages WHERE at >= datetime('now', ?)`).bind(since)
+        .first<{ n: number; parent: number }>(),
     ])
 
     const by = { sent: 0, delivered: 0, read: 0, failed: 0, blocked: 0, queued: 0 }
     for (const x of statuses.results) by[recipientStatus(x.status)] += Number(x.n)
     // One status per message: a read message was also sent and delivered.
     const sent = by.sent + by.delivered + by.read, delivered = by.delivered + by.read, read = by.read
+    const rate = pricesOf(c.env).whatsapp ?? 0
     const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
 
     const inbound_slots = new Array<number>(48).fill(0)
@@ -79,7 +79,10 @@ export function registerYajurConnectInsights(r: Router, perm: string): void {
       top_templates: topTemplates.results.map((x) => ({ code: x.code, name: x.code.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase()), sent: Number(x.sent), read: Number(x.read), read_pct: pct(Number(x.read), Number(x.sent)) })),
       failures: failures.results.map((x) => ({ reason: x.reason, n: Number(x.n) })),
       conversations: Number(conversations?.n ?? 0),
-      estimated_cost_paise: Number(conversations?.n ?? 0) * UTILITY_PAISE_PER_CONVERSATION,
+      parent_started: Number(conversations?.parent ?? 0),
+      // Meta charges for each template message delivered; the rate is the one Send's cost preview uses (MESSAGE_PRICES_PAISE).
+      price_paise: rate,
+      estimated_cost_paise: delivered * rate,
     })
   })
 }

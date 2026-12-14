@@ -9,7 +9,7 @@ import { normalisePhone, normaliseRecipient } from '../admin/msg_guard'
 import { MessagingError, queueMessage, scopeOf } from '../../services/messaging'
 import { conversationFor, recordOutbound } from '../../services/wa_connect'
 import {
-  CAMPAIGN_SELECT, CAMPAIGN_SOURCE, audienceLabel, campaignCounts, cleanBroadcast, cleanImage, cleanRepeat, cleanValues, fillValues, previewBroadcast,
+  CAMPAIGN_SELECT, CAMPAIGN_SOURCE, audienceLabel, campaignCounts, cleanBroadcast, cleanImage, cleanRepeat, cleanValues, fillValues, parentCountsBySection, previewBroadcast,
   recipientStatus, runBroadcast, sendTemplates, templateOr400, viewCampaign, viewSchedule, type CampaignRow, type ScheduleRow,
 } from '../../services/wa_send'
 import { registerWaHeaderImage } from './wa_header_image'
@@ -44,7 +44,8 @@ export function registerYajurConnectSend(r: Router): void {
     const secs = await c.db.prepare(`SELECT se.id, se.name, se.class_id FROM sections se JOIN academic_years ay ON ay.id = se.academic_year_id
         WHERE ay.is_current = 1 ORDER BY se.name`).all<{ id: string; name: string; class_id: string }>()
     const depts = await c.db.prepare(`SELECT id, name FROM departments ORDER BY name`).all<{ id: string; name: string }>()
-    return { classes: cls.results.map((k) => ({ id: k.id, name: k.name, sections: secs.results.filter((s) => s.class_id === k.id).map((s) => ({ id: s.id, name: s.name })) })),
+    const parents = await parentCountsBySection(c.db)
+    return { classes: cls.results.map((k) => ({ id: k.id, name: k.name, sections: secs.results.filter((s) => s.class_id === k.id).map((s) => ({ id: s.id, name: s.name, parents: parents.get(s.id) ?? 0 })) })),
       departments: depts.results }
   })
 
