@@ -312,7 +312,10 @@ export function registerYajurConnect(r: Router): void {
       const f = await fetch(link, { signal: AbortSignal.timeout(20_000) }).catch(() => null)
       if (!f?.ok || !f.body) throw new HttpError(502, 'could not fetch the file')
       const type = f.headers.get('content-type') || m.media_mime || 'application/octet-stream'
-      return new Response(f.body, { headers: { 'content-type': type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } })
+      const bytes = await f.arrayBuffer()
+      // Keep a copy, so it still opens if the old Connect server goes away.
+      try { await keepFile(c.env, c.db, c.id.institution!.id, mid, bytes, type) } catch (e) { console.warn('connect: link not kept', mid, e) }
+      return new Response(bytes, { headers: { 'content-type': type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } })
     }
     const head = { 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }
     // Our own saved copy (services/wa_media.ts).
