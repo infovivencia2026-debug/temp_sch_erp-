@@ -21,6 +21,7 @@ export interface ConnectOverviewData {
   students: number
   notices: number
   delivery: { sent: number; delivered: number; read: number; failed: number; pending: number }
+  reply_count?: number
   replies: { id: string; name: string; student_name: string | null; preview: string; at: string; unread: number }[]
   campaigns: { id: string; name: string; audience_label: string; recipient_count: number; created_at: string; counts: Partial<Record<ConnectRecipientStatus, number>> }[]
   connection: 'ready' | 'incomplete' | 'off' | 'not_set_up'
@@ -155,7 +156,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
       </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <Panel icon={MessageSquare} tint="bg-success/15 text-success" title="Recent replies" action="Inbox" onClick={() => go('chats')}>
+        <Panel icon={MessageSquare} tint="bg-success/15 text-success" title="Recent Replies" action="Inbox" onClick={() => go('chats')}>
           {d.replies.length === 0
             ? <p className="px-[var(--card-pad)] pb-[var(--card-pad)] text-sm text-muted-foreground">No replies from parents yet.</p>
             : <ul className="divide-y px-2 pb-2">
@@ -178,7 +179,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
               </ul>}
         </Panel>
 
-        <Panel icon={CheckCheck} tint="bg-success/15 text-success" title="Message delivery" action="Logs" onClick={() => go('log')}>
+        <Panel icon={CheckCheck} tint="bg-success/15 text-success" title="Message Delivery" action="Logs" onClick={() => go('log')}>
           <div className="flex flex-wrap items-center gap-4 px-[var(--card-pad)] pb-2 pt-1">
             <div className="relative mx-auto grid place-items-center sm:mx-0">
               <Donut total={total} parts={[
@@ -199,7 +200,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
             <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-info" />Read</span>
             <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-destructive" />Failed</span>
             <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-muted-foreground/45" />Pending</span>
-            <span className="ml-auto">{n(dl.pending)} waiting to send</span>
+            <span className="ml-auto">{n(dl.pending)} waiting to send{d.reply_count != null && ` · ${n(d.reply_count)} ${d.reply_count === 1 ? 'reply' : 'replies'}`}</span>
           </div>
         </Panel>
 

@@ -8,6 +8,7 @@ import { useFeatureHref } from '@/features/bento/bento-kit'
 import AdmitStudent from '@/features/setup/AdmitStudent'
 import ImportStudents from '@/features/setup/ImportStudents'
 import { ExportRows, SearchBox, type Column } from '@/components/rows'
+import { TitleActions } from './connect-title'
 
 /* Students & parents, one row per student with Father and Mother side by
    side, as the original Connect app (owner, 2026-12-12). Import CSV and Add
@@ -122,11 +123,11 @@ export default function ConnectPeople({ onMessage }: { onMessage: (guardianId: s
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap justify-end gap-2">
+      <TitleActions className="flex flex-wrap justify-end gap-2">
         <ExportRows rows={chosen} columns={EXPORT} name="students-and-parents" />
         <Button variant="secondary" onClick={() => setDialog('import')}><Upload className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Import CSV</Button>
         <Button onClick={() => setDialog('add')}><UserPlus className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Add student</Button>
-      </div>
+      </TitleActions>
       <Card>
         <div className="flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchBox value={q} onChange={setQ} placeholder="Search student or parent name / number" className="w-full sm:min-w-[240px] sm:flex-1" />

@@ -7,6 +7,7 @@ import {
 } from '@/components/ui'
 import FilePicker, { type UploadedFile } from '@/components/FilePicker'
 import { cn } from '@/lib/utils'
+import { TitleActions } from './connect-title'
 
 /* Yajur Connect → Templates (worker/src/routes/comms/yajur_connect_templates.ts):
    every WhatsApp template on the school's own account, with Meta's status,
@@ -86,10 +87,10 @@ export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap justify-end gap-2">
+      <TitleActions className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" pending={list.isFetching} onClick={() => void list.refetch()}><RefreshCw className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />Sync from Meta</Button>
         {d.can_write && <Button onClick={() => setEditing('new')}><Plus className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New Template</Button>}
-      </div>
+      </TitleActions>
       {!d.live && <FormNotice error={d.reason || 'The live status from WhatsApp could not be read; the school’s saved templates are shown.'} />}
       <div className="flex flex-wrap items-center gap-2">
         <div className="me-auto flex items-center gap-2">

@@ -9,6 +9,7 @@ import { plainReason } from './connect-errors'
 import { ExportRows, SearchBox, type Column } from '@/components/rows'
 import { formatDateTime } from '@/lib/utils'
 import { STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
+import { TitleActions } from './connect-title'
 
 /* Delivery log, laid out like the original Connect app (owner, 2026-12-12):
    dates, status, Today, Refresh and count chips on one bar, the search under
@@ -77,10 +78,10 @@ export function LogTab() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <TitleActions className="flex flex-wrap items-center justify-end gap-3">
         <span className="text-[13px] text-muted-foreground">{d ? `${d.total} ${d.total === 1 ? 'entry' : 'entries'}` : ''}</span>
         {d && <ExportRows rows={d.items} columns={EXPORT} name="delivery-log" label="Export" />}
-      </div>
+      </TitleActions>
       <Card>
         <div className="space-y-3 p-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -109,11 +110,9 @@ export function LogTab() {
       </Card>
       {badDates ? (
         <Card><EmptyState title="The From date is after the To date." body="Change one of the dates." /></Card>
-      ) : log.isLoading ? <Loading /> : log.error ? <ErrorState error={log.error} /> : !d || d.items.length === 0 ? (
-        <Card><EmptyState title="No messages match." body="Every WhatsApp message the school queues shows here, with its status." /></Card>
-      ) : (
+      ) : log.isLoading ? <Loading /> : log.error || !d ? <ErrorState error={log.error} /> : (
         <>
-          <Table head={['Recipient', 'Template', 'Sent time', 'Status', 'Events']} unpaged noExport>
+          <Table head={['Recipient', 'Template', 'Sent time', 'Status', 'Events']} unpaged noExport empty={d.items.length === 0} emptyLabel="No messages match. Every WhatsApp message the school queues shows here, with its status.">
             {d.items.map((m) => (
               <tr key={m.id} className="align-top">
                 <Td label="Recipient" className="min-w-[220px]">

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -12,6 +12,7 @@ import {
 import { SendTab } from './YajurConnectSend'
 import { CONNECT_MENU, type ConnectTabKey } from './connect-menu'
 import ConnectOverview, { useConnectOverview } from './ConnectOverview'
+import { TitleSlot } from './connect-title'
 import ConnectSettings, { CONNECTION } from './ConnectSettings'
 import ConnectHistory from './ConnectHistory'
 import ConnectPeople from './ConnectPeople'
@@ -146,6 +147,19 @@ export default function YajurConnect() {
   const tabs = canWrite ? TABS : TABS.filter((t) => t.reader)
   const asked: Tab | null = tabParam === 'campaigns' || tabParam === 'scheduled' ? 'history' : tabParam
   const tab: Tab = asked && tabs.some((t) => t.key === asked) ? asked : openId ? 'chats' : 'overview'
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null)
+  /* On a wide screen the inbox opens its newest chat, as the original app
+     does; once per visit, so closing a chat leaves it closed. Not on phones,
+     where a chat covers the list. */
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (tab !== 'chats') { autoOpened.current = false; return }
+    if (openId || autoOpened.current || !items.length || !window.matchMedia('(min-width: 1024px)').matches) return
+    autoOpened.current = true
+    const next = new URLSearchParams(params)
+    next.set('c', items[0].id); next.delete('tab')
+    setParams(next, { replace: true })
+  }, [tab, openId, items, params, setParams])
   const goTab = (t: Tab, extra?: Record<string, string>) => {
     const next = new URLSearchParams(params)
     next.delete('c'); next.set('tab', t)
@@ -193,7 +207,7 @@ export default function YajurConnect() {
       })}
       {conn && (
         <div className="mt-auto rounded-2xl border bg-muted/40 p-3.5 text-[13px]">
-          <div className="font-semibold">WhatsApp · {conn.label}</div>
+          <div className="font-semibold">WhatsApp · {overview.data?.connection === 'ready' ? 'Configured' : conn.label}</div>
           <p className="mt-1 text-muted-foreground">{conn.detail}</p>
           <button type="button" onClick={() => fromDrawer(() => goTab('settings'))} className="mt-2 inline-flex min-h-9 items-center gap-1 font-semibold text-primary hover:underline">
             Open connection settings<ArrowRight className="size-3.5" aria-hidden />
@@ -238,12 +252,15 @@ export default function YajurConnect() {
             <main className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
                 {tab !== 'overview' && (
-                  <div className="mb-4 min-w-0">
-                    <h1 className="text-[clamp(20px,2.4vw,26px)] font-extrabold tracking-[-0.01em]">{label}</h1>
-                    {tabs.find((t) => t.key === tab)?.subtitle && <p className="text-[13px] text-muted-foreground">{tabs.find((t) => t.key === tab)?.subtitle}</p>}
+                  <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                    <div className="min-w-0">
+                      <h1 className="text-[clamp(20px,2.4vw,26px)] font-extrabold tracking-[-0.01em]">{label}</h1>
+                      {tabs.find((t) => t.key === tab)?.subtitle && <p className="text-[13px] text-muted-foreground">{tabs.find((t) => t.key === tab)?.subtitle}</p>}
+                    </div>
+                    <div ref={setTitleSlot} className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden max-sm:w-full" />
                   </div>
                 )}
-                {content}
+                <TitleSlot.Provider value={tab !== 'overview' ? titleSlot : null}>{content}</TitleSlot.Provider>
               </div>
             </main>
           )}
@@ -284,7 +301,7 @@ export default function YajurConnect() {
         className="flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:h-full lg:[&>div.card]:!static lg:[&>div.card]:!h-auto lg:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] lg:gap-0 lg:overflow-hidden lg:rounded-[20px] lg:border lg:bg-card lg:[&>*]:rounded-none lg:[&>*]:border-0 lg:[&>*]:shadow-none lg:[&>*+*]:border-l xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_280px]">
         <section className={cn('card flex min-h-0 flex-1 flex-col overflow-hidden', openId && 'max-lg:hidden')}>
           <div className="space-y-2.5 px-4 pb-2 pt-4">
-            <h2 className="sr-only">Parent inbox</h2>
+            <h1 className="text-[clamp(18px,2vw,22px)] font-extrabold tracking-[-0.01em]">Parent inbox</h1>
             <div className="flex flex-wrap gap-1" role="tablist">
               {VIEWS.map((v) => (
                 <button key={v.key} type="button" role="tab" aria-selected={view === v.key}

@@ -9,6 +9,7 @@ import {
 import { formatDateTime } from '@/lib/utils'
 import { SearchBox } from '@/components/rows'
 import { STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
+import { TitleActions } from './connect-title'
 
 /* Notice history, as the original Connect app lays it out (owner, 2026-12-12):
    All / Sent / Scheduled, a search, New, "N campaigns" and one row card per
@@ -97,7 +98,7 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
           <SearchBox value={q} onChange={setQ} placeholder="Search name, description or template" className="min-w-0 flex-1 sm:w-80" />
-          {onNew && <Button onClick={onNew}><Send className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New</Button>}
+          {onNew && <TitleActions><Button onClick={onNew}><Send className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New</Button></TitleActions>}
         </div>
       </div>
       {loading ? <Loading /> : err ? <ErrorState error={err} /> : (
