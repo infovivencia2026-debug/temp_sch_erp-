@@ -839,8 +839,13 @@ function Reader({ m, canSend, labels, onBack, onReply, onForward, onBulk, onPatc
 /* Addresses typed or picked from people this mailbox has written with. */
 /* A recipient line like Gmail's: the label, a plain input, suggestions from
    people already written to underneath. */
+const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,24}$|<[^\s@<>]+@[^\s@<>]+\.[a-z]{2,24}>$/i
+
 function RecipientLine({ label, value, onChange, autoFocus, children }: { label: string; value: string; onChange: (v: string) => void; autoFocus?: boolean; children?: ReactNode }) {
-  const last = value.split(/[,;]/).pop()?.trim() ?? ''
+  const segs = value.split(/[,;]/)
+  const typing = (segs.pop() ?? '').replace(/^\s+/, '')
+  const done = segs.map((x) => x.trim()).filter(Boolean)
+  const last = typing.trim()
   const dl = useDeferredValue(last)
   const hits = useQuery({
     queryKey: ['mail', 'contacts', dl],
@@ -857,8 +862,24 @@ function RecipientLine({ label, value, onChange, autoFocus, children }: { label:
   return (
     <div className="gm-cline">
       <label className="gm-cline-label">{label}</label>
-      <input className="gm-cline-input" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" autoFocus={autoFocus}
-        aria-label={label} type="text" inputMode="email" spellCheck={false} />
+      {/* Each finished address is its own chip, as in Gmail (owner, 2026-12-14:
+          several addresses ran together and could not be told apart). */}
+      <div className="gm-chips">
+        {done.map((addr, i) => (
+          <span key={i + addr} className={cn('gm-chip', !EMAIL_RE.test(addr) && 'gm-chip-bad')} title={EMAIL_RE.test(addr) ? addr : 'This address looks wrong'}>
+            {addr}
+            <button type="button" aria-label={`Remove ${addr}`} onClick={() => onChange([...done.filter((_, j) => j !== i), typing].filter(Boolean).join(', ') + (typing ? '' : done.length > 1 ? ', ' : ''))}>×</button>
+          </span>
+        ))}
+        <input className="gm-cline-input" value={typing} autoComplete="off" autoFocus={autoFocus}
+          onChange={(e) => onChange([...done, e.target.value].join(', '))}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' && !typing && done.length) { e.preventDefault(); onChange(done.slice(0, -1).join(', ') + (done.length > 1 ? ', ' : '')) }
+            if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Tab') && typing.trim()) { if (e.key !== 'Tab') e.preventDefault(); onChange([...done, typing.trim()].join(', ') + ', ') }
+          }}
+          onBlur={() => { if (typing.trim()) onChange([...done, typing.trim()].join(', ') + ', ') }}
+          aria-label={label} type="text" inputMode="email" spellCheck={false} />
+      </div>
       {children}
       {last.length >= 2 && list.length > 0 && (
         <div className="gm-suggest">
