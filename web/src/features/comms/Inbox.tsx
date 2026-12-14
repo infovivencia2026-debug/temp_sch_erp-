@@ -1287,23 +1287,28 @@ function sigLogo(session: ReturnType<typeof useSession>): string | null {
   const i = session.institution
   if (!i?.logo_key || localStorage.getItem(SIG_LOGO) === '0') return null
   const country = (i.locale?.split('-')[1] || 'in').toLowerCase()
-  return `${location.origin}/${country}/${i.slug}/logo`
+  return `${location.origin}/${country}/${i.slug}/mail-logo`
 }
-/* The school's brand colour for the signature (owner, 2026-12-14: "colours within our theme"). */
+/* The school's brand colour, taken down to a deep shade for print-like text
+   (owner, 2026-12-14: "colours within our theme (logo colours)"). */
 function sigColor(session: ReturnType<typeof useSession>): string {
   const c = session.institution?.primary_color
-  return c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#1e3a8a'
+  const hex = c && /^#[0-9a-f]{6}$/i.test(c) ? c : '#1e3a8a'
+  const ch = (k: number) => Math.round(parseInt(hex.slice(k, k + 2), 16) * 0.6).toString(16).padStart(2, '0')
+  return '#' + ch(1) + ch(3) + ch(5)
 }
-/* Greeting, then the first line after it in the brand colour and bold, the
-   rest quieter, a brand-coloured rule beside it and the logo BELOW (owner, 2026-12-14). */
-function sigHtml(text: string, logo: string | null, color = '#1e3a8a'): string {
+/* Formal serif type; greeting in grey italics, the name large in the deep
+   brand shade, the next line (designation) in a red accent, the rest grey;
+   a brand rule beside it and the logo BELOW (owner, 2026-12-14). */
+function sigHtml(text: string, logo: string | null, color = '#122255'): string {
   const lines = text.split('\n')
   const at = lines.findIndex((l, i) => i > 0 && l.trim())
-  const body = lines.map((l, i) => i === 0 ? `<span style="color:#5f6368">${esc(l)}</span>`
-    : i === at ? `<b style="color:${color};font-size:15px">${esc(l)}</b>`
-    : `<span style="color:#444746;font-size:13px">${esc(l)}</span>`).join('<br>')
-  return `<div style="border-left:3px solid ${color};padding-left:10px;line-height:1.5">${body}</div>`
-    + (logo ? `<img src="${logo}" alt="" width="64" style="display:block;margin:10px 0 0">` : '')
+  const body = lines.map((l, i) => i === 0 ? `<span style="color:#6b7280;font-style:italic">${esc(l)}</span>`
+    : i === at ? `<b style="color:${color};font-size:17px;letter-spacing:.2px">${esc(l)}</b>`
+    : i === at + 1 ? `<span style="color:#b3261e;font-size:13px;font-weight:600">${esc(l)}</span>`
+    : `<span style="color:#4b5563;font-size:13px">${esc(l)}</span>`).join('<br>')
+  return `<div style="font-family:Georgia,'Times New Roman',serif;border-left:3px solid ${color};padding:2px 0 2px 12px;line-height:1.55">${body}</div>`
+    + (logo ? `<img src="${logo}" alt="" height="64" style="display:block;height:64px;width:auto;margin:10px 0 0">` : '')
 }
 
 /* A signature from what the ERP already knows: name, role, school, the

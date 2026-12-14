@@ -238,7 +238,8 @@ export async function schoolAppConfig(env: Env, req: Request, country: string, s
 }
 
 /** The school's logo, public: it is on the sign-in page. */
-export async function schoolLogo(env: Env, country: string, slug: string): Promise<Response | null> {
+/* mail: the logo for mail signatures (key + '-mail', e.g. a wide one), else the usual logo. */
+export async function schoolLogo(env: Env, country: string, slug: string, mail = false): Promise<Response | null> {
   const school = await institutionByPath(env, country, slug)
   if (!school?.logo_key) return null
   const obj = (await env.FILES_WRITE.get(school.logo_key)) ?? (await env.FILES.get(school.logo_key))
