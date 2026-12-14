@@ -13,7 +13,7 @@ import type { Ctx, Router } from '../../router'
 import { reply } from '../../router'
 import { HttpError, badRequest, clampInt, conflict, forbidden, like, notFound, readJSON, uuid } from '../../http'
 import type { MailAttachmentInfo, MailBulkAction, MailConnection, MailDraft, MailFilter, MailFolder, MailImportStatus, MailLabel, MailMessage,
-  MailMessageBrief, MailPerson, MailSettings, MailSummary, MailSendInput, MailView } from '@shared/api/feature_inbox'
+  MailMessageBrief, MailPerson, MailSettings, MailSignature, MailSignatureKey, MailSummary, MailSendInput, MailView } from '@shared/api/feature_inbox'
 import { MAX_TEXT, isAddress, snippetOf } from '../../services/mail'
 import { IMPORT_JOB, loginProblem, mailServer, mailboxPassword, testLogin, type MailServer } from '../../services/mail_import'
 import { enqueue } from '../../services/jobs'
@@ -338,6 +338,31 @@ export function registerInbox(r: Router): void {
         vacation_from = excluded.vacation_from, vacation_to = excluded.vacation_to, vacation_subject = excluded.vacation_subject, vacation_text = excluded.vacation_text`)
       .bind(user, String(b.signature ?? '').slice(0, 2000), on ? 1 : 0, from, to, String(b.vacation_subject ?? '').replace(/[\r\n]+/g, ' ').slice(0, 200), text).run()
     return settingsOf(c, user)
+  })
+
+  r.typed('GET /comms/mail/signatures', READ, async (c) => {
+    const user = owner(c)
+    const keys = sharedSigsFor(c.id.roles)
+    const rows = (await c.db.prepare('SELECT user_id, signature FROM mail_settings WHERE user_id IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify([user, ...keys.map((k) => SIG_PREFIX + k)])).all<{ user_id: string; signature: string }>()).results
+    const text = (id: string) => rows.find((x) => x.user_id === id)?.signature ?? ''
+    const fill = await sigTokens(c, user)
+    const items: MailSignature[] = keys.map((k) => { const raw = text(SIG_PREFIX + k); return { key: k, label: SIG_LABEL[k], text: fill(raw), raw, editable: true } })
+    const own = text(user)
+    if (own.trim()) items.push({ key: 'mine', label: SIG_LABEL.mine, text: fill(own), raw: own, editable: false })
+    return { items }
+  })
+
+  r.typed('PUT /comms/mail/signatures/{key}', WRITE, async (c) => {
+    owner(c)
+    const key = c.params.key as MailSignatureKey
+    if (!Object.hasOwn(SIG_LABEL, key) || key === 'mine') throw notFound('no such signature')
+    if (!sharedSigsFor(c.id.roles).includes(key)) throw forbidden('you cannot change this signature')
+    const b = await readJSON<{ text?: string }>(c.req)
+    const text = String(b.text ?? '').slice(0, 2000)
+    await c.db.prepare('INSERT INTO mail_settings (user_id, signature) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET signature = excluded.signature')
+      .bind(SIG_PREFIX + key, text).run()
+    return { key, label: SIG_LABEL[key], text: (await sigTokens(c, c.id.userId))(text), raw: text, editable: true }
   })
 
   r.typed('GET /comms/mail/filters', READ, async (c) => {
@@ -680,6 +705,30 @@ async function assertCanSend(c: Ctx, user: string, from: unknown) {
   if (from && String(from).toLowerCase() !== box.address.toLowerCase() && !(await aliasesOf(c, user)).includes(String(from).toLowerCase())) {
     throw badRequest('you cannot send from that address')
   }
+}
+
+/* School-wide signatures live in mail_settings under 'sig:<key>' (no real
+   user id starts with 'sig:'). institution_admin may use and edit all three;
+   a principal role the school and principal ones; nobody else any. */
+const SIG_PREFIX = 'sig:'
+const SIG_LABEL: Record<MailSignatureKey, string> = { director: 'Director', school: 'School', principal: 'Principal', mine: 'My signature' }
+function sharedSigsFor(roles: string[]): Exclude<MailSignatureKey, 'mine'>[] {
+  if (roles.includes('institution_admin')) return ['director', 'school', 'principal']
+  if (roles.some((r) => r.includes('principal'))) return ['school', 'principal']
+  return []
+}
+
+/* {principal_name}: the active login holding a principal role (the plain
+   'principal' key first); {my_name}/{my_email}: the caller. Empty when unknown. */
+async function sigTokens(c: Ctx, user: string): Promise<(s: string) => string> {
+  const [p, me, box] = await Promise.all([
+    c.db.prepare(`SELECT u.full_name FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+        WHERE r.key LIKE '%principal%' AND u.status = 'active' ORDER BY (r.key = 'principal') DESC, u.full_name LIMIT 1`).first<{ full_name: string }>(),
+    c.db.prepare('SELECT full_name FROM users WHERE id = ?').bind(user).first<{ full_name: string }>(),
+    c.db.prepare('SELECT address FROM mail_addresses WHERE user_id = ?').bind(user).first<{ address: string }>(),
+  ])
+  const v: Record<string, string> = { principal_name: p?.full_name ?? '', my_name: me?.full_name ?? '', my_email: box?.address ?? '' }
+  return (s) => s.replace(/\{(principal_name|my_name|my_email)\}/g, (_, k: string) => v[k])
 }
 
 async function settingsOf(c: Ctx, user: string): Promise<MailSettings> {

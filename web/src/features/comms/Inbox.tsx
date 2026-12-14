@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type {
-  MailConnection, MailDraft, MailFilter, MailLabel, MailMessage, MailPage, MailPerson, MailSettings, MailSummary, MailView, MailBulkAction,
+  MailConnection, MailDraft, MailFilter, MailLabel, MailMessage, MailPage, MailPerson, MailSettings, MailSignature, MailSummary, MailView, MailBulkAction,
 } from '@shared/api/feature_inbox'
 import {
   Badge, Button, Checkbox, ConfirmButton, Dialog, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Switch, Textarea, tabClass,
@@ -180,6 +180,7 @@ export default function Inbox() {
   const box = useQuery({ queryKey: ['mail', 'box'], queryFn: () => api.call('GET /comms/mail/box') })
   const labels = useQuery({ queryKey: ['mail', 'labels'], queryFn: () => api.call('GET /comms/mail/labels'), enabled: !!box.data?.address })
   const settingsQ = useQuery({ queryKey: ['mail', 'settings'], queryFn: () => api.call('GET /comms/mail/settings'), enabled: !!box.data?.address })
+  const sigsQ = useQuery({ queryKey: ['mail', 'signatures'], queryFn: () => api.call('GET /comms/mail/signatures'), enabled: !!box.data?.address })
   const labelList = labels.data?.items ?? []
   const isLabel = view.startsWith('label:')
   const threaded = isLabel || THREADED.includes(view)
@@ -524,7 +525,7 @@ export default function Inbox() {
           <div className="sheet">{rail}</div>
         </div>
       )}
-      {draft && <Compose draft={draft} from={here} signature={settingsQ.data?.signature ?? ''} onClose={() => setDraft(null)} onReopen={setDraft} />}
+      {draft && <Compose draft={draft} from={here} signature={settingsQ.data?.signature ?? ''} sigs={(sigsQ.data?.items ?? []).filter((x) => x.text.trim())} onClose={() => setDraft(null)} onReopen={setDraft} />}
       {sigOpen && <Dialog onClose={() => setSigOpen(false)} title="Signature"><SettingsForm part="signature" address={here} /></Dialog>}
       {settings && <MailSettingsDialog labels={labelList} onClose={() => setSettings(false)} />}
       {newLabel && <NewLabel onClose={() => setNewLabel(false)} />}
@@ -906,7 +907,7 @@ const EMOJI = ['😀', '😊', '🙂', '😉', '😍', '🙏', '👍', '👏', '
 
 type WinMode = 'normal' | 'min' | 'full'
 
-function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; from: string; signature: string; onClose: () => void; onReopen: (d: Draft) => void }) {
+function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: Draft; from: string; signature: string; sigs: MailSignature[]; onClose: () => void; onReopen: (d: Draft) => void }) {
   const session = useSession()
   const qc = useQueryClient()
   const toast = useToast()
@@ -976,10 +977,16 @@ function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; 
     else document.execCommand('createLink', false, url)
     keep(); touch(); setLinkOpen(false); setLinkUrl('')
   }
+  /* Several signatures (school-wide ones by role, plus their own): a choice. */
+  const putSig = (text: string) => { restore(); document.execCommand('insertHTML', false, `<br>-- <br>${sigHtml(text.trim(), sigLogo(session))}`); keep(); touch() }
   const addSignature = () => {
-    if (!signature.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
-    restore(); document.execCommand('insertHTML', false, `<br>-- <br>${sigHtml(signature.trim(), sigLogo(session))}`); keep(); touch()
+    const only = sigs.length === 1 ? sigs[0].text : sigs.length ? '' : signature
+    if (!only.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
+    putSig(only)
   }
+  const pickSig = (key: string) => { const x = sigs.find((y) => y.key === key); if (x) putSig(x.text) }
+  const many = sigs.length > 1
+  const sigItems = many ? sigs.map((x) => ({ value: 'sig:' + x.key, label: `Signature: ${x.label}` })) : [{ value: 'sig', label: 'Insert signature' }]
 
   const close = async () => {
     await save()
@@ -1127,8 +1134,8 @@ function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; 
           <button type="button" className="gm-icon-btn" aria-label="Back" data-tip="Back" onClick={closeByBack}><Sym name="arrow_back" /></button>
           <span className="flex-1" />
           <button type="button" className="gm-icon-btn" aria-label="Attach file" data-tip="Attach" onClick={() => fileRef.current?.click()}><Sym name="attach_file" /></button>
-          <PickerMenu<string> ariaLabel="More options" value="" options={[{ value: 'later', label: 'Schedule send' }, { value: 'fmt', label: fmtOn ? 'Hide formatting' : 'Formatting' }, { value: 'link', label: 'Insert link' }, { value: 'sig', label: 'Insert signature' }, { value: 'img', label: 'Insert photo' }, { value: 'discard', label: 'Discard' }]}
-            onChange={(v) => { if (v === 'fmt') setFmtOn((x) => !x); else if (v === 'link') { keep(); setLinkOpen(true) } else if (v === 'sig') addSignature(); else if (v === 'img') imgRef.current?.click(); else if (v === 'discard') void discard(); else if (v === 'later') setMode('full') }}>
+          <PickerMenu<string> ariaLabel="More options" value="" options={[{ value: 'later', label: 'Schedule send' }, { value: 'fmt', label: fmtOn ? 'Hide formatting' : 'Formatting' }, { value: 'link', label: 'Insert link' }, ...sigItems, { value: 'img', label: 'Insert photo' }, { value: 'discard', label: 'Discard' }]}
+            onChange={(v) => { if (v === 'fmt') setFmtOn((x) => !x); else if (v === 'link') { keep(); setLinkOpen(true) } else if (v === 'sig') addSignature(); else if (v.startsWith('sig:')) pickSig(v.slice(4)); else if (v === 'img') imgRef.current?.click(); else if (v === 'discard') void discard(); else if (v === 'later') setMode('full') }}>
             <span className="gm-icon-btn" data-tip="More"><Sym name="more_vert" /></span>
           </PickerMenu>
           <button type="button" className="gm-icon-btn gm-send-icon" aria-label="Send" data-tip="Send" disabled={!ready} onClick={() => void go()}><Sym name="send" fill /></button>
@@ -1189,7 +1196,11 @@ function Compose({ draft, from, signature, onClose, onReopen }: { draft: Draft; 
                 <span className="gm-fbtn" data-tip="Insert emoji" onMouseDown={keep}><Sym name="mood" /></span>
               </PickerMenu>
               {fbtn('Insert photo', 'image', () => imgRef.current?.click())}
-              {fbtn('Insert signature', 'signature', addSignature)}
+              {many ? (
+                <PickerMenu<string> ariaLabel="Insert signature" value="" options={sigs.map((x) => ({ value: x.key, label: x.label }))} onChange={pickSig}>
+                  <span className="gm-fbtn" data-tip="Insert signature" onMouseDown={keep}><Sym name="signature" /></span>
+                </PickerMenu>
+              ) : fbtn('Insert signature', 'signature', addSignature)}
               <span className="flex-1" />
               {fbtn('Discard draft', 'delete', () => void discard())}
             </div>
@@ -1276,7 +1287,7 @@ function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; addre
   useEffect(() => { if (s.data && !v) setV(s.data) }, [s.data, v])
   const save = useMutation({
     mutationFn: (body: MailSettings) => api.call('PUT /comms/mail/settings', { body }),
-    onSuccess: (r) => { qc.setQueryData(['mail', 'settings'], r); toast.ok('Saved') },
+    onSuccess: (r) => { qc.setQueryData(['mail', 'settings'], r); qc.invalidateQueries({ queryKey: ['mail', 'signatures'] }); toast.ok('Saved') },
   })
   if (s.isError) return <ErrorState error={s.error} />
   if (!v) return <Loading shape="inline" />
@@ -1312,6 +1323,39 @@ function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; addre
       )}
       <FormNotice error={save.error} />
       <div className="flex justify-end"><Button pending={save.isPending} onClick={() => save.mutate(v)}>Save</Button></div>
+      {part === 'signature' && <SharedSignatures />}
+    </div>
+  )
+}
+
+/* School-wide signatures the person's role may edit (Director, School,
+   Principal). {principal_name}, {my_name} and {my_email} are filled in when sent. */
+function SharedSignatures() {
+  const q = useQuery({ queryKey: ['mail', 'signatures'], queryFn: () => api.call('GET /comms/mail/signatures') })
+  const slots = (q.data?.items ?? []).filter((x) => x.editable)
+  if (!slots.length) return null
+  return (
+    <div className="space-y-3 border-t border-[color:var(--gm-line,var(--border))] pt-4">
+      <p className="text-[14px] font-medium">School signatures</p>
+      <p className="text-[13px] text-[color:var(--muted-foreground)]">Anyone allowed can pick these when writing. Type {'{principal_name}'} for the principal's name, {'{my_name}'} and {'{my_email}'} for the sender.</p>
+      {slots.map((x) => <SharedSignature key={x.key} sig={x} />)}
+    </div>
+  )
+}
+
+function SharedSignature({ sig }: { sig: MailSignature }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [text, setText] = useState(sig.raw)
+  const save = useMutation({
+    mutationFn: () => api.call('PUT /comms/mail/signatures/{key}', { params: { key: sig.key }, body: { text } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['mail', 'signatures'] }); toast.ok('Saved') },
+  })
+  return (
+    <div className="space-y-2">
+      <Field label={sig.label}><Textarea value={text} onChange={setText} rows={4} maxRows={10} /></Field>
+      <FormNotice error={save.error} />
+      <div className="flex justify-end"><Button variant="secondary" pending={save.isPending} disabled={text === sig.raw} onClick={() => save.mutate()}>Save {sig.label}</Button></div>
     </div>
   )
 }

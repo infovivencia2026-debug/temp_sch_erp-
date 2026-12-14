@@ -69,6 +69,11 @@ export interface MailSettings {
   vacation_text: string
 }
 
+/** A signature the person may put in a mail: their own ('mine') or a school-wide one. */
+export type MailSignatureKey = 'mine' | 'school' | 'principal' | 'director'
+/** text has {principal_name}, {my_name} and {my_email} filled in; raw is as saved (for editing). */
+export interface MailSignature { key: MailSignatureKey; label: string; text: string; raw: string; editable: boolean }
+
 export interface MailFilter {
   id: string; from_has: string; subject_has: string; label_id: string | null
   archive: boolean; star: boolean; important: boolean
@@ -162,6 +167,10 @@ export interface InboxApi {
   'DELETE /comms/mail/labels/{id}': { res: Ok }
   'GET /comms/mail/settings': { res: MailSettings }
   'PUT /comms/mail/settings': { body: MailSettings; res: MailSettings }
+  /** Own signature plus the school-wide ones the caller's roles allow. */
+  'GET /comms/mail/signatures': { res: { items: MailSignature[] } }
+  /** Saves a school-wide signature (school, principal, director). */
+  'PUT /comms/mail/signatures/{key}': { body: { text: string }; res: MailSignature }
   'GET /comms/mail/filters': { res: { items: MailFilter[] } }
   'POST /comms/mail/filters': { body: Omit<MailFilter, 'id'>; res: MailFilter }
   'DELETE /comms/mail/filters/{id}': { res: Ok }
