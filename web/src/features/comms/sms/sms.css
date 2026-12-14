@@ -75,3 +75,4 @@
   .sms-top { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
   .sms-wallet { text-align: right; }
 }
+.sms-wallet { display: inline-flex; gap: 10px; align-items: baseline; justify-content: flex-end; }
