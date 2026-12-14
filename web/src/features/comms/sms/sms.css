@@ -90,3 +90,12 @@
 .sms-bal-act { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .sms-bal-note { margin: 12px 0 0; padding: 0; font-size: 13px; color: hsl(var(--muted-foreground)); }
 @media (max-width: 639px) { .sms-bal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (max-width: 639px) {
+  .sms-bar { flex-wrap: wrap; padding-right: 12px; }
+  .sms-bar .msg { order: -1; flex: 1 0 100%; }
+  .sms-bar > button { flex: 1 1 0; }
+  .sms-sendto { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px 16px; }
+  .sms-sendto .sms-flabel, .sms-sendto .sms-fhint { grid-column: 1 / -1; }
+  .sms-jobs-main th:nth-child(3), .sms-jobs-main td:nth-child(3), .sms-jobs-main th:nth-child(6), .sms-jobs-main td:nth-child(6) { display: none; }
+}

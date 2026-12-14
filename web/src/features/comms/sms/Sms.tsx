@@ -458,8 +458,7 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
       <div className="sms-bar">
         {step > 1 && <Button variant="secondary" onClick={() => goTo(step - 1)}>Back</Button>}
         <div className="msg">{problem ? <span className="sms-bad">{problem}</span>
-          : step > 1 ? <><b>{totals.msgs}</b> SMS to send · {totals.sms} credit{totals.sms === 1 ? '' : 's'} · about ₹{totals.cost.toFixed(2)}</> : tpl?.name}
-          {problem.startsWith('Not enough money') && <> <a className="sms-link" href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer">Add money</a></>}</div>
+          : step > 1 ? <><b>{totals.msgs}</b> SMS to send · {totals.sms} credit{totals.sms === 1 ? '' : 's'} · about ₹{totals.cost.toFixed(2)}</> : tpl?.name}</div>
         <Button disabled={!!problem} pending={send.isPending} needsNetwork={step === 4}
           onClick={() => { if (problem) return; if (step === 4) send.mutate(); else goTo(step + 1) }}>
           {step === 4 ? `Send ${totals.msgs} SMS` : 'Next'}
@@ -513,7 +512,7 @@ function Sent() {
         <div className="sms-small" style={{ marginBottom: 8 }}>From Attendance, Fees, Admissions and this screen. Click a row to see each person.</div>
         {!J.length ? <div className="sms-small">No SMS sent yet.</div> : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="sms-jobs">
+            <table className="sms-jobs sms-jobs-main">
               <thead><tr><th>When</th><th>Message</th><th>From</th><th>People</th><th>Status</th><th>Cost</th></tr></thead>
               <tbody>
                 {J.map((j) => (
