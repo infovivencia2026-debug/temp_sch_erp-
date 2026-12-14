@@ -264,12 +264,12 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
       {step === 1 && (
         <Card className="p-4">
           <h2 className="text-xl font-semibold">Pick a message</h2>
-          <p className="sms-small">Only these {setup.templates.length} approved messages can be sent by SMS.</p>
+          <div className="sms-small">Only these {setup.templates.length} approved messages can be sent by SMS.</div>
           <div style={{ margin: '12px 0' }}><Input value={q} onChange={setQ} placeholder="Search: fee, holiday, absent, PTM…" srLabel="Search messages" /></div>
           {(() => {
             const qq = q.toLowerCase().trim()
             const items = setup.templates.filter((t) => !qq || (t.name + ' ' + t.group + ' ' + t.body).toLowerCase().includes(qq))
-            if (!items.length) return <p className="sms-small">No message matches “{q}”.</p>
+            if (!items.length) return <div className="sms-small">No message matches “{q}”.</div>
             return [...new Set(items.map((t) => t.group))].map((g) => (
               <div key={g}>
                 <div className="sms-grp">{g}</div>
@@ -290,7 +290,7 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
         <>
           <Card className="p-4">
             <h2 className="text-xl font-semibold">Who gets it</h2>
-            <p className="sms-small" style={{ marginBottom: 12 }}>{tpl.name}</p>
+            <div className="sms-small" style={{ marginBottom: 12 }}>{tpl.name}</div>
             {mode === 'absent' && <div className="sms-note" style={{ marginBottom: 12 }}><b>{pool.length} children are marked absent today.</b> Send to all of them, or narrow down below. You can leave anyone out on the next step.</div>}
             {mode === 'fees' && <div className="sms-note" style={{ marginBottom: 12 }}><b>{pool.length} children have fees overdue.</b> Each parent gets their own pending amount, which you can check and change on the next step.
               {setup.dues.filter((d) => !enrolled.has(d.student_id)).length ? <div className="sms-small">{setup.dues.filter((d) => !enrolled.has(d.student_id)).length} more with dues have left the school and are not included.</div> : null}</div>}
@@ -301,7 +301,7 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
               ))}
             </div>
             <div style={{ marginTop: 14 }}>
-              {who === 'school' && <p className="sms-small">Parents of all {pool.length} children{mode === 'absent' ? ' absent today' : mode === 'fees' ? ' with fees overdue' : ''}.</p>}
+              {who === 'school' && <div className="sms-small">Parents of all {pool.length} children{mode === 'absent' ? ' absent today' : mode === 'fees' ? ' with fees overdue' : ''}.</div>}
               {who === 'class' && <Multi all={classes} set={selC} setSet={setSelC} label="Tick the classes" />}
               {who === 'section' && <Multi all={sections} set={selS} setSet={setSelS} label="Tick the sections" />}
               {who === 'staff' && <Multi all={groups} set={selDep} setSet={setSelDep} label="Tick the staff groups" />}
@@ -325,8 +325,8 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
               {who === 'numbers' && (
                 <>
                   <Textarea value={nums} onChange={(v) => { setNums(v); setCsv(null) }} placeholder="Type or paste mobile numbers, one per line" />
-                  {badNums.length > 0 && <p className="sms-bad" style={{ fontSize: 13 }}>Not a mobile number: {badNums.slice(0, 5).join(', ')}{badNums.length > 5 ? '…' : ''}</p>}
-                  <p className="sms-small" style={{ marginTop: 12 }}><b>Or upload a file.</b> CSV from Excel: first column the mobile number, then one column for each blank in the message, in order.</p>
+                  {badNums.length > 0 && <div className="sms-bad" style={{ fontSize: 13 }}>Not a mobile number: {badNums.slice(0, 5).join(', ')}{badNums.length > 5 ? '…' : ''}</div>}
+                  <div className="sms-small" style={{ marginTop: 12 }}><b>Or upload a file.</b> CSV from Excel: first column the mobile number, then one column for each blank in the message, in order.</div>
                   <div className="sms-row" style={{ marginTop: 8 }}>
                     <input type="file" accept=".csv,text/csv" aria-label="Upload a CSV file" onChange={async (e) => {
                       const f = e.target.files?.[0]; if (!f) return
@@ -340,8 +340,8 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
                       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + ['mobile', ...k].join(',') + '\n'], { type: 'text/csv' })); a.download = 'sms-sample.csv'; a.click()
                     }}>Download sample</Button>
                   </div>
-                  {csvErr && <p className="sms-bad" style={{ fontSize: 13 }}>{csvErr}</p>}
-                  {csv && <p className="sms-ok" style={{ fontSize: 13 }}>{csv.rows.length} numbers read{csv.skipped ? `. ${csv.skipped} lines skipped (no valid number, or a heading).` : '.'}</p>}
+                  {csvErr && <div className="sms-bad" style={{ fontSize: 13 }}>{csvErr}</div>}
+                  {csv && <div className="sms-ok" style={{ fontSize: 13 }}>{csv.rows.length} numbers read{csv.skipped ? `. ${csv.skipped} lines skipped (no valid number, or a heading).` : '.'}</div>}
                 </>
               )}
             </div>
@@ -375,24 +375,24 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
           {manual.length > 0 && (
             <Card className="p-4">
               <h2 className="text-xl font-semibold">Fill in</h2>
-              <p className="sms-small" style={{ marginBottom: 6 }}>Same for everyone. Up to {MAXVAR} letters each.</p>
+              <div className="sms-small" style={{ marginBottom: 6 }}>Same for everyone. Up to {MAXVAR} letters each.</div>
               {manual.map((k) => (
                 <div key={k} style={{ marginTop: 10 }}>
-                  <p className="sms-small" style={{ fontWeight: 600, marginBottom: 4 }}>{lbl(k)}</p>
+                  <div className="sms-small" style={{ fontWeight: 600, marginBottom: 4 }}>{lbl(k)}</div>
                   {k === 'day' ? <Select value={vals.day ?? ''} onChange={(v) => setVals({ ...vals, day: v })} placeholder="Choose" options={DAYS.map((d) => ({ value: d, label: d }))} />
                     : isDateKey(k) ? <Input type="date" value={toISO(vals[k] ?? '')} onChange={(v) => setVals({ ...vals, [k]: toDMY(v) })} srLabel={lbl(k)} />
-                    : <><Input value={vals[k] ?? ''} onChange={(v) => setVals({ ...vals, [k]: v.slice(0, MAXVAR) })} srLabel={lbl(k)} /><p className="sms-small" style={{ textAlign: 'right' }}>{(vals[k] ?? '').length} / {MAXVAR}</p></>}
+                    : <><Input value={vals[k] ?? ''} onChange={(v) => setVals({ ...vals, [k]: v.slice(0, MAXVAR) })} srLabel={lbl(k)} /><div className="sms-small" style={{ textAlign: 'right' }}>{(vals[k] ?? '').length} / {MAXVAR}</div></>}
                 </div>
               ))}
             </Card>
           )}
           <Card className="p-4">
             <h2 className="text-xl font-semibold">Check</h2>
-            {(() => { const a = studentBased ? varsOf(tpl.body).filter((k) => autoKeys.has(k)) : csvKeys; return a.length ? <p className="sms-ok" style={{ fontSize: 13, margin: '4px 0 8px' }}>Fills by itself for each one: {[...new Set(a.map(lbl))].join(', ')}</p> : null })()}
+            {(() => { const a = studentBased ? varsOf(tpl.body).filter((k) => autoKeys.has(k)) : csvKeys; return a.length ? <div className="sms-ok" style={{ fontSize: 13, margin: '4px 0 8px' }}>Fills by itself for each one: {[...new Set(a.map(lbl))].join(', ')}</div> : null })()}
             {(() => { const r = live[0] ?? recipients[0]; const f = fill(r); const p = parts(f.text); return (<>
-              <p className="sms-small" style={{ fontWeight: 600, margin: '8px 0 4px' }}>Example</p>
+              <div className="sms-small" style={{ fontWeight: 600, margin: '8px 0 4px' }}>Example</div>
               <div className="sms-pv"><Filled nodes={f.nodes} /></div>
-              {r && <p className="sms-small" style={{ marginTop: 6 }}>For {r.name} · {p.n} letters · {p.sms} SMS credit{p.sms > 1 ? 's' : ''} each{p.unicode ? ' (Telugu/Hindi letters use more credits)' : ''}</p>}
+              {r && <div className="sms-small" style={{ marginTop: 6 }}>For {r.name} · {p.n} letters · {p.sms} SMS credit{p.sms > 1 ? 's' : ''} each{p.unicode ? ' (Telugu/Hindi letters use more credits)' : ''}</div>}
             </>) })()}
           </Card>
           <Card className="p-4">
@@ -416,20 +416,20 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
                           <span className="meta">{r.sub}{mode === 'fees' && d ? <> · <span className="sms-pend">pending ₹{inr(d.amount)}</span> · due since {toDMY(d.due_on)}{d.bills > 1 ? ` · ${d.bills} bills` : ''}{d.fee_name ? ` · ${d.fee_name}` : ''}</> : null} · to: {r.to.length ? r.to.join(', ') : <span className="sms-bad">no number</span>}</span></label>
                         {mode === 'fees' && r.kid && (
                           <div className="ed">
-                            <div><p className="sms-small">Fee name</p><Input value={o.fee ?? 'School'} onChange={(v) => setO('fee', v.slice(0, MAXVAR))} srLabel={'Fee name for ' + r.name} /></div>
-                            <div><p className="sms-small">Amount (Rs)</p><Input value={o.amt ?? (d ? inr(d.amount) : '')} onChange={(v) => { const n = v.replace(/[^\d]/g, ''); setO('amt', n ? inr(+n) : '') }} srLabel={'Amount for ' + r.name} /></div>
-                            <div><p className="sms-small">Pay by</p><Input type="date" value={toISO(o.due ?? payBy)} onChange={(v) => setO('due', toDMY(v))} srLabel={'Pay by for ' + r.name} /></div>
+                            <div><div className="sms-small">Fee name</div><Input value={o.fee ?? 'School'} onChange={(v) => setO('fee', v.slice(0, MAXVAR))} srLabel={'Fee name for ' + r.name} /></div>
+                            <div><div className="sms-small">Amount (Rs)</div><Input value={o.amt ?? (d ? inr(d.amount) : '')} onChange={(v) => { const n = v.replace(/[^\d]/g, ''); setO('amt', n ? inr(+n) : '') }} srLabel={'Amount for ' + r.name} /></div>
+                            <div><div className="sms-small">Pay by</div><Input type="date" value={toISO(o.due ?? payBy)} onChange={(v) => setO('due', toDMY(v))} srLabel={'Pay by for ' + r.name} /></div>
                           </div>
                         )}
                         {mode === 'absent' && r.kid && (
-                          <div className="ed one"><div><p className="sms-small">Absent on</p><Input type="date" value={toISO(o.day ?? today)} onChange={(v) => setO('day', toDMY(v))} srLabel={'Absent on for ' + r.name} /></div></div>
+                          <div className="ed one"><div><div className="sms-small">Absent on</div><Input type="date" value={toISO(o.day ?? today)} onChange={(v) => setO('day', toDMY(v))} srLabel={'Absent on for ' + r.name} /></div></div>
                         )}
                         <div className="msg"><Filled nodes={fill(r).nodes} plain /></div>
                       </div>
                     )
                   })}
                   {F.length > shown && <Button variant="secondary" onClick={() => setShown(shown + 50)} className="w-full">Show {Math.min(50, F.length - shown)} more ({F.length - shown} left)</Button>}
-                  {!F.length && <p className="sms-small">No one matches.</p>}
+                  {!F.length && <div className="sms-small">No one matches.</div>}
                 </>
               )
             })()}
@@ -448,7 +448,7 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
             <dt>From</dt><dd>YAJURS</dd>
           </dl>
           {totals.noPhone > 0 && <div className="sms-warn" style={{ marginTop: 12 }}>{totals.noPhone} have no mobile number for this choice and will not get it.</div>}
-          <p className="sms-small" style={{ fontWeight: 600, margin: '12px 0 4px' }}>First one</p>
+          <div className="sms-small" style={{ fontWeight: 600, margin: '12px 0 4px' }}>First one</div>
           <div className="sms-pv"><Filled nodes={fill(live.find((r) => r.to.length)).nodes} /></div>
           {setup.test_numbers.length > 0 && <div className="sms-note" style={{ marginTop: 12 }}>Test mode is on: only {setup.test_numbers.join(' and ')} really receive SMS. Everyone else is held.</div>}
           {send.isError && <div style={{ marginTop: 12 }}><ErrorState error={send.error} /></div>}
@@ -510,8 +510,8 @@ function Sent() {
       </div>
       <Card className="p-4">
         <div className="sms-row" style={{ marginBottom: 8 }}><h2 className="grow text-xl font-semibold">Every SMS</h2><Button variant="secondary" onClick={download} disabled={!J.length}>Download</Button></div>
-        <p className="sms-small" style={{ marginBottom: 8 }}>From Attendance, Fees, Admissions and this screen. Click a row to see each person.</p>
-        {!J.length ? <p className="sms-small">No SMS sent yet.</p> : (
+        <div className="sms-small" style={{ marginBottom: 8 }}>From Attendance, Fees, Admissions and this screen. Click a row to see each person.</div>
+        {!J.length ? <div className="sms-small">No SMS sent yet.</div> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="sms-jobs">
               <thead><tr><th>When</th><th>Message</th><th>From</th><th>People</th><th>Status</th><th>Cost</th></tr></thead>
@@ -535,7 +535,7 @@ function FragmentRow({ j, open, onToggle, when, rows, loading }: { j: SmsJob; op
     <>
       <tr data-click="" onClick={onToggle} aria-expanded={open}><td>{when}</td><td>{j.name}</td><td>{j.from}</td><td>{j.people}</td><td>{st}</td><td>₹{j.cost_rs.toFixed(2)}</td></tr>
       {open && <tr><td colSpan={6}>
-        {loading ? <Loading shape="page" /> : !rows?.length ? <p className="sms-small">No rows.</p> : (
+        {loading ? <Loading shape="page" /> : !rows?.length ? <div className="sms-small">No rows.</div> : (
           <table className="sms-jobs"><thead><tr><th>To</th><th>Message</th><th>Delivered</th></tr></thead>
             <tbody>{rows.slice(0, 300).map((r, i) => <tr key={i}><td>{r.name ? <>{r.name}<br /></> : null}<span className="sms-small">{r.to}</span></td><td className="sms-small">{r.text}</td><td>{label(r.status)}{r.error ? <div className="sms-small">{r.error}</div> : null}</td></tr>)}</tbody></table>
         )}
@@ -559,7 +559,7 @@ function Balance({ setup, bal, refetch, refreshing }: { setup: SmsSetup; bal?: S
         <a className="btn inline-flex items-center rounded-sm px-4 font-medium" data-variant="primary" data-size="md" href="https://control.msg91.com/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>Add money in MSG91</a>
         <Button variant="secondary" onClick={refetch} pending={refreshing}>Refresh</Button>
       </div>
-      <p className="sms-bal-note">Cost is an estimate at about ₹{setup.rate_rs.toFixed(2)} per SMS. The exact wallet is in MSG91 → Wallet.</p>
+      <div className="sms-bal-note">Cost is an estimate at about ₹{setup.rate_rs.toFixed(2)} per SMS. The exact wallet is in MSG91 → Wallet.</div>
     </Card>
   )
 }
