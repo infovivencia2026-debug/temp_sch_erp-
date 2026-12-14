@@ -69,3 +69,9 @@
 .sms-fhint { font-size: 13px; color: hsl(var(--muted-foreground)); margin-left: auto; }
 .sms-total { font-size: 15px; color: hsl(var(--foreground)); }
 @media (max-width: 639px) { .sms-fhint { margin-left: 0; flex-basis: 100%; } }
+.sms-top > [role='tablist'] { flex-wrap: nowrap; }
+.sms-top > [role='tablist'] > * { white-space: nowrap; }
+@media (max-width: 639px) {
+  .sms-top { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  .sms-wallet { text-align: right; }
+}
