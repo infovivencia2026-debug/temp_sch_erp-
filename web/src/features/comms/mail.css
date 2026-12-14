@@ -370,3 +370,9 @@ html.dark .gm.gm-cphone .gm-send-icon { color: #a8c7fa; }
 
 /* Compose as wide as the Inbox row, on the side bar and in the phone drawer (owner, 2026-12-11). */
 .gm .gm-sidebar .gm-compose:not(.fab) { width: 100%; justify-content: flex-start; }
+/* Recipient chips (owner, 2026-12-14). */
+.gm .gm-chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding: 4px 0; }
+.gm .gm-chips .gm-cline-input { flex: 1 1 120px; min-width: 120px; }
+.gm .gm-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; border: 1px solid var(--gm-line); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 14px; line-height: 20px; color: var(--gm-text); background: var(--gm-hover, rgba(0,0,0,.04)); overflow-wrap: anywhere; }
+.gm .gm-chip button { border: 0; background: transparent; width: 22px; height: 22px; border-radius: 999px; color: var(--gm-text2); font-size: 16px; line-height: 1; cursor: pointer; }
+.gm .gm-chip-bad { border-color: #d93025; color: #d93025; background: transparent; }

@@ -4,13 +4,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { Card, ErrorState, Loading, SEG_BAR_FILL, segClass } from '@/components/ui'
+import { Card, ErrorState, Loading, Select } from '@/components/ui'
 import { plainReason } from './connect-errors'
+import { TitleActions } from './connect-title'
 
 /* The original app's periods (owner, 2026-11-23: "insights like Connect"). */
 type Days = 7 | 30 | 90 | 'year' | 'all'
 const PERIODS: { key: Days; label: string }[] = [
-  { key: 7, label: '7 days' }, { key: 30, label: '30 days' }, { key: 'year', label: 'This year' }, { key: 'all', label: 'All' },
+  { key: 7, label: 'Last 7 days' }, { key: 30, label: 'Last 30 days' }, { key: 'year', label: 'This year' }, { key: 'all', label: 'All time' },
 ]
 const PERIOD_TEXT: Record<string, string> = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', year: 'This year', all: 'All history' }
 
@@ -88,18 +89,9 @@ export default function ConnectInsights() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="sr-only">Insights</h1>
-        </div>
-        <div className={SEG_BAR_FILL} role="tablist" aria-label="Period">
-          {PERIODS.map((d) => (
-            <button key={d.key} type="button" role="tab" aria-selected={days === d.key} className={segClass(days === d.key)} onClick={() => setDays(d.key)}>
-              {d.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <TitleActions className="w-full self-end sm:w-48">
+        <Select value={String(days)} onChange={(v) => setDays(PERIODS.find((d) => String(d.key) === v)?.key ?? 30)} options={PERIODS.map((d) => ({ value: String(d.key), label: d.label }))} />
+      </TitleActions>
       {q.isLoading ? <Loading /> : q.error || !q.data ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <Body d={q.data} />}
     </div>
   )

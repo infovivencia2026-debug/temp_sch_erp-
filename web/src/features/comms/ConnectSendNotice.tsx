@@ -7,6 +7,7 @@ import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Lo
 import FilePicker, { type UploadedFile } from '@/components/FilePicker'
 import { cn } from '@/lib/utils'
 import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
+import { TitleActions } from './connect-title'
 
 /* SEND A NOTICE (owner-approved design, "Connect in our ERP - preview.html" #send):
    Audience and Message on the left, a live WhatsApp-style preview on the right,
@@ -143,11 +144,11 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   ]
   return (
     <div className="space-y-4 pb-2">
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <TitleActions className="flex flex-wrap justify-end gap-1.5">
         <Step n={1} label="Audience" done={audienceOk && messageOk} on={!messageOk || !audienceOk} />
         <Step n={2} label="Message" done={messageOk} on={audienceOk && !messageOk} />
         <Step n={3} label="Review & send" done={false} on={ready} />
-      </div>
+      </TitleActions>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
