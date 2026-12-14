@@ -261,7 +261,7 @@ export default function Inbox() {
   })
 
   const sig = settingsQ.data?.signature?.trim()
-  const withSig = (body: string) => (sig ? `${body}<br><div data-sig><br>-- <br>${sigHtml(sig, sigLogo(session))}</div>` : body)
+  const withSig = (body: string) => (sig ? `${body}<br><div data-sig><br>-- <br>${sigHtml(sig, sigLogo(session), sigColor(session))}</div>` : body)
   const compose = () => setDraft({ to: '', cc: '', subject: '', html: withSig('') })
   const reply = (m: MailMessage, all: boolean) => {
     const me = (addr || box.data?.address || '').toLowerCase()
@@ -978,7 +978,7 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
     keep(); touch(); setLinkOpen(false); setLinkUrl('')
   }
   /* Several signatures (school-wide ones by role, plus their own): a choice. */
-  const putSig = (text: string) => { restore(); document.execCommand('insertHTML', false, `<br>-- <br>${sigHtml(text.trim(), sigLogo(session))}`); keep(); touch() }
+  const putSig = (text: string) => { restore(); document.execCommand('insertHTML', false, `<br>-- <br>${sigHtml(text.trim(), sigLogo(session), sigColor(session))}`); keep(); touch() }
   const addSignature = () => {
     const only = sigs.length === 1 ? sigs[0].text : sigs.length ? '' : signature
     if (!only.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
@@ -997,7 +997,7 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
     if (text.trim()) {
       const div = document.createElement('div')
       div.setAttribute('data-sig', '')
-      div.innerHTML = `<br>-- <br>${sigHtml(text.trim(), sigLogo(session))}`
+      div.innerHTML = `<br>-- <br>${sigHtml(text.trim(), sigLogo(session), sigColor(session))}`
       box.appendChild(div)
     }
     setSigKey(key); touch()
@@ -1289,8 +1289,21 @@ function sigLogo(session: ReturnType<typeof useSession>): string | null {
   const country = (i.locale?.split('-')[1] || 'in').toLowerCase()
   return `${location.origin}/${country}/${i.slug}/logo`
 }
-function sigHtml(text: string, logo: string | null): string {
-  return (logo ? `<img src="${logo}" alt="" width="72" style="display:block;margin:0 0 8px">` : '') + textToHtml(text)
+/* The school's brand colour for the signature (owner, 2026-12-14: "colours within our theme"). */
+function sigColor(session: ReturnType<typeof useSession>): string {
+  const c = session.institution?.primary_color
+  return c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#1e3a8a'
+}
+/* Greeting, then the first line after it in the brand colour and bold, the
+   rest quieter, a brand-coloured rule beside it and the logo BELOW (owner, 2026-12-14). */
+function sigHtml(text: string, logo: string | null, color = '#1e3a8a'): string {
+  const lines = text.split('\n')
+  const at = lines.findIndex((l, i) => i > 0 && l.trim())
+  const body = lines.map((l, i) => i === 0 ? `<span style="color:#5f6368">${esc(l)}</span>`
+    : i === at ? `<b style="color:${color};font-size:15px">${esc(l)}</b>`
+    : `<span style="color:#444746;font-size:13px">${esc(l)}</span>`).join('<br>')
+  return `<div style="border-left:3px solid ${color};padding-left:10px;line-height:1.5">${body}</div>`
+    + (logo ? `<img src="${logo}" alt="" width="64" style="display:block;margin:10px 0 0">` : '')
 }
 
 /* A signature from what the ERP already knows: name, role, school, the
@@ -1333,7 +1346,7 @@ function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; addre
         <div>
           <p className="mb-2 text-[13px] font-medium">Preview</p>
           <div className="rounded-xl border border-[color:var(--gm-line,var(--border))] bg-white p-4 text-[14px] leading-[20px] text-[#1f1f1f]"
-            dangerouslySetInnerHTML={{ __html: v.signature.trim() ? sigHtml(v.signature.trim(), sigLogo(session)) : '<span style="color:#5f6368">Nothing yet. Type above or press Fill in for me.</span>' }} />
+            dangerouslySetInnerHTML={{ __html: v.signature.trim() ? sigHtml(v.signature.trim(), sigLogo(session), sigColor(session)) : '<span style="color:#5f6368">Nothing yet. Type above or press Fill in for me.</span>' }} />
         </div>
       </>) : (
         <>
