@@ -354,8 +354,9 @@ export function StaffHeaderContent({ signIns, dashboard, extra, menu }: { signIn
     return (
       /* phone-head: at large text the name goes under the photo instead of
          being squeezed letter by letter beside it (index.css). */
+      /* Menu on the left, photo on the right (owner, 2026-12-14). */
       <div className="phone-head-wrap"><div className="phone-head flex min-w-0 flex-1 items-center gap-3">
-        <PersonAvatar name={fullName || '?'} photoId={session.user?.avatar_key} size={44} />
+        {menu}
         <div className="phone-head-name min-w-0 flex-1">
           {dashboard && <>
             <p className="text-[18px] font-extrabold leading-tight tracking-[-0.01em] overflow-hidden text-ellipsis [overflow-wrap:normal]">{fullName || first}</p>
@@ -367,7 +368,7 @@ export function StaffHeaderContent({ signIns, dashboard, extra, menu }: { signIn
             )}
           </>}
         </div>
-        <div className="flex shrink-0 items-center gap-1"><AssistantHeaderButton /><CommandSearch /><Notifications />{menu}</div>
+        <div className="flex shrink-0 items-center gap-1"><AssistantHeaderButton /><CommandSearch /><Notifications /><PersonAvatar name={fullName || '?'} photoId={session.user?.avatar_key} size={44} /></div>
       </div></div>
     )
   }
