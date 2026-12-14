@@ -261,7 +261,7 @@ export default function Inbox() {
   })
 
   const sig = settingsQ.data?.signature?.trim()
-  const withSig = (body: string) => (sig ? `${body}<br><br>-- <br>${sigHtml(sig, sigLogo(session))}` : body)
+  const withSig = (body: string) => (sig ? `${body}<br><div data-sig><br>-- <br>${sigHtml(sig, sigLogo(session))}</div>` : body)
   const compose = () => setDraft({ to: '', cc: '', subject: '', html: withSig('') })
   const reply = (m: MailMessage, all: boolean) => {
     const me = (addr || box.data?.address || '').toLowerCase()
@@ -985,6 +985,8 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
     putSig(only)
   }
   const [sigKey, setSigKey] = useState('')
+  /* A new mail opens with the person's own signature already in it (marked data-sig): show that as the pick. */
+  useEffect(() => { if (ed.current?.querySelector('[data-sig]')) setSigKey('mine') }, [])
   const sigChoices = [...(sigs.length ? sigs.map((x) => ({ value: x.key, label: x.label })) : signature.trim() ? [{ value: 'mine', label: 'My signature' }] : []),
     ...(sigs.length || signature.trim() ? [{ value: '', label: 'None' }] : [])]
   const chooseSig = (key: string) => {
