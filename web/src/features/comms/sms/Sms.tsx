@@ -328,13 +328,13 @@ function Send({ setup, onSent }: { setup: SmsSetup; onSent: () => void }) {
                   {badNums.length > 0 && <div className="sms-bad" style={{ fontSize: 13 }}>Not a mobile number: {badNums.slice(0, 5).join(', ')}{badNums.length > 5 ? '…' : ''}</div>}
                   <div className="sms-small" style={{ marginTop: 12 }}><b>Or upload a file.</b> CSV from Excel: first column the mobile number, then one column for each blank in the message, in order.</div>
                   <div className="sms-row" style={{ marginTop: 8 }}>
-                    <input type="file" accept=".csv,text/csv" aria-label="Upload a CSV file" onChange={async (e) => {
+                    <label className="btn inline-flex items-center rounded-sm px-4 font-medium" data-variant="secondary" data-size="sm" style={{ cursor: 'pointer' }}>Choose CSV file<input type="file" className="sr-only" accept=".csv,text/csv" onChange={async (e) => {
                       const f = e.target.files?.[0]; if (!f) return
                       const lines = (await f.text()).split(/\r?\n/).map((l) => l.split(',').map((x) => x.trim().replace(/^"|"$/g, ''))).filter((r) => r[0])
                       const rows = lines.filter((r) => /^(\+?91)?[6-9]\d{9}$/.test(r[0])).map((r) => [r[0].replace(/^\+?91/, ''), ...r.slice(1)])
                       setCsv(rows.length ? { rows, skipped: lines.length - rows.length } : null)
                       if (!rows.length) setCsvErr('No valid mobile numbers in this file.'); else setCsvErr('')
-                    }} />
+                    }} /></label>
                     <Button variant="secondary" size="sm" onClick={() => {
                       const k = varsOf(tpl.body)
                       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + ['mobile', ...k].join(',') + '\n'], { type: 'text/csv' })); a.download = 'sms-sample.csv'; a.click()
