@@ -1287,7 +1287,7 @@ function sigLogo(session: ReturnType<typeof useSession>): string | null {
   const i = session.institution
   if (!i?.logo_key || localStorage.getItem(SIG_LOGO) === '0') return null
   const country = (i.locale?.split('-')[1] || 'in').toLowerCase()
-  return `${location.origin}/${country}/${i.slug}/mail-logo`
+  return `${location.origin}/${country}/${i.slug}/mail-logo?v=2`
 }
 /* The school's brand colour, taken down to a deep shade for print-like text
    (owner, 2026-12-14: "colours within our theme (logo colours)"). */
