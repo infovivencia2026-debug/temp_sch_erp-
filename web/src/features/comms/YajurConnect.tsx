@@ -425,8 +425,9 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
     messages.push({
       id: m.id,
       // A photo, voice note or file is drawn from WhatsApp itself; only the caption is text.
-      body: tplText(m) ?? (m.media_id && m.kind !== 'sticker' ? (m.text ?? '') : bodyOf(m)),
-      attachments: m.media_id && m.kind !== 'sticker' ? [{
+      body: tplText(m) ?? (m.media_id?.startsWith('gone:') ? [m.text, `${KIND_LABEL[m.kind] || 'File'} no longer available (WhatsApp keeps files about 30 days)`].filter(Boolean).join('\n')
+        : m.media_id && m.kind !== 'sticker' ? (m.text ?? '') : bodyOf(m)),
+      attachments: m.media_id && !m.media_id.startsWith('gone:') && m.kind !== 'sticker' ? [{
         file_id: m.media_id, name: (m.media_name?.startsWith('tpl:') ? '' : m.media_name) || KIND_LABEL[m.kind] || 'Photo', size_bytes: 0,
         content_type: m.media_mime || (m.kind === 'image' ? 'image/jpeg' : m.kind === 'audio' ? 'audio/ogg' : m.kind === 'video' ? 'video/mp4' : 'application/octet-stream'),
         url: `/api/v1/comms/yajur-connect/media/${m.id}`,

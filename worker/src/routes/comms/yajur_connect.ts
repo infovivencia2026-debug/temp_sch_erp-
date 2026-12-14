@@ -16,6 +16,7 @@ import { loadGuard, permits } from '../admin/msg_guard'
 import { MessagingError, kickDispatch, openSecretEnv, queueMessage, scopeOf } from '../../services/messaging'
 import { CONNECT_SOURCE, queueChatText, recordOutbound } from '../../services/wa_connect'
 import { connectLabel } from '../../services/wa_send'
+import { keepFile, metaFile, waAuth } from '../../services/wa_media'
 import { registerYajurConnectSend } from './yajur_connect_send'
 import { registerYajurConnectLog } from './yajur_connect_log'
 import { registerYajurConnectOverview } from './yajur_connect_overview'
@@ -308,28 +309,29 @@ export function registerYajurConnect(r: Router): void {
     if (m.media_id.startsWith('url:')) {
       const link = m.media_id.slice(4)
       if (!/^https:\/\//i.test(link)) throw new HttpError(404, 'no media on this message')
-      const f = await fetch(link, { signal: AbortSignal.timeout(20_000) })
-      if (!f.ok || !f.body) throw new HttpError(502, 'could not fetch the file')
+      const f = await fetch(link, { signal: AbortSignal.timeout(20_000) }).catch(() => null)
+      if (!f?.ok || !f.body) throw new HttpError(502, 'could not fetch the file')
       const type = f.headers.get('content-type') || m.media_mime || 'application/octet-stream'
       return new Response(f.body, { headers: { 'content-type': type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } })
     }
-    const row = await c.db.prepare(`SELECT config, credentials FROM integrations WHERE kind = 'messaging' AND provider = 'whatsapp' AND institution_id IS NOT NULL`)
-      .first<{ config: string | null; credentials: ArrayBuffer | null }>()
-    const token = row ? await openSecretEnv(c.env, row.credentials) : ''
-    if (!token) throw new HttpError(503, 'WhatsApp is not set up')
-    let v = 'v21.0'
-    try { v = String((JSON.parse(row?.config ?? '{}') as { api_version?: string }).api_version || v) } catch { /* default */ }
-    const auth = { authorization: 'Bearer ' + token }
-    const meta = await fetch(`https://graph.facebook.com/${v}/${encodeURIComponent(m.media_id)}`, { headers: auth, signal: AbortSignal.timeout(10_000) })
-    if (!meta.ok) throw new HttpError(410, 'WhatsApp no longer has this file (kept about 30 days)')
-    const info = await meta.json() as { url?: string; mime_type?: string }
-    if (!info.url) throw new HttpError(410, 'WhatsApp no longer has this file')
-    const file = await fetch(info.url, { headers: auth, signal: AbortSignal.timeout(20_000) })
-    if (!file.ok || !file.body) throw new HttpError(502, 'could not fetch the file from WhatsApp')
-    return new Response(file.body, { headers: {
-      'content-type': info.mime_type || m.media_mime || 'application/octet-stream',
-      'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'",
-    } })
+    const head = { 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }
+    // Our own saved copy (services/wa_media.ts).
+    if (m.media_id.startsWith('r2:')) {
+      const o = await c.env.FILES_WRITE.get(m.media_id.slice(3))
+      if (!o) throw new HttpError(410, 'this file is no longer available')
+      return new Response(o.body, { headers: { ...head, 'content-type': o.httpMetadata?.contentType || m.media_mime || 'application/octet-stream' } })
+    }
+    if (m.media_id.startsWith('gone:')) throw new HttpError(410, 'WhatsApp no longer has this file (kept about 30 days)')
+    const auth = await waAuth(c.env, c.db)
+    if (!auth) throw new HttpError(503, 'WhatsApp is not set up')
+    const f = await metaFile(auth, m.media_id)
+    if (!f.ok) {
+      if (f.gone) await c.db.prepare(`UPDATE wa_messages SET media_id = ? WHERE id = ?`).bind('gone:' + m.media_id, mid).run()
+      throw new HttpError(f.gone ? 410 : 502, f.gone ? 'WhatsApp no longer has this file (kept about 30 days)' : 'could not fetch the file from WhatsApp; try again')
+    }
+    // Keep a copy so it still opens after WhatsApp drops it.
+    try { await keepFile(c.env, c.db, c.id.institution!.id, mid, f.bytes, f.mime ?? m.media_mime) } catch (e) { console.warn('connect: media not kept', mid, e) }
+    return new Response(f.bytes, { headers: { ...head, 'content-type': f.mime || m.media_mime || 'application/octet-stream' } })
   })
 
   r.typed('GET /comms/yajur-connect/{id}', READ, async (c) => {
