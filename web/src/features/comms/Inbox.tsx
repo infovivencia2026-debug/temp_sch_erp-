@@ -38,12 +38,12 @@ function Sym({ name, fill = false, className }: { name: string; fill?: boolean; 
 type View = MailView | `label:${string}`
 const FOLDERS: { key: MailView; label: string; icon: string }[] = [
   { key: 'inbox', label: 'Inbox', icon: 'inbox' },
+  { key: 'sent', label: 'Sent', icon: 'send' },
   { key: 'starred', label: 'Starred', icon: 'star' },
   { key: 'important', label: 'Important', icon: 'label_important' },
   { key: 'snoozed', label: 'Snoozed', icon: 'schedule' },
   { key: 'scheduled', label: 'Scheduled', icon: 'schedule_send' },
   { key: 'drafts', label: 'Drafts', icon: 'draft' },
-  { key: 'sent', label: 'Sent', icon: 'send' },
   { key: 'archive', label: 'Archive', icon: 'archive' },
   { key: 'spam', label: 'Spam', icon: 'report' },
   { key: 'trash', label: 'Trash', icon: 'delete' },
