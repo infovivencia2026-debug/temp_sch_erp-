@@ -7,7 +7,7 @@ import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Lo
 import EarlierMessages from './EarlierMessages'
 import HeaderImage from './ConnectHeaderImage'
 import { cn } from '@/lib/utils'
-import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, emptyFields, fill, missing } from './YajurConnectSend'
+import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, emptyFields, fill, missing, namesParent, withNames } from './YajurConnectSend'
 import { TitleActions } from './connect-title'
 
 /* SEND A NOTICE (owner-approved design, "Connect in our ERP - preview.html" #send):
@@ -196,15 +196,15 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                 <div className="grid gap-3 sm:grid-cols-2">
                   {t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
                     <div key={f} className={cn('min-w-0 space-y-1.5', f === 'message' && 'sm:col-span-2')}>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[14px] font-medium">{f === 'message' ? 'Notice message' : fieldLabel(f)} <span className="font-normal text-muted-foreground">(optional)</span></span>
-                        <div className="w-36 shrink-0"><Select value="" placeholder="Insert…" onChange={(v) => v && insert(f, v)}
+                        <div className="ms-auto min-w-0 flex-[1_1_14rem] sm:max-w-[20rem]"><Select roomy value="" placeholder="Insert a name or class" onChange={(v) => v && insert(f, v)}
                           options={(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => ({ value: k, label: fieldLabel(k) }))} /></div>
                       </div>
                       {/* WhatsApp refuses a line break inside a template's blank, so one becomes a space. */}
                       <EarlierMessages value={values[f] ?? ''} onPick={(v) => setValues({ ...values, [f]: v })}>
                       {f === 'message'
-                        ? <Textarea aria-label="Notice message" value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v.replace(/[\r\n]+/g, ' ') })} placeholder="Enter notice message…" />
+                        ? <Textarea aria-label="Notice message" value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v.replace(/[\r\n]+/g, ' ') })} placeholder={namesParent(t.body, f) ? "Enter notice message, or leave empty to send the parent's name" : 'Enter notice message…'} />
                         : <Input srLabel={fieldLabel(f)} value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} placeholder={`Enter ${fieldLabel(f).toLowerCase()}…`} />}
                       </EarlierMessages>
                     </div>
@@ -249,7 +249,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
               <div className="max-w-full rounded-[10px] rounded-tl-[2px] bg-white p-3 text-[14px] text-[#111] shadow-sm dark:bg-[#202c33] dark:text-[#e9edef]">
                 {image.trim() && <img src={image} alt="" className="mb-2 h-auto w-full rounded-md" />}
                 {t ? (
-                  <p className="whitespace-pre-wrap break-words"><LiveText text={t.body} values={values} sample={staff ? SAMPLE_STAFF : SAMPLE_PARENT} /></p>
+                  <p className="whitespace-pre-wrap break-words"><LiveText text={t.body} values={withNames(t, values)} sample={staff ? SAMPLE_STAFF : SAMPLE_PARENT} /></p>
                 ) : <p className="text-[#667781]">Pick a template to see the message here.</p>}
                 <div className="mt-1 text-right text-[11px] text-[#667781]">Preview · not sent</div>
               </div>

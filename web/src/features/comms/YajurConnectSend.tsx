@@ -38,8 +38,16 @@ export const STATUS_TONE: Record<ConnectRecipientStatus, 'neutral' | 'success' |
 function render(body: string, vars: Record<string, string>): string {
   return body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (m, k: string) => vars[k] ?? m)
 }
-export function fill(t: ConnectSendTemplate, values: Record<string, string>, who: Record<string, string>): string {
-  const vars: Record<string, string> = { ...who }
+/** "Dear Parent, {{message}}" left empty takes the parent's name (the server does the same, wa_send.ts namesParent). */
+export const namesParent = (body: string, field: string) => new RegExp(`Dear Parent, \\{\\{\\s*${field}\\s*\\}\\}`).test(body)
+export function withNames(t: ConnectSendTemplate | undefined, values: Record<string, string>): Record<string, string> {
+  const out = { ...values }
+  for (const f of t?.fields ?? []) if (!out[f]?.trim() && namesParent(t!.body, f)) out[f] = '{{parent_name}}'
+  return out
+}
+
+export function fill(t: ConnectSendTemplate, given: Record<string, string>, who: Record<string, string>): string {
+  const vars: Record<string, string> = { ...who }, values = withNames(t, given)
   for (const f of t.fields) if (values[f]?.trim()) vars[f] = render(values[f], who); else if (!(f in who)) vars[f] = ''
   return render(t.body, vars)
 }
@@ -135,7 +143,7 @@ export function Compose({ templates, code, setCode, values, setValues, image, se
 
 /** The typed fields left empty; they may be, and the message then has a gap there. */
 export const emptyFields = (t: ConnectSendTemplate | undefined, values: Record<string, string>) =>
-  (t?.fields ?? []).filter((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim())
+  (t?.fields ?? []).filter((f) => !MERGE_FIELDS.includes(f) && !(withNames(t, values)[f] ?? '').trim())
 
 /** What stops a send: no template, or a picture template without its picture. */
 export const missing = (t: ConnectSendTemplate | undefined, image = '') =>

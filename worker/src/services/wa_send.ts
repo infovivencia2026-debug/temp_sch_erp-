@@ -40,6 +40,8 @@ export async function templateOr400(db: D1Database, code: string): Promise<Conne
 
 /** What goes in a field left empty (owner, 2026-12-21: fields are optional). WhatsApp refuses an empty value, so an invisible character stands in. */
 export const BLANK = '\u200b'
+/** "Dear Parent, {{message}}" left empty takes the parent's name, as the school always sent its posters (owner, 2026-12-21). */
+export const namesParent = (body: string, field: string) => new RegExp(`Dear Parent, \\{\\{\\s*${field}\\s*\\}\\}`).test(body)
 
 /** The typed values, checked. A field may be left empty. */
 export function cleanValues(t: ConnectSendTemplate, raw: unknown): Record<string, string> {
@@ -50,7 +52,7 @@ export function cleanValues(t: ConnectSendTemplate, raw: unknown): Record<string
     const v = String(src[f] ?? '').trim()
     if (v.length > 1000) throw badRequest(`the value for ${f} is at most 1000 characters`)
     if (AUTO.has(f)) continue // filled per recipient; a typed value is never used
-    out[f] = v || BLANK
+    out[f] = v || (namesParent(t.body, f) ? '{{parent_name}}' : BLANK)
   }
   return out
 }

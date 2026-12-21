@@ -10,7 +10,7 @@ import {
   Button, Card, ConfirmButton, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select,
   Switch, Textarea,
 } from '@/components/ui'
-import { SendTab } from './YajurConnectSend'
+import { SendTab, namesParent } from './YajurConnectSend'
 import HeaderImage from './ConnectHeaderImage'
 import { CONNECT_MENU, type ConnectTabKey } from './connect-menu'
 import ConnectOverview, { useConnectOverview } from './ConnectOverview'
@@ -518,7 +518,7 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
   const value = (p: string) => vars[p] ?? known[p] ?? ''
   const blanks = tpl?.params ?? []
   const ready = !!tpl && (!tpl.has_image_header || !!image)
-  const preview = tpl ? tpl.body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, p: string) => value(p).trim()) : ''
+  const preview = tpl ? tpl.body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, p: string) => value(p).trim() || (namesParent(tpl.body, p) ? known.parent_name : '')) : ''
   const label = (p: string) => p.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase())
   if (thread.templates.length === 0) {
     return (

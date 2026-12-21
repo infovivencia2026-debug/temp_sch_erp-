@@ -8,7 +8,7 @@ import {
 } from '@/components/ui'
 import { formatDateTime } from '@/lib/utils'
 import { SearchBox } from '@/components/rows'
-import { STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
+import { fieldLabel, STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
 import { TitleActions } from './connect-title'
 
 /* Notice history, as the original Connect app lays it out (owner, 2026-12-12):
@@ -178,7 +178,7 @@ function CampaignDetail({ id, listed, onClose }: { id: string; listed?: ConnectC
             <dt className="text-muted-foreground">Sent to</dt><dd>{c.recipient_count}{c.opted_out ? `, ${c.opted_out} opted out and left out` : ''}</dd>
           </dl>
           {c.header_image_url && <a href={c.header_image_url} target="_blank" rel="noreferrer" title="Open the picture" className="block w-fit"><img src={sized(c.header_image_url, 'view')} alt="Notice picture" decoding="async" className="h-72 max-w-full rounded-md border bg-muted object-contain" /></a>}
-          <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3">{c.rendered}</p>
+          <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3">{c.rendered.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => `[${fieldLabel(k)}]`)}</p>
           {d.error ? <ErrorState error={d.error} /> : d.isLoading ? <Loading /> : <Table head={['Parent', 'Student', 'Number', 'Status']} empty={people.length === 0} emptyLabel="No messages were queued." noExport>
             {people.slice(0, shown).map((r) => (
               <tr key={r.id}>

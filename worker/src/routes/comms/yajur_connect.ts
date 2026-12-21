@@ -15,7 +15,7 @@ import { HttpError, badRequest, isUUID, like, now, ok, readJSON, uuid } from '..
 import { loadGuard, permits } from '../admin/msg_guard'
 import { MessagingError, kickDispatch, openSecretEnv, queueMessage, scopeOf } from '../../services/messaging'
 import { CONNECT_SOURCE, queueChatText, recordOutbound } from '../../services/wa_connect'
-import { BLANK, cleanImage, connectLabel } from '../../services/wa_send'
+import { BLANK, namesParent, cleanImage, connectLabel } from '../../services/wa_send'
 import { keepFile, metaFile, savedPicture, waAuth } from '../../services/wa_media'
 import { registerYajurConnectSend } from './yajur_connect_send'
 import { registerYajurConnectLog } from './yajur_connect_log'
@@ -438,7 +438,7 @@ export function registerYajurConnect(r: Router): void {
         parent_name: contact.guardian?.name ?? conv.profile_name ?? '', student_name: contact.student?.name ?? '',
         class: contact.student?.class_section ?? '', ...given,
       }
-      for (const p of tpl.params) if (!vars[p]) vars[p] = BLANK
+      for (const p of tpl.params) if (!vars[p]) vars[p] = (namesParent(tpl.body, p) && vars.parent_name) || BLANK
       const res = await queueMessage(scopeOf(c), {
         channel: 'whatsapp', template_code: code, recipient: '+' + conv.phone, student_id: conv.student_id, exact_channel: true, force: true,
         source_kind: CONNECT_SOURCE, source_id: conv.id, occurrence_key: uuid(),

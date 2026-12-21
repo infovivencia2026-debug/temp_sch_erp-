@@ -71,9 +71,12 @@ describe('communication.yajur_connect templates', () => {
     const r = await api('admin', 'GET', '/comms/yajur-connect/send/templates')
     expect(r.body.items.map((x: { code: string }) => x.code)).toEqual(['connect_fee_reminder', 'connect_poster_notice'])
     expect(r.body.items[1]).toMatchObject({ body: 'Dear Parent, {{message}} Regards.', fields: ['message'], has_image_header: true })
-    const send = { name: 'Poster', template_code: 'connect_poster_notice', values: { message: 'Happy birthday.' }, audience: { scope: 'school', ids: [], relation: 'both' } }
+    const send = { name: 'Poster', template_code: 'connect_poster_notice', values: {}, audience: { scope: 'school', ids: [], relation: 'both' } }
     expect((await api('admin', 'POST', '/comms/yajur-connect/send/preview', send)).status).toBe(400)
-    expect((await api('admin', 'POST', '/comms/yajur-connect/send/preview', { ...send, header_image_url: 'https://example.test/p.png' })).status).toBe(200)
+    // Left empty, "Dear Parent, {{message}}" carries the parent's name.
+    const p = await api('admin', 'POST', '/comms/yajur-connect/send/preview', { ...send, header_image_url: 'https://example.test/p.png' })
+    expect(p.status).toBe(200)
+    expect(p.body.sample).toMatch(/^Dear Parent, [A-Za-z].* Regards\.$/)
   })
 
   it('refuses readers, and checks Meta rules before calling Meta', async () => {

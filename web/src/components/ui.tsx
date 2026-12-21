@@ -2325,6 +2325,7 @@ export function Select({
   kind,
   addLabel = 'Add your own',
   allowCustom,
+  roomy,
 }: {
   value: string
   onChange: (v: string) => void
@@ -2335,6 +2336,8 @@ export function Select({
   addLabel?: string
   /** Overrides the id-detection when a caller knows better either way. */
   allowCustom?: boolean
+  /** Taller rows and larger text in the list, for a short list of actions. */
+  roomy?: boolean
 }) {
   const [open, setOpen] = useOpenState(false)
   const phone = useIsPhone()
@@ -2684,6 +2687,7 @@ export function Select({
               className={cn(
                 'flex min-h-[36px] w-full items-center justify-between gap-3 break-words rounded-lg px-3 py-1.5 text-left text-[14px]',
                 COARSE_ROW,
+                roomy && 'min-h-[48px] text-[16px]',
                 i === active ? 'bg-accent' : 'hover:bg-accent',
                 o.value === value && 'font-semibold',
               )}
