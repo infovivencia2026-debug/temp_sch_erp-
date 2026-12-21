@@ -30,10 +30,15 @@ export function pickedOf(row: Element): HTMLElement | null {
   return on.length === 1 ? (on[0] as HTMLElement) : null
 }
 
-const clear = (c: string) => !c || c === 'transparent' || /,\s*0\)$/.test(c)
+const clear = (c: string) => !c || c === 'transparent' || /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(c)
 
 function glide(row: HTMLElement, from: DOMRect, to: HTMLElement) {
-  const s = getComputedStyle(to)
+  /* The tab fades its own fill in: read where that ends, not its first frame. */
+  to.style.setProperty('transition', 'none', 'important')
+  const live = getComputedStyle(to)
+  const s = { borderBottomWidth: live.borderBottomWidth, borderBottomColor: live.borderBottomColor, borderTopColor: live.borderTopColor,
+    backgroundColor: live.backgroundColor, borderRadius: live.borderRadius, boxShadow: live.boxShadow }
+  to.style.removeProperty('transition')
   const line = parseFloat(s.borderBottomWidth) >= 1.5 && !clear(s.borderBottomColor) && clear(s.borderTopColor)
   if (!line && clear(s.backgroundColor)) return
   const l = row.getBoundingClientRect(), r = to.getBoundingClientRect()
@@ -62,9 +67,15 @@ function glide(row: HTMLElement, from: DOMRect, to: HTMLElement) {
     ? to.animate([{ borderBottomColor: 'transparent' }, { borderBottomColor: 'transparent' }], opts)
     : to.animate([{ background: 'transparent', boxShadow: 'none' }, { background: 'transparent', boxShadow: 'none' }], opts)
   const a = thumb.animate([{ transform: `translate(${dx}px, ${dy}px) scaleX(${k})` }, { transform: 'none' }], opts)
-  const end = () => { own.cancel(); thumb.remove(); row.style.position = was.position; row.style.isolation = was.isolation }
+  let over = false
+  const end = () => {
+    if (over) return
+    over = true
+    own.cancel(); thumb.remove(); row.style.position = was.position; row.style.isolation = was.isolation
+  }
   a.onfinish = end
   a.oncancel = end
+  setTimeout(end, 600)
 }
 
 function installTabGlide() {
@@ -191,7 +202,8 @@ function installRowCollapse() {
       if (p.nodeName !== 'TBODY' && p.nodeName !== 'UL' && p.nodeName !== 'OL') continue
       const x = by.get(p) ?? { gone: [], added: 0 }
       if (m.removedNodes.length) x.gone.push(m)
-      x.added += m.addedNodes.length
+      // The motion guard's own leaving copy is not a new row.
+      for (const n of m.addedNodes) if (!(n instanceof HTMLElement && n.hasAttribute('data-ghost'))) x.added++
       by.set(p, x)
     }
     for (const [p, x] of by) {
