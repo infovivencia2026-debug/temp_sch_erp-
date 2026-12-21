@@ -9,6 +9,7 @@ import { ChatScreen, PersonAvatar } from '@/components/ChatScreen'
 import {
   PageHead, PageBody, Card, CardHeader, CellGrid, Stat,
   Table, Td, Badge, Button, Checkbox, Input, Select, Textarea, ErrorState, EmptyState,
+  Field,
 } from '@/components/ui'
 import { cn, formatDate } from '@/lib/utils'
 import { useSMSGateway } from '../communication/sms-gateway-lib'
@@ -206,8 +207,8 @@ export default function Circulars() {
         <Card>
           <CardHeader title="New circular" />
           <form className="space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); publish.mutate() }}>
-            <Input value={title} onChange={setTitle} placeholder="Title" className="w-full" />
-            <Textarea value={body} onChange={setBody} placeholder="Body" rows={4} className="w-full" />
+            <Field label="Title" required><Input value={title} onChange={setTitle} className="w-full" /></Field>
+            <Field label="Message" required><Textarea value={body} onChange={setBody} rows={4} className="w-full" /></Field>
             {/* AI draft from the title (the topic) and the points in the body; the
                 first line of a draft is its title. Translation keeps the original
                 and adds the Telugu or Hindi below it. Nothing is published until

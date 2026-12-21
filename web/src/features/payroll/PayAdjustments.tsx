@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type List } from '@/lib/api'
-import { Card, CardHeader, Table, Td, Badge, Button, Input, Select, FormNotice } from '@/components/ui'
+import { Card, CardHeader, Table, Td, Badge, Button, Input, Select, Field, FormNotice } from '@/components/ui'
 import { formatPaise } from '@/lib/utils'
 
 interface Adjustment { id: string; employee_id: string; kind: 'earning' | 'deduction'; amount_paise: number; reason: string; by_name: string }
@@ -57,15 +57,15 @@ export function PayAdjustments({ month, year, people, locked, canWrite }: {
       {editable && (
         <div className="flex flex-wrap items-end gap-2 border-b px-5 py-4">
           <div className="w-full sm:w-64">
-            <Select value={who} onChange={setWho} placeholder="Choose a person"
-              options={people.filter((p) => p.employee_id).map((p) => ({ value: p.employee_id!, label: `${p.full_name} (${p.employee_code})` }))} />
+            <Field label="Person" required><Select value={who} onChange={setWho} placeholder="Choose a person"
+              options={people.filter((p) => p.employee_id).map((p) => ({ value: p.employee_id!, label: `${p.full_name} (${p.employee_code})` }))} /></Field>
           </div>
           <div className="w-full sm:w-44">
-            <Select value={kind} onChange={(v) => setKind(v === 'deduction' ? 'deduction' : 'earning')}
-              options={[{ value: 'earning', label: 'Add (bonus / arrears)' }, { value: 'deduction', label: 'Deduct' }]} />
+            <Field label="Change"><Select value={kind} onChange={(v) => setKind(v === 'deduction' ? 'deduction' : 'earning')}
+              options={[{ value: 'earning', label: 'Add (bonus / arrears)' }, { value: 'deduction', label: 'Deduct' }]} /></Field>
           </div>
-          <div className="w-full sm:w-32"><Input value={amount} onChange={setAmount} placeholder="Amount ₹" type="number" /></div>
-          <div className="w-full sm:w-64"><Input value={reason} onChange={setReason} placeholder="Reason (shows on payslip)" /></div>
+          <div className="w-full sm:w-32"><Field label="Amount (₹)" required><Input value={amount} onChange={setAmount} type="number" /></Field></div>
+          <div className="w-full sm:w-64"><Field label="Reason (shows on payslip)" required><Input value={reason} onChange={setReason} /></Field></div>
           <Button disabled={!ready || add.isPending} onClick={() => add.mutate()}>{add.isPending ? 'Saving…' : 'Add'}</Button>
           <div className="w-full"><FormNotice error={add.error ?? remove.error} /></div>
         </div>

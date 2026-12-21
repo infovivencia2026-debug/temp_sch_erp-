@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type List } from '@/lib/api'
-import { Card, CardHeader, Table, Td, Button, Input, Select, FormNotice } from '@/components/ui'
+import { Card, CardHeader, Table, Td, Button, Input, Select, Field, FormNotice } from '@/components/ui'
 
 interface Row { employee_id: string; holidays_worked: number; vacation_days: number; vacation_dates: string }
 
@@ -51,11 +51,11 @@ export function MonthDays({ month, year, people, locked, canWrite }: {
       {editable && (
         <div className="flex flex-wrap items-end gap-2 border-b px-5 py-4">
           <div className="w-full sm:w-64">
-            <Select value={who} onChange={pickPerson} placeholder="Choose a person"
-              options={people.filter((p) => p.employee_id).map((p) => ({ value: p.employee_id!, label: `${p.full_name} (${p.employee_code})` }))} />
+            <Field label="Person" required><Select value={who} onChange={pickPerson} placeholder="Choose a person"
+              options={people.filter((p) => p.employee_id).map((p) => ({ value: p.employee_id!, label: `${p.full_name} (${p.employee_code})` }))} /></Field>
           </div>
-          <div className="w-full sm:w-36"><Input value={vd} onChange={setVd} placeholder="Vacation days" type="number" /></div>
-          <div className="w-full sm:w-56"><Input value={dates} onChange={setDates} placeholder="Vacation dates, e.g. 10-14 Aug" /></div>
+          <div className="w-full sm:w-36"><Field label="Vacation days"><Input value={vd} onChange={setVd} type="number" /></Field></div>
+          <div className="w-full sm:w-56"><Field label="Vacation dates"><Input value={dates} onChange={setDates} placeholder="10-14 Aug" /></Field></div>
           <Button disabled={!who || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save'}</Button>
           <div className="w-full"><FormNotice error={save.error} /></div>
         </div>
