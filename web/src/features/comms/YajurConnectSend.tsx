@@ -36,11 +36,11 @@ export const STATUS_TONE: Record<ConnectRecipientStatus, 'neutral' | 'success' |
 }
 
 function render(body: string, vars: Record<string, string>): string {
-  return body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (m, k: string) => (vars[k] !== undefined && vars[k] !== '' ? vars[k] : m))
+  return body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (m, k: string) => vars[k] ?? m)
 }
 export function fill(t: ConnectSendTemplate, values: Record<string, string>, who: Record<string, string>): string {
   const vars: Record<string, string> = { ...who }
-  for (const f of t.fields) if (values[f]?.trim()) vars[f] = render(values[f], who)
+  for (const f of t.fields) if (values[f]?.trim()) vars[f] = render(values[f], who); else if (!(f in who)) vars[f] = ''
   return render(t.body, vars)
 }
 
@@ -113,11 +113,11 @@ export function Compose({ templates, code, setCode, values, setValues, image, se
   }
   return (
     <div className="space-y-3">
-      <Field label="Template">
+      <Field label="Template" required>
         <Select value={code} onChange={(v) => { setCode(v); setValues({}); setImage('') }} placeholder="Choose a template" options={templates.map((x) => ({ value: x.code, label: x.name }))} />
       </Field>
       {t && t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
-        <Field key={f} label={fieldLabel(f)} hint="You can use {{parent_name}}, {{staff_name}}, {{student_name}} and {{class}}">
+        <Field key={f} label={`${fieldLabel(f)} (optional)`} hint="You can use {{parent_name}}, {{staff_name}}, {{student_name}} and {{class}}">
           <EarlierMessages value={values[f] ?? ''} onPick={(v) => setValues({ ...values, [f]: v })}>
             <Input value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} />
           </EarlierMessages>
@@ -133,8 +133,13 @@ export function Compose({ templates, code, setCode, values, setValues, image, se
   )
 }
 
-export const missing = (t: ConnectSendTemplate | undefined, values: Record<string, string>, image = '') =>
-  !t || (t.has_image_header && !image.trim()) || t.fields.some((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim())
+/** The typed fields left empty; they may be, and the message then has a gap there. */
+export const emptyFields = (t: ConnectSendTemplate | undefined, values: Record<string, string>) =>
+  (t?.fields ?? []).filter((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim())
+
+/** What stops a send: no template, or a picture template without its picture. */
+export const missing = (t: ConnectSendTemplate | undefined, image = '') =>
+  !t || (t.has_image_header && !image.trim())
 
 export function SendTab({ onOpenChat, onBack, startOne = false, initialCode = '', presetGuardian = '', presetStudent = '' }: { onOpenChat: (id: string) => void; /** Back to where the parent was picked. */ onBack: () => void; startOne?: boolean; initialCode?: string; presetGuardian?: string; presetStudent?: string }) {
   const [mode, setMode] = useState<'one' | 'many' | 'test'>(startOne || presetGuardian || presetStudent ? 'one' : 'many')
@@ -208,7 +213,7 @@ function OneParent({ templates, onOpenChat, onClose, initialCode = '', presetGua
           </div>
         ) : (
           <div className="space-y-2">
-            <Field label="Parent or student"><Input value={q} onChange={setQ} placeholder="Name, admission number or phone" /></Field>
+            <Field label="Parent or student" required><Input value={q} onChange={setQ} placeholder="Name, admission number or phone" /></Field>
             {people.isLoading ? <Loading shape="inline" /> : people.error ? <ErrorState error={people.error} /> : term.length >= 2 && (people.data?.items ?? []).length === 0 ? (
               <p className="text-[14px] text-muted-foreground">Nobody with a phone number matches.</p>
             ) : (
@@ -236,7 +241,7 @@ function OneParent({ templates, onOpenChat, onClose, initialCode = '', presetGua
         {send.data ? (
           <Button variant="secondary" onClick={() => onOpenChat(send.data!.conversation_id)}>Open chat</Button>
         ) : who && (
-          <Button disabled={missing(t, values, image)} pending={send.isPending} onClick={() => setChecking(true)}>Send</Button>
+          <Button disabled={missing(t, image)} pending={send.isPending} onClick={() => setChecking(true)}>Send</Button>
         )}
         {checking && who && t && (
           <CheckBeforeSending onClose={() => setChecking(false)} pending={send.isPending} action="Send now"
@@ -273,7 +278,7 @@ function TestSend({ templates, initialCode = '' }: { templates: ConnectSendTempl
   return (
     <Card>
       <div className="space-y-4 p-4">
-        <Field label="Send to">
+        <Field label="Send to" required>
           <Select value={phone} onChange={(v) => { setPhone(v); send.reset() }} placeholder="Choose a test number"
             options={items.map((x) => ({ value: x.phone, label: x.label ? `${x.label} · ${x.phone}` : x.phone }))} />
         </Field>
@@ -285,7 +290,7 @@ function TestSend({ templates, initialCode = '' }: { templates: ConnectSendTempl
           </div>
         )}
         <FormNotice error={send.error} ok={send.data ? 'Sent to the test number.' : undefined} />
-        <Button disabled={!phone || missing(t, values, image)} pending={send.isPending} onClick={() => send.mutate()}>Send test</Button>
+        <Button disabled={!phone || missing(t, image)} pending={send.isPending} onClick={() => send.mutate()}>Send test</Button>
       </div>
     </Card>
   )

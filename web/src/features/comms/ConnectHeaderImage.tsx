@@ -39,7 +39,7 @@ export default function HeaderImage({ value, onChange }: { value: string; onChan
 
   return (
     <div>
-      <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Header image (required)</div>
+      <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Header image <span className="text-destructive" title="Required">*</span></div>
       <input ref={input} type="file" accept="image/jpeg,image/png" className="hidden" aria-label="Header image"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed bg-muted/30 p-3">

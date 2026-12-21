@@ -517,8 +517,8 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
   const tpl = thread.templates.find((t) => t.code === code)
   const value = (p: string) => vars[p] ?? known[p] ?? ''
   const blanks = tpl?.params ?? []
-  const ready = !!tpl && blanks.every((p) => value(p).trim()) && (!tpl.has_image_header || !!image)
-  const preview = tpl ? tpl.body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, p: string) => value(p).trim() || `[${p.replace(/_/g, ' ')}]`) : ''
+  const ready = !!tpl && (!tpl.has_image_header || !!image)
+  const preview = tpl ? tpl.body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, p: string) => value(p).trim()) : ''
   const label = (p: string) => p.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase())
   if (thread.templates.length === 0) {
     return (
@@ -543,7 +543,7 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
       {tpl && blanks.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-3">
           {blanks.map((p) => (
-            <Field key={p} label={label(p)} required>
+            <Field key={p} label={`${label(p)} (optional)`}>
               <Input value={value(p)} onChange={(v) => setVars((o) => ({ ...o, [p]: v }))} />
             </Field>
           ))}

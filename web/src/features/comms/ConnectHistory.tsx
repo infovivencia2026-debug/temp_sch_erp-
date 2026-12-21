@@ -152,7 +152,7 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
         </>
       )}
       <FormNotice error={toggle.error ?? remove.error} />
-      {open && <CampaignDetail id={open} onClose={() => setOpen(null)} />}
+      {open && <CampaignDetail id={open} listed={camps.data?.items.find((x) => x.id === open)} onClose={() => setOpen(null)} />}
     </div>
   )
 }
@@ -162,14 +162,15 @@ function scheduleState(s: ConnectSchedule): { label: string; tone: 'info' | 'neu
   return s.active ? { label: 'Scheduled', tone: 'info' } : { label: 'Paused', tone: 'neutral' }
 }
 
-function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
+/** listed: the notice as the list already has it, shown at once while the people load. */
+function CampaignDetail({ id, listed, onClose }: { id: string; listed?: ConnectCampaign; onClose: () => void }) {
   const d = useQuery({ queryKey: ['connect', 'campaign', id], queryFn: () => api.call('GET /comms/yajur-connect/campaigns/{id}', { params: { id } }), refetchInterval: (x) => (x.state.data?.campaign.counts.queued ? 15_000 : false) })
-  const c = d.data?.campaign
+  const c = d.data?.campaign ?? listed
   const [shown, setShown] = useState(50)
   const people = d.data?.recipients ?? []
   return (
     <Dialog onClose={onClose} title={c?.name ?? 'Notice'} description={c ? `${formatDateTime(c.created_at)}${c.created_by_name ? ' · ' + c.created_by_name : ''}` : undefined} size="lg">
-      {d.isLoading ? <Loading /> : d.error ? <ErrorState error={d.error} /> : c && (
+      {!c ? (d.error ? <ErrorState error={d.error} /> : <Loading />) : (
         <div className="space-y-4 text-[14px]">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
             <dt className="text-muted-foreground">Template</dt><dd className="min-w-0 truncate">{c.template_name ?? c.template_code}</dd>
@@ -178,7 +179,7 @@ function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
           </dl>
           {c.header_image_url && <a href={c.header_image_url} target="_blank" rel="noreferrer" title="Open the picture" className="block w-fit"><img src={sized(c.header_image_url, 'view')} alt="Notice picture" decoding="async" className="h-72 max-w-full rounded-md border bg-muted object-contain" /></a>}
           <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3">{c.rendered}</p>
-          <Table head={['Parent', 'Student', 'Number', 'Status']} empty={people.length === 0} emptyLabel="No messages were queued." noExport>
+          {d.error ? <ErrorState error={d.error} /> : d.isLoading ? <Loading /> : <Table head={['Parent', 'Student', 'Number', 'Status']} empty={people.length === 0} emptyLabel="No messages were queued." noExport>
             {people.slice(0, shown).map((r) => (
               <tr key={r.id}>
                 <Td label="Parent" className="max-w-[200px] truncate">{r.parent_name ?? ''}</Td>
@@ -190,7 +191,7 @@ function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 </Td>
               </tr>
             ))}
-          </Table>
+          </Table>}
           {people.length > shown && <Button variant="secondary" onClick={() => setShown(shown + 100)}>{`Show more (${people.length - shown} left)`}</Button>}
         </div>
       )}

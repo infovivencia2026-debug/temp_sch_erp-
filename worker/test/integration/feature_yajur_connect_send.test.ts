@@ -46,7 +46,11 @@ describe('communication.yajur_connect sending', () => {
     expect((await api('teacher', 'POST', '/comms/yajur-connect/send', { guardian_id: IDS.guardian, template_code: CODE, values: { note: 'x' } })).status).toBe(403)
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ name: '' }))).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ template_code: 'nope' }))).status).toBe(400)
-    expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ values: {} }))).status).toBe(400)
+    // An empty field is allowed (owner, 2026-12-21); WhatsApp gets an invisible character for it, never the raw {{note}}.
+    const gap = await api('admin', 'POST', '/comms/yajur-connect/send/preview', body({ values: {} }))
+    expect(gap.status).toBe(200)
+    expect(JSON.stringify(gap.body)).toContain('\u200b')
+    expect(JSON.stringify(gap.body)).not.toContain('{{note}}')
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ audience: { scope: 'classes', ids: [], relation: 'both' } }))).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ audience: { scope: 'school', ids: [], relation: 'uncle' } }))).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ header_image_url: 'http://x.test/a.png' }))).status).toBe(400)

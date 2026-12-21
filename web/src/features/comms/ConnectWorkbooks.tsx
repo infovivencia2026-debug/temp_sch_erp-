@@ -37,7 +37,7 @@ type Photo = { url: string; name: string }
 type Section = { id: string; label: string; parents?: number }
 const parentCount = (k: number | undefined) => (k == null ? '' : `${k} ${k === 1 ? 'parent' : 'parents'}`)
 
-/** The template's non-merge fields, filled from what this screen knows: the day and the section. Anything else stays empty and blocks sending. */
+/** The template's non-merge fields, filled from what this screen knows: the day and the section. Anything else goes out blank. */
 function workbookValues(t: ConnectSendTemplate, date: string, section: string): Record<string, string> {
   const v: Record<string, string> = {}
   for (const f of t.fields) {
@@ -228,12 +228,12 @@ function SectionCard({ section, date, template: t, sent, photos, setPhotos, addP
     header_image_url: photo?.url ?? null,
     audience: { scope: 'sections', ids: [section.id], relation: 'both' },
   })
-  const ready = !!t && photos.length > 0 && verified && !missing(t, values, photos[0]?.url)
+  const ready = !!t && photos.length > 0 && verified && !missing(t, photos[0]?.url)
   // The audiences list gives each card its parent count at once; once a template is chosen the preview count takes over.
   const preview = useQuery({
     queryKey: ['connect', 'preview', 'workbook', section.id, date, t?.code ?? ''],
     queryFn: () => api.call('POST /comms/yajur-connect/send/preview', { body: body(photos[0], 1) }),
-    enabled: !!t && !missing(t, values, photos[0]?.url),
+    enabled: !!t && !missing(t, photos[0]?.url),
     staleTime: 60_000,
   })
   const p = preview.data
@@ -305,7 +305,7 @@ function SectionCard({ section, date, template: t, sent, photos, setPhotos, addP
         <Checkbox label={`This photo is ${section.label}'s workbook`} checked={verified && photos.length > 0} disabled={photos.length === 0}
           onChange={setVerified} />
         {t && unfilled.length > 0 && (
-          <p className="text-[13px] text-warning">The template needs {unfilled.map(fieldLabel).join(', ')}, which this screen cannot fill. Use Send a notice for it.</p>
+          <p className="text-[13px] text-warning">Goes out with {unfilled.map(fieldLabel).join(', ')} left blank. Use Send a notice to type it.</p>
         )}
         {preview.error && <ErrorState error={preview.error} />}
         {!preview.error && !preview.isFetching && p && p.count === 0 && <p className="text-[13px] text-muted-foreground">Nobody in this section can receive it.</p>}

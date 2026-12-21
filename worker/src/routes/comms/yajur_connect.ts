@@ -15,7 +15,7 @@ import { HttpError, badRequest, isUUID, like, now, ok, readJSON, uuid } from '..
 import { loadGuard, permits } from '../admin/msg_guard'
 import { MessagingError, kickDispatch, openSecretEnv, queueMessage, scopeOf } from '../../services/messaging'
 import { CONNECT_SOURCE, queueChatText, recordOutbound } from '../../services/wa_connect'
-import { cleanImage, connectLabel } from '../../services/wa_send'
+import { BLANK, cleanImage, connectLabel } from '../../services/wa_send'
 import { keepFile, metaFile, savedPicture, waAuth } from '../../services/wa_media'
 import { registerYajurConnectSend } from './yajur_connect_send'
 import { registerYajurConnectLog } from './yajur_connect_log'
@@ -431,15 +431,14 @@ export function registerYajurConnect(r: Router): void {
       if (!tpl) throw badRequest('that is not an approved WhatsApp template of this school')
       const image = cleanImage(tpl, b.header_image_url)
       const contact = await contactOf(c, conv)
-      // Every blank filled before anything goes out (owner, 2026-11-09: a fee reminder went with {{fee_name}} in it).
+      // No raw {{fee_name}} ever goes out (owner, 2026-11-09); a field left empty goes as a gap (owner, 2026-12-21: fields are optional).
       const given: Record<string, string> = {}
       for (const [k, v] of Object.entries(b.vars ?? {})) if (typeof v === 'string' && v.trim()) given[k] = v.trim().slice(0, 500)
       const vars: Record<string, string> = {
         parent_name: contact.guardian?.name ?? conv.profile_name ?? '', student_name: contact.student?.name ?? '',
         class: contact.student?.class_section ?? '', ...given,
       }
-      const missing = tpl.params.filter((p) => !vars[p])
-      if (missing.length) throw badRequest(`fill in ${missing.map((m) => m.replace(/_/g, ' ')).join(', ')}`)
+      for (const p of tpl.params) if (!vars[p]) vars[p] = BLANK
       const res = await queueMessage(scopeOf(c), {
         channel: 'whatsapp', template_code: code, recipient: '+' + conv.phone, student_id: conv.student_id, exact_channel: true, force: true,
         source_kind: CONNECT_SOURCE, source_id: conv.id, occurrence_key: uuid(),

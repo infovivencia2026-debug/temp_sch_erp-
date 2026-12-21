@@ -7,7 +7,7 @@ import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Lo
 import EarlierMessages from './EarlierMessages'
 import HeaderImage from './ConnectHeaderImage'
 import { cn } from '@/lib/utils'
-import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
+import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, emptyFields, fill, missing } from './YajurConnectSend'
 import { TitleActions } from './connect-title'
 
 /* SEND A NOTICE (owner-approved design, "Connect in our ERP - preview.html" #send):
@@ -24,7 +24,7 @@ const SAMPLE_PARENT: Record<string, string> = { parent_name: "Parent's name", st
 const SAMPLE_STAFF: Record<string, string> = { parent_name: "Staff member's name", staff_name: "Staff member's name", student_name: '', class: '' }
 const TOKEN = /\{\{\s*([a-z0-9_]+)\s*\}\}/g
 
-/** The message as the recipient reads it: per-recipient parts highlighted, typed values in bold, empty fields as [field]. */
+/** The message as the recipient reads it: per-recipient parts highlighted, typed values in bold, a field left empty as the gap the parent sees. */
 function LiveText({ text, values, sample, depth = 0 }: { text: string; values: Record<string, string>; sample: Record<string, string>; depth?: number }) {
   const school = useContext(SchoolName)
   const parts: ReactNode[] = []
@@ -36,7 +36,7 @@ function LiveText({ text, values, sample, depth = 0 }: { text: string; values: R
     if (k === 'school_name' && school) parts.push(school)
     else if (MERGE_FIELDS.includes(k)) parts.push(<span key={at} className="rounded bg-primary/15 px-1 font-medium text-primary">{sample[k] || fieldLabel(k)}</span>)
     else if (depth === 0 && values[k]?.trim()) parts.push(<strong key={at}><LiveText text={values[k]} values={values} sample={sample} depth={1} /></strong>)
-    else parts.push(<span key={at} className="rounded bg-muted px-1 text-muted-foreground">[{fieldLabel(k)}]</span>)
+    // Left empty: nothing, as the parent will read it.
     last = at + m[0].length
   }
   parts.push(text.slice(last))
@@ -80,7 +80,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const autoName = t ? `${t.name} · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''
   const body: ConnectBroadcastBody = { name: name.trim() || autoName, template_code: code, values, header_image_url: t?.has_image_header ? image.trim() || null : null, audience: { scope, ids: scope === 'school' || scope === 'staff' ? [] : ids, relation } }
   const audienceOk = scope === 'school' || scope === 'staff' || ids.length > 0
-  const messageOk = !!body.name && !missing(t, values, image)
+  const messageOk = !!body.name && !missing(t, image)
   const ready = audienceOk && messageOk
   const [key, setKey] = useState('')
   const json = JSON.stringify(body)
@@ -129,10 +129,10 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const leftOut = p && (p.opted_out > 0 || p.no_phone > 0) ? `Left out: ${p.opted_out} opted out, ${p.no_phone} without a readable number.` : undefined
   const needed = [
     !t && 'pick a template',
-    t && t.fields.filter((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim()).map((f) => `fill ${fieldLabel(f)}`).join(', '),
     t?.has_image_header && !image.trim() && 'add the header image',
     !audienceOk && `tick at least one ${scope === 'classes' ? 'class' : scope === 'sections' ? 'section' : 'department'}`,
   ].filter(Boolean).join(' · ')
+  const blank = emptyFields(t, values).map(fieldLabel)
   const counting = ready && !fresh && !preview.error
   const relLabel = RELATIONS.find((r) => r.value === relation)?.label.toLowerCase() ?? ''
   const audienceText = p && fresh ? p.audience_label : `${SCOPE_LABEL[scope]}${staff ? '' : ` · ${relLabel}`}`
@@ -160,10 +160,10 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                 <Badge>{fresh && p ? `${p.count} ${p.count === 1 ? 'recipient' : 'recipients'}` : counting ? 'Counting' : '0 recipients'}</Badge>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Classes & groups">
+                <Field label="Classes & groups" required>
                   <Select value={scope} onChange={(v) => { setScope(v as ConnectAudience['scope']); setIds([]) }} options={GROUPS} />
                 </Field>
-                <Field label="Send to">
+                <Field label="Send to" required>
                   {staff ? <Select value="staff" onChange={() => {}} options={[{ value: 'staff', label: 'Staff members' }]} />
                     : <Select value={relation} onChange={(v) => setRelation(v as ConnectRelation)} options={RELATIONS} />}
                 </Field>
@@ -183,7 +183,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
           <Card>
             <div className="space-y-3 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-[16px] font-semibold">Message</h3>
+                <h3 className="text-[16px] font-semibold">Message <span className="text-destructive" title="Required">*</span></h3>
                 {templates.length > 0 && (
                   <div className="min-w-0 flex-1 sm:max-w-[60%]">
                     <Select value={code} onChange={(v) => { setCode(v); setValues({}); setImage('') }} placeholder="Choose an approved template"
@@ -197,7 +197,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                   {t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
                     <div key={f} className={cn('min-w-0 space-y-1.5', f === 'message' && 'sm:col-span-2')}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-medium">{f === 'message' ? 'Notice message' : fieldLabel(f)}</span>
+                        <span className="text-[14px] font-medium">{f === 'message' ? 'Notice message' : fieldLabel(f)} <span className="font-normal text-muted-foreground">(optional)</span></span>
                         <div className="w-36 shrink-0"><Select value="" placeholder="Insert…" onChange={(v) => v && insert(f, v)}
                           options={(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => ({ value: k, label: fieldLabel(k) }))} /></div>
                       </div>
@@ -211,6 +211,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                   ))}
                 </div>
               )}
+              {t && blank.length > 0 && <p className="text-[13px] text-warning">{`Left empty: ${blank.join(', ')}. The message goes out with a gap there.`}</p>}
               {t && <p className="text-[13px] text-muted-foreground">Personal details are filled separately for each parent. Use Insert to add a name or class.</p>}
               {t && <p className="text-right text-[13px] tabular-nums text-muted-foreground">{chars} characters</p>}
               {t?.has_image_header && <HeaderImage value={image} onChange={setImage} />}

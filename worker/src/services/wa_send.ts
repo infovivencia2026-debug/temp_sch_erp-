@@ -38,7 +38,10 @@ export async function templateOr400(db: D1Database, code: string): Promise<Conne
   return t
 }
 
-/** The typed values, checked: every field that is not filled per recipient needs one. */
+/** What goes in a field left empty (owner, 2026-12-21: fields are optional). WhatsApp refuses an empty value, so an invisible character stands in. */
+export const BLANK = '\u200b'
+
+/** The typed values, checked. A field may be left empty. */
 export function cleanValues(t: ConnectSendTemplate, raw: unknown): Record<string, string> {
   if (raw !== undefined && (typeof raw !== 'object' || raw === null || Array.isArray(raw))) throw badRequest('values must be an object of field: text')
   const src = (raw ?? {}) as Record<string, unknown>
@@ -47,8 +50,7 @@ export function cleanValues(t: ConnectSendTemplate, raw: unknown): Record<string
     const v = String(src[f] ?? '').trim()
     if (v.length > 1000) throw badRequest(`the value for ${f} is at most 1000 characters`)
     if (AUTO.has(f)) continue // filled per recipient; a typed value is never used
-    if (!v) throw badRequest(`fill the template field ${f}`)
-    if (v) out[f] = v
+    out[f] = v || BLANK
   }
   return out
 }
@@ -74,6 +76,7 @@ export function fillValues(values: Record<string, string>, fields: string[], r: 
   const vars: Record<string, string> = { ...tokens }
   for (const f of fields) {
     if (values[f] !== undefined) vars[f] = values[f].replace(/\{\{\s*(parent_name|student_name|class|staff_name)\s*\}\}/gi, (_, k: string) => tokens[k.toLowerCase()])
+    if (!vars[f]?.trim()) vars[f] = BLANK
   }
   return vars
 }
