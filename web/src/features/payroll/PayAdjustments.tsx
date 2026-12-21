@@ -66,7 +66,7 @@ export function PayAdjustments({ month, year, people, locked, canWrite }: {
           </div>
           <div className="w-full sm:w-32"><Field label="Amount (₹)" required><Input value={amount} onChange={setAmount} type="number" /></Field></div>
           <div className="w-full sm:w-64"><Field label="Reason (shows on payslip)" required><Input value={reason} onChange={setReason} /></Field></div>
-          <Button disabled={!ready || add.isPending} onClick={() => add.mutate()}>{add.isPending ? 'Saving…' : 'Add'}</Button>
+          <Button variant="secondary" why="Choose a person, then enter the amount and reason" disabled={!ready || add.isPending} onClick={() => add.mutate()}>{add.isPending ? 'Saving…' : 'Add'}</Button>
           <div className="w-full"><FormNotice error={add.error ?? remove.error} /></div>
         </div>
       )}

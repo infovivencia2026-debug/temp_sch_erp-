@@ -215,3 +215,5 @@ gallery, "How a control answers".
 | Errors explain the fix | `FormNotice`: what to do next for a lost line, a server fault, too many tries, a big file |
 | Readable line length | dialog descriptions and field hints stop at 72 characters |
 | Fitts | small buttons take a press 3px outside their edge with a mouse; 48px on phones as before |
+| Main button same spot | `[data-page-actions]` (PageHead): the main button is always last, far right |
+| Doherty | lib/offline-warm.ts: a screen loads when its menu link is pressed or hovered |

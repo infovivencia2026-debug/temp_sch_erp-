@@ -56,7 +56,7 @@ export function MonthDays({ month, year, people, locked, canWrite }: {
           </div>
           <div className="w-full sm:w-36"><Field label="Vacation days"><Input value={vd} onChange={setVd} type="number" /></Field></div>
           <div className="w-full sm:w-56"><Field label="Vacation dates"><Input value={dates} onChange={setDates} placeholder="10-14 Aug" /></Field></div>
-          <Button disabled={!who || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+          <Button variant="secondary" why="Choose a person first" disabled={!who || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : 'Save'}</Button>
           <div className="w-full"><FormNotice error={save.error} /></div>
         </div>
       )}

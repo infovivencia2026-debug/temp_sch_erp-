@@ -326,7 +326,7 @@ function HousesCard({ mayWrite }: { mayWrite: boolean }) {
           <FormField label="Colour">
             <Input type="color" value={color} onChange={setColor} />
           </FormField>
-          <Button disabled={!name.trim() || add.isPending} onClick={() => add.mutate()}>
+          <Button variant="secondary" why="Type the house name first" disabled={!name.trim() || add.isPending} onClick={() => add.mutate()}>
             {add.isPending ? 'Adding…' : 'Add house'}
           </Button>
         </div>

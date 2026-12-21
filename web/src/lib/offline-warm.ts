@@ -65,6 +65,24 @@ let warmedFor: string | null = null
 
 interface Child { student_id: string }
 
+/* THE SCREEN STARTS LOADING WHEN ITS LINK IS TOUCHED (owner, 2026-12-21).
+   A press lasts about a tenth of a second before the tap counts, and a mouse
+   rests on a link longer than that: the code is asked for then, so the screen
+   is on its way before the page changes. Asking twice costs nothing. */
+const byPath = new Map<string, object>()
+let pressOn = false
+function warmOnPress() {
+  if (pressOn) return
+  pressOn = true
+  const at = (e: Event) => {
+    const a = e.target instanceof Element ? e.target.closest('a[href^="/"]') : null
+    const comp = a && byPath.get(a.getAttribute('href')!.split(/[?#]/)[0])
+    if (comp) void preloadScreen(comp)
+  }
+  document.addEventListener('pointerdown', at, { capture: true, passive: true })
+  document.addEventListener('pointerover', at, { capture: true, passive: true })
+}
+
 export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: string | undefined) {
   const qc = useQueryClient()
   useEffect(() => {
@@ -85,6 +103,7 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
           if (!f.live || !f.in_scope) continue
           paths.push(featurePath(role.key, section.slug, f.slug))
           const comp = componentFor(f.key) as object | undefined
+          if (comp) byPath.set(featurePath(role.key, section.slug, f.slug), comp)
           if (!comp || seen.has(comp)) continue
           seen.add(comp)
           toLoad.push(comp)
@@ -98,6 +117,8 @@ export function useOfflineWarm(catalog: CatalogResponse | undefined, userId: str
        signal went. The screens people open in a dead spot go to the front. */
     const first = (p: string) => (/inbox|mail|messag|chat/i.test(p) ? 0 : 1)
     const ordered = [...new Set(paths)].sort((a, b) => first(a) - first(b))
+
+    warmOnPress()
 
     idle(async () => {
       /* Data before code: every screen's code is already saved by the service

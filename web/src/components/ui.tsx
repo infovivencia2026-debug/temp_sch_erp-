@@ -156,7 +156,7 @@ export function PageHead({
         {/* The page's own actions (Export, Print, filters) stay in the work
             space under the bar, never beside the bell (owner, 2026-10-30). */}
         {actions && (
-          <div data-page-head="" className={cn('flex flex-wrap items-end justify-end gap-3 px-[var(--page-gutter)] pb-4 pt-3', WIDTH[width])}>
+          <div data-page-head="" data-page-actions="" className={cn('flex flex-wrap items-end justify-end gap-3 px-[var(--page-gutter)] pb-4 pt-3', WIDTH[width])}>
             <InPageActions.Provider value={true}>{actions}</InPageActions.Provider>
           </div>
         )}
@@ -229,7 +229,7 @@ export function PageHead({
               text is still there to move somewhere it earns its place: a hint
               on an empty state, or beside the control it is about. */}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2"><InPageActions.Provider value={true}>{actions}</InPageActions.Provider></div>}
+        {actions && <div data-page-actions="" className="flex flex-wrap items-center gap-2"><InPageActions.Provider value={true}>{actions}</InPageActions.Provider></div>}
       </div>
     </div>
   )
