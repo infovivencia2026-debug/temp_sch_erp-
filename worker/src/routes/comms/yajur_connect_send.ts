@@ -44,16 +44,17 @@ export function registerYajurConnectSend(r: Router): void {
     return { items: (await sendTemplates(c.db)).filter((t) => !live || live.has(t.wa_name)).map(({ wa_name: _, ...t }) => t), school_name: c.id.institution?.name ?? '' }
   })
 
-  // What was typed into earlier notices, and wordings the other Connect app sent to many parents (a value only a few got is a name).
+  // Sentences typed into earlier notices, and those the other Connect app sent to five or more chats. Short values (a date, an amount, a name) are left out.
   r.typed('GET /comms/yajur-connect/send/earlier', WRITE, async (c) => {
-    const own = (await c.db.prepare(`SELECT template_values FROM wa_campaigns ORDER BY created_at DESC LIMIT 300`).all<{ template_values: string }>()).results
-    const other = (await c.db.prepare(`SELECT media_name FROM wa_messages WHERE direction = 'out' AND kind = 'template' AND message_log_id IS NULL AND media_name LIKE 'tpl:%'
-        GROUP BY media_name HAVING count(DISTINCT conversation_id) >= 20 ORDER BY max(at) DESC LIMIT 100`).all<{ media_name: string }>()).results
-    const out = new Set<string>()
-    const add = (v: unknown) => { if (typeof v === 'string') for (const p of v.split(' · ')) { const t = p.trim(); if (t.length >= 3) out.add(t) } }
-    for (const r of own) try { Object.values(JSON.parse(r.template_values) as Record<string, unknown>).forEach(add) } catch { /* skip a bad row */ }
-    for (const r of other) try { ((JSON.parse(r.media_name.slice(4)) as { p?: unknown[] }).p ?? []).forEach(add) } catch { /* cut short */ }
-    return { items: [...out].slice(0, 200) }
+    const own = (await c.db.prepare(`SELECT v.value AS t FROM wa_campaigns w, json_each(w.template_values) v WHERE length(v.value) >= 15 GROUP BY 1 ORDER BY max(w.created_at) DESC LIMIT 100`).all<{ t: string }>()).results
+    const other = (await c.db.prepare(`SELECT v.value AS t FROM wa_messages m,
+          json_each(CASE WHEN json_valid(substr(m.media_name, 5)) THEN json_extract(substr(m.media_name, 5), '$.p') ELSE '[]' END) v
+        WHERE m.direction = 'out' AND m.kind = 'template' AND m.message_log_id IS NULL AND m.media_name LIKE 'tpl:%' AND length(v.value) >= 30
+        GROUP BY 1 HAVING count(DISTINCT m.conversation_id) >= 5 ORDER BY max(m.at) DESC LIMIT 100`).all<{ t: string }>()).results
+    // The one-time copy joined a template's blanks with " · ", the parent's name first.
+    const copied = (await c.db.prepare(`SELECT trim(substr(body, instr(body, ' · ') + 3)) AS t FROM wa_history_log WHERE instr(body, ' · ') BETWEEN 1 AND 60 AND length(body) >= 60
+        GROUP BY 1 HAVING count(DISTINCT recipient) >= 5 ORDER BY max(queued_at) DESC LIMIT 100`).all<{ t: string }>()).results
+    return { items: [...new Set([...own, ...other, ...copied].map((r) => String(r.t).trim()))] }
   })
 
   r.typed('GET /comms/yajur-connect/send/audiences', WRITE, async (c) => {
