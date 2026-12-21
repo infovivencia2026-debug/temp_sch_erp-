@@ -239,7 +239,7 @@ export default function StaffAttendance() {
       />
       <PageBody>
         {askExport && (
-          <Dialog onClose={() => setAskExport(false)} title="Export staff register" description="Excel sheet: one column per date, biometric ID for each person, Absent in red and Late in yellow."
+          <Dialog initialFocus="panel" onClose={() => setAskExport(false)} title="Export staff register" description="Excel sheet: one column per date, biometric ID for each person, Absent in red and Late in yellow."
             footer={<>
               <Button variant="secondary" onClick={() => setAskExport(false)}>Cancel</Button>
               <Button onClick={async () => { if (await exportRange()) setAskExport(false) }} disabled={rangeBusy}>

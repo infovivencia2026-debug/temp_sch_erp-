@@ -480,3 +480,12 @@ html[data-reduce-motion] .btn[aria-busy='true']::after { animation: none; }
     background: hsl(var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
+
+/* A filled Delete or Remove is red. The shell paints every filled button in
+   the school's colour, and that rule was winning over the button's own red. */
+:root .btn.btn[data-variant='primary'][data-tone='danger'],
+:root[data-shell] .btn.btn[data-variant='primary'][data-tone='danger'] {
+  background: hsl(var(--sys-danger-fill)); border-color: transparent; color: #fff;
+}
+@media (hover: hover) { :root .btn.btn[data-variant='primary'][data-tone='danger']:not(:disabled):hover { background: hsl(var(--sys-danger-fill) / .88); } }
+[data-more-panel] .btn > svg { width: 18px; height: 18px; }
