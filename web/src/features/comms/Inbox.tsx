@@ -263,7 +263,7 @@ export default function Inbox() {
 
   const card = settingsQ.data?.card ?? null
   const sig = settingsQ.data?.signature?.trim() || settingsQ.data?.signature_default?.trim()
-  const withSig = (body: string) => (sig ? `${body}<br><div data-sig>${sigBlock(sig, session, card)}</div>` : body)
+  const withSig = (body: string) => (sig ? `${body}<br><div data-sig>${sigBlock(sig, session, card)}</div>` : settingsQ.isPending ? `${body}<br><div data-sig-wait></div>` : body)
   const compose = () => setDraft({ to: '', cc: '', subject: '', html: withSig('') })
   const reply = (m: MailMessage, all: boolean) => {
     const me = (addr || box.data?.address || '').toLowerCase()
@@ -990,12 +990,20 @@ function Compose({ draft, from, signature, card, sigs, onClose, onReopen }: { dr
   const [sigKey, setSigKey] = useState('')
   /* A new mail opens with the person's own signature already in it (marked data-sig): show that as the pick. */
   useEffect(() => { if (ed.current?.querySelector('[data-sig]')) setSigKey('mine') }, [])
+  /* Compose pressed before the settings arrived: the signature takes its kept place when they do. */
+  useEffect(() => {
+    const slot = signature.trim() ? ed.current?.querySelector('[data-sig-wait]') : null
+    if (!slot) return
+    slot.removeAttribute('data-sig-wait'); slot.setAttribute('data-sig', '')
+    slot.innerHTML = sigBlock(signature.trim(), session, card)
+    setSigKey('mine')
+  }, [signature, card, session])
   const sigChoices = [...(sigs.length ? sigs.map((x) => ({ value: x.key, label: x.label })) : signature.trim() ? [{ value: 'mine', label: 'My signature' }] : []),
     ...(sigs.length || signature.trim() ? [{ value: '', label: 'None' }] : [])]
   const chooseSig = (key: string) => {
     const box = ed.current
     if (!box) return
-    box.querySelectorAll('[data-sig]').forEach((n) => n.remove())
+    box.querySelectorAll('[data-sig], [data-sig-wait]').forEach((n) => n.remove())
     const text = key === 'mine' && !sigs.length ? signature : sigs.find((y) => y.key === key)?.text ?? ''
     if (text.trim()) {
       const div = document.createElement('div')

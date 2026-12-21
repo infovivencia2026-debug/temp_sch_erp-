@@ -55,16 +55,16 @@ export function cardHtml(text: string, card: MailSigCard, school: string, origin
   const logo = `<img src="${base}/logo" width="104" height="104" alt="${esc(school)}" style="border:0;display:block;margin:0 auto">`
   const line = (s: string, style: string) => (s ? `<div style="${style};padding-bottom:5px">${s}</div>` : '')
   const contact = (name: string, href: string, label: string) =>
-    `<tr><td style="padding:4px 10px 4px 0">${icon(name, 16, '')}</td><td style="padding:4px 0;font-size:14px"><a href="${esc(href)}" style="color:${NAVY};text-decoration:underline">${esc(label)}</a></td></tr>`
+    `<tr><td style="border:0;padding:4px 10px 4px 0">${icon(name, 16, '')}</td><td style="border:0;padding:4px 0;font-size:14px"><a href="${esc(href)}" style="color:${NAVY};text-decoration:underline">${esc(label)}</a></td></tr>`
   const phone = p.phone ? showPhone(p.phone) : ''
   const rows = (phone ? contact('phone', `tel:${phone.replace(/[^\d+]/g, '')}`, phone) : '') + (p.email ? contact('email', `mailto:${p.email}`, p.email) : '')
   const banner = card.banner
-    ? `<tr><td colspan="2" style="padding-top:18px">${to(card.website || base, `<img src="${base}/mail-banner?v=${encodeURIComponent(card.banner)}" width="600" alt="${esc(card.banner_alt || school)}" style="border:0;display:block;width:100%;max-width:600px;height:auto">`)}</td></tr>` : ''
+    ? `<tr><td colspan="2" style="border:0;padding:18px 0 0">${to(card.website || base, `<img src="${base}/mail-banner?v=${encodeURIComponent(card.banner)}" width="600" alt="${esc(card.banner_alt || school)}" style="border:0;display:block;width:100%;max-width:600px;height:auto">`)}</td></tr>` : ''
   return (p.greeting ? `<div style="font-family:Verdana,Arial,sans-serif;font-size:14px;color:${NAVY};padding-bottom:12px">${esc(p.greeting)}</div>` : '')
     + `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Verdana,Arial,sans-serif;color:${NAVY};width:100%;max-width:600px"><tr>`
-    + `<td width="112" valign="top" align="center" style="width:112px;padding-right:20px">${card.website ? to(card.website, logo) : logo}`
+    + `<td width="112" valign="top" align="center" style="border:0;width:112px;padding:0 20px 0 0">${card.website ? to(card.website, logo) : logo}`
     + (social ? `<div style="white-space:nowrap;padding-top:14px">${social}</div>` : '') + '</td>'
-    + `<td valign="middle" style="border-left:3px solid ${GOLD};padding-left:20px">`
+    + `<td valign="middle" style="border:0;border-left:3px solid ${GOLD};padding:0 0 0 20px">`
     + line(esc(p.name), `font-size:18px;line-height:1.3;font-weight:bold;color:${NAVY}`)
     + line(esc(p.role), `font-size:14px;line-height:1.4;font-weight:bold;color:${ROLE}`)
     + line(esc(school), `font-size:14px;line-height:1.4;font-weight:bold;color:${NAVY}`)
