@@ -6391,3 +6391,10 @@ html[data-layout='bento'] { --first-card-gap: 0px; }
   [data-connect] :is(li > button.w-full, nav button, .connect-lift) { transition: none; }
   [data-connect] :is(li > button.w-full, nav button, .connect-lift):hover { transform: none; }
 }
+
+/* YAJUR CONNECT IS WHITE (owner, 2026-12-21: "why there are greyyyyy"): white
+   page and darker second-line text in light mode. Dark mode keeps its own. */
+html:not(.dark) [data-connect] {
+  --background: 0 0% 100%;
+  --muted-foreground: 222 30% 28%;
+}
