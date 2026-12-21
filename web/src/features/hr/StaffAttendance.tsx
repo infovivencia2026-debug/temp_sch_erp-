@@ -6,6 +6,7 @@ import {
   Button, Input, Select, Dialog, ErrorState, FormNotice,
 } from '@/components/ui'
 import { ImportButton } from '@/components/DataPortActions'
+import { MoreActions } from '@/components/MoreActions'
 import { StaffMonth } from './StaffMonth'
 import { useCan } from '@/lib/session'
 import { Download, Printer, Image as ImageIcon } from 'lucide-react'
@@ -208,6 +209,7 @@ export default function StaffAttendance() {
         description="Today's marks for every active employee."
         actions={
           <>
+          <MoreActions>
           {/* The staff register is a document a board asks for by name. */}
           {mayMark && (
             <ImportButton
@@ -225,6 +227,7 @@ export default function StaffAttendance() {
           <Button variant="secondary" onClick={printRegister} disabled={!rows.length}>
             <Printer className="h-4 w-4" /> Print
           </Button>
+          </MoreActions>
           <Button
             disabled={!Object.keys(draft).length || save.isPending || !mayMark}
             onClick={() => save.mutate()}

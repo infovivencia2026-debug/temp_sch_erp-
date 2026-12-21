@@ -1,3 +1,4 @@
+import { MoreActions } from '@/components/MoreActions'
 import { useRef, useState, type ReactNode } from 'react'
 import WriteWithAI from '@/components/ai/WriteWithAI'
 import TranslateNotice from '@/components/ai/TranslateNotice'
@@ -364,6 +365,9 @@ function Gallery() {
 
         <Section id="menus" title="Menus and settings rows">
           <Card className="p-[var(--card-pad)]">
+            <Specimen label="More: a page's side buttons">
+              <MoreActions><Button variant="secondary">Print</Button><Button variant="secondary" disabled>Bank letter</Button></MoreActions>
+            </Specimen>
             <Specimen label="Bento Menu (anchored)">
               <span ref={menuBtn}><Button variant="secondary" onClick={() => setMenuOpen((o) => !o)} ariaHasPopup="menu" ariaExpanded={menuOpen}>Open menu</Button></span>
               <Menu open={menuOpen} anchor={menuBtn.current} label="Sample menu" onClose={() => setMenuOpen(false)}>

@@ -218,7 +218,7 @@ html[data-vt='hero']::view-transition-new(root) { animation: m-hero-in var(--mot
   from { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.96); }
   to   { opacity: 1; transform: none; }
 }
-.toast-glass.toast-confirm.toast-square { animation: m-toast-up var(--spring-dur) var(--spring-bouncy) backwards, toast-fade 350ms ease 950ms forwards; }
+.toast-glass.toast-confirm.toast-square { animation: m-toast-up var(--spring-dur) var(--spring-bouncy) backwards, toast-fade 350ms ease var(--toast-hold, 950ms) forwards; }
 .toast-in.border-destructive\/30 { animation: m-toast-up var(--spring-dur) var(--spring-bouncy) backwards, m-shake 420ms var(--motion-ease) var(--spring-dur) 1; }
 @keyframes m-shake {
   0%, 100% { transform: none; }
@@ -421,6 +421,10 @@ html[data-reduce-motion] .nav-pill:has(> .nav-pill__head:active), html[data-redu
 /* Delete stands apart from Save: at the other end of a dialog's foot. */
 [data-dialog-foot] > .btn[data-tone='danger']:not(:last-child) { margin-inline-end: auto; }
 
+/* A yes-or-no question: the question is the heading, two equal buttons. */
+[data-ask] [data-dialog-foot] { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
+[data-ask] [data-dialog-foot] > .btn { width: 100%; min-width: 0; min-height: 44px; height: auto; margin: 0; padding-block: 8px; font-size: 15px; white-space: normal; }
+
 /* A small button on a computer is easier to hit than it looks. */
 @media (pointer: fine) {
   :where(.btn[data-size='sm']) { position: relative; }
@@ -452,3 +456,27 @@ html[data-reduce-motion] .btn[aria-busy='true']::after { animation: none; }
    the screen wrote its buttons in. Small buttons and on/off buttons keep
    their place, so nothing moves when one is pressed. */
 [data-page-actions] > .btn[data-variant='primary']:not([data-size='sm']):not([aria-pressed]):not([aria-expanded]) { order: 1; }
+
+/* The rows of a "More" list (components/MoreActions.tsx): the page's own
+   buttons, drawn flat and full width. */
+[data-more-panel] > *, [data-more-panel] > div > div { display: block; width: 100%; }
+[data-more-panel] .btn, [data-more-panel] a {
+  display: flex; width: 100%; min-height: 40px; justify-content: flex-start; gap: 10px;
+  align-items: center; padding-inline: 10px;
+  border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-align: start;
+}
+[data-more-panel] .btn[aria-haspopup] > svg:last-child { margin-inline-start: auto; }
+[data-more-panel] .btn:focus-visible, [data-more-panel] a:focus-visible { background: hsl(var(--accent)); }
+@media (hover: hover) { [data-more-panel] .btn:hover, [data-more-panel] a:hover { background: hsl(var(--accent)); } }
+@media (pointer: coarse) { [data-more-panel] .btn, [data-more-panel] a { min-height: 48px; } }
+
+/* A POPUP IS ONE PLAIN SHEET (owner, 2026-12-21: "why popups are like this
+   lines and cross should be right top corner not inside"): no edge line, no
+   rules between title, body and buttons; the cross sits on the corner. */
+.ui-dialog { outline: none !important; }
+@media (min-width: 640px) {
+  .glass-btn.dialog-x {
+    position: absolute; top: -14px; right: -14px; z-index: 2; width: 36px; height: 36px; margin: 0;
+    background: hsl(var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}

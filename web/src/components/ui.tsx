@@ -2131,6 +2131,9 @@ export function Button({
   )
 }
 
+/* Words that take something away: the yes is red without being told. */
+const TAKES_AWAY = /^(delete|remove|discard|void|unlink|revoke|forget|reject|suspend)\b/i
+
 /**
  * A button that asks once before doing something you cannot undo.
  *
@@ -2195,19 +2198,22 @@ export function ConfirmButton({
       {asking && (
         <Dialog
           open
-          size="sm"
+          width="22.5rem"
           initialFocus="panel"
           onClose={() => setAsking(false)}
-          title={label || 'Please confirm'}
+          /* The question is the heading: "Please confirm" over it said nothing. */
+          title={<span className="block text-balance text-[18px] leading-snug">{question}</span>}
+          label={question}
+          bodyClassName="hidden"
+          panelProps={{ 'data-ask': '' }}
           footer={
             <>
-              <Button variant="secondary" size="sm" onClick={() => setAsking(false)}>
+              <Button variant="secondary" onClick={() => setAsking(false)}>
                 Cancel
               </Button>
               <Button
                 variant="primary"
-                size="sm"
-                tone={tone}
+                tone={tone ?? (TAKES_AWAY.test(confirmLabel) ? 'danger' : undefined)}
                 className="confirm-pulse"
                 disabled={disabled}
                 onClick={() => {
@@ -2215,13 +2221,12 @@ export function ConfirmButton({
                   onConfirm()
                 }}
               >
-                <Check className="h-4 w-4" strokeWidth={3} />
                 {confirmLabel}
               </Button>
             </>
           }
         >
-          <p className="text-[14.5px] leading-relaxed text-foreground">{question}</p>
+          {null}
         </Dialog>
       )}
     </>
@@ -3936,14 +3941,14 @@ export function Dialog({
            full width (an inline max-width of 90vw made it a 351px card). */
         style={width && !full ? { ['--dialog-w' as string]: width, ...panelRest.style } : panelRest.style}
         className={cn(
-          'ui-dialog pointer-events-auto flex w-full flex-col overflow-hidden bg-card text-card-foreground outline-none',
+          'ui-dialog pointer-events-auto relative flex w-full flex-col bg-card text-card-foreground outline-none',
           full
             ? 'h-[100dvh] max-h-none rounded-none max-md:h-full'
             : placement === 'top'
-              ? cn('max-h-[80dvh] rounded-[var(--radius-dialog)] border border-[color:var(--hairline-lifted)] shadow-[var(--elev-3)] sm:max-h-[min(76dvh,860px)]', width ? 'sm:max-w-[var(--dialog-w)]' : DIALOG_W[size])
+              ? cn('max-h-[80dvh] rounded-[var(--radius-dialog)] shadow-[var(--elev-3)] dark:border dark:border-[color:var(--hairline-lifted)] sm:max-h-[min(76dvh,860px)]', width ? 'sm:max-w-[var(--dialog-w)]' : DIALOG_W[size])
               : cn(
                   'max-h-[92dvh] max-md:max-h-[92%] rounded-t-[var(--radius-dialog)] shadow-[var(--elev-3-up)]',
-                  'sm:max-h-[min(88dvh,860px)] sm:rounded-[var(--radius-dialog)] sm:border sm:border-[color:var(--hairline-lifted)] sm:shadow-[var(--elev-3)]',
+                  'sm:max-h-[min(88dvh,860px)] sm:rounded-[var(--radius-dialog)] sm:shadow-[var(--elev-3)] dark:sm:border dark:sm:border-[color:var(--hairline-lifted)]',
                   width ? 'sm:max-w-[var(--dialog-w)]' : DIALOG_W[size],
                 ),
           className,
@@ -3955,7 +3960,7 @@ export function Dialog({
           <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/25 sm:hidden" />
         )}
         {(title || description || actions) && (
-          <div className="flex shrink-0 flex-wrap items-start gap-x-3 border-b px-4 pb-3 pt-3 sm:flex-nowrap sm:px-6 sm:pt-4">
+          <div className="flex shrink-0 flex-wrap items-start gap-x-3 px-4 pb-1 pt-3 sm:flex-nowrap sm:px-6 sm:pt-4">
             <div className="min-w-0 flex-1 pt-1.5">
               {title && <h2 className="text-[16px] font-semibold leading-snug">{title}</h2>}
               {description && <p className="mt-0.5 max-w-[72ch] text-[13px] text-muted-foreground">{description}</p>}
@@ -3963,16 +3968,19 @@ export function Dialog({
             {/* On a phone the actions take a row of their own under the title:
                 three buttons beside it left the title one letter wide. */}
             {actions && <div className="order-last -ml-2 flex w-full flex-wrap items-center gap-1 pt-1 sm:order-none sm:ml-0 sm:w-auto sm:shrink-0 sm:justify-end sm:pt-0.5">{actions}</div>}
-            <GlassIconButton label="Close" onClick={close} className="-mr-1">
+            {/* On the corner itself, half outside the box (owner, 2026-12-21).
+                A phone's sheet and a full window have nothing outside them,
+                so there it stays in the corner. */}
+            <GlassIconButton label="Close" onClick={close} className={cn('-mr-1', !full && 'dialog-x')}>
               <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </GlassIconButton>
           </div>
         )}
-        <div data-rubber="" className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', bodyClassName ?? 'px-4 py-4 sm:px-6')}>{children}</div>
+        <div data-rubber="" className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', !full && !footer && 'sm:rounded-b-[var(--radius-dialog)]', !full && !(title || description || actions) && 'rounded-t-[var(--radius-dialog)]', bodyClassName ?? 'px-4 py-4 sm:px-6')}>{children}</div>
         {footer && (
           <div
             data-dialog-foot=""
-            className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-[hsl(var(--surface-subtle))] px-4 py-3 sm:px-6"
+            className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 pb-4 pt-2 sm:px-6"
             style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
           >
             {footer}

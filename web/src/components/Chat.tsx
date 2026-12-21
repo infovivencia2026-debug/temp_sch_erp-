@@ -103,7 +103,7 @@ export const COMPOSER_PLACEHOLDER = 'Message'
 export const COMPOSER_BTN = 'grid h-12 w-12 shrink-0 place-items-center rounded-full sm:h-10 sm:w-10'
 export const COMPOSER_ICON = 'h-6 w-6 sm:h-5 sm:w-5'
 export const COMPOSER_INPUT =
-  'min-h-12 max-h-[7.5rem] min-w-0 flex-1 resize-none rounded-[24px] px-4 py-3 text-[16px] leading-6 sm:min-h-10 sm:rounded-[20px] sm:py-2.5 sm:text-[15px] sm:leading-5'
+  'min-h-12 max-h-[min(40dvh,15rem)] min-w-0 flex-1 resize-none rounded-[24px] px-4 py-3 text-[16px] leading-6 sm:min-h-10 sm:rounded-[20px] sm:py-2.5 sm:text-[15px] sm:leading-5'
 
 export function ChatThread({
   messages,
@@ -367,7 +367,7 @@ export function ChatThread({
        while the pane was still sliding in). It grows only with what is typed. */
     if (!draft) { el.style.height = ''; return }
     el.style.height = 'auto'
-    el.style.height = Math.min(el.scrollHeight, 140) + 'px'
+    el.style.height = Math.min(el.scrollHeight, window.innerHeight * 0.4, 240) + 'px'
   }, [draft])
 
   const upload = async (list: FileList | File | null) => {
@@ -967,7 +967,8 @@ export function ChatThread({
           )}
           {composerTools && <div className="mb-1.5">{composerTools(draft, setDraft)}</div>}
           <form data-chat-form
-            className="flex items-center gap-1.5"
+            /* A long message grows the box to about ten lines, Send stays at its foot. */
+            className="flex items-end gap-1.5"
             onSubmit={(e) => {
               e.preventDefault()
               submit()

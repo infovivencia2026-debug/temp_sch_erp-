@@ -7,6 +7,7 @@ import {
   UnavailableState, Input,
 } from '@/components/ui'
 import { useSearchParams } from 'react-router-dom'
+import { MoreActions } from '@/components/MoreActions'
 import { MonthField } from '@/components/DatePopover'
 import { useCan, useSession } from '@/lib/session'
 import { Printer } from 'lucide-react'
@@ -278,6 +279,7 @@ export default function Payroll() {
         description="Monthly salaries. LOP from staff attendance."
         actions={
           <>
+            <MoreActions>
             <ExportButton report="payroll" query={{ month, year }} />
             {/* The school's own salary sheet, column for column (Yajur, 2026-10-13). */}
             <ExportButton report="payroll_school" label="School format" query={{ month, year }} />
@@ -287,6 +289,7 @@ export default function Payroll() {
             <Button variant="secondary" onClick={printBankLetter}>
               <Printer className="h-4 w-4" /> Bank letter
             </Button>
+            </MoreActions>
             {/* One control, not two lists. "July 2026" was a month dropdown
                 and a year dropdown side by side: two decisions for one
                 answer, and the year list only ever held two entries. */}

@@ -120,6 +120,10 @@ export function ToastHost({ children }: { children: ReactNode }) {
   )
 }
 
+/* How long a confirmation stays: a short one 1.3s, a sentence as long as it
+   takes to read. */
+const readMs = (m: string) => Math.min(5000, Math.max(1300, 700 + m.length * 50))
+
 function ToastRow({ t, onDismiss }: { t: Toast; onDismiss: () => void }) {
   const [paused, setPaused] = useState(false)
   useEffect(() => {
@@ -129,9 +133,9 @@ function ToastRow({ t, onDismiss }: { t: Toast; onDismiss: () => void }) {
     if (t.kind === 'error' || paused) return
     /* A plain confirmation: the tick draws (~450ms), holds half a second,
        then fades over 350ms (.toast-square) and is removed. */
-    const id = setTimeout(onDismiss, t.undo ? 4000 : t.kind === 'ok' ? 1300 : 2400)
+    const id = setTimeout(onDismiss, t.undo ? 4000 : t.kind === 'ok' ? readMs(t.message) : 2400)
     return () => clearTimeout(id)
-  }, [t.kind, t.undo, onDismiss, paused])
+  }, [t.kind, t.undo, t.message, onDismiss, paused])
 
   if (t.kind === 'ok') return <Confirmation t={t} onDismiss={onDismiss} paused={paused} setPaused={setPaused} />
 
@@ -211,9 +215,13 @@ function Confirmation({ t, onDismiss, paused, setPaused }: {
 }) {
   const ms = t.undo ? 4000 : 2400
   if (!t.undo) {
-    /* 1:1. A square of glass, the tick in the accent disc, the words under it. */
+    /* 1:1 for a couple of words; a sentence gets a wider box and is shown
+       whole, never cut off with dots (owner, 2026-12-21: "not full sentence"). */
+    const brief = t.message.length <= 24
     return (
-      <div role="status" className="toast-glass toast-confirm toast-square pointer-events-auto grid aspect-square w-[132px] place-content-center justify-items-center gap-2.5 rounded-[28px] border p-3 text-center text-[13.5px] font-medium">
+      <div role="status" style={{ ['--toast-hold' as string]: `${readMs(t.message) - 350}ms` }}
+        className={cn('toast-glass toast-confirm toast-square pointer-events-auto grid place-content-center justify-items-center gap-2.5 border text-center font-medium',
+          brief ? 'aspect-square w-[132px] rounded-[28px] p-3 text-[13.5px]' : 'w-max min-w-[180px] max-w-[min(300px,calc(100vw-32px))] rounded-[24px] px-5 py-4 text-[14.5px]')}>
         <span className="toast-mark relative grid h-11 w-11 place-items-center rounded-full" aria-hidden="true">
           <span className="toast-ripple absolute inset-0 rounded-full" />
           <svg viewBox="0 0 24 24" className="relative h-6 w-6" fill="none" stroke="currentColor"
@@ -221,7 +229,7 @@ function Confirmation({ t, onDismiss, paused, setPaused }: {
             <path className="toast-tick" d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
         </span>
-        <p className="line-clamp-2 leading-snug">{t.message}</p>
+        <p className="min-w-0 break-words leading-snug">{t.message}</p>
       </div>
     )
   }
@@ -271,6 +279,10 @@ const glassCSS = `
 .toast-layer { grid-area: 1 / 1; display: grid; place-items: center; transition: transform 240ms cubic-bezier(.22,1,.36,1), opacity 240ms ease;
   transform: translateY(calc(var(--behind) * -14px)) scale(calc(1 - var(--behind) * .06)); opacity: calc(1 - var(--behind) * .35); }
 @media (prefers-reduced-motion: reduce) { .toast-layer { transition: none; } }
+/* The ones behind are blank cards: their words showed through the front one. */
+.toast-layer[aria-hidden] .toast-glass { pointer-events: none; }
+.toast-layer[aria-hidden] .toast-glass > * { visibility: hidden; }
+.toast-layer:not(:only-child) .toast-glass { background: hsl(var(--popover)); }
 .toast-glass { background: hsl(var(--popover) / 0.84); border-color: hsl(var(--border)); color: hsl(var(--foreground));
   box-shadow: var(--lift-float, 0 12px 32px rgba(0,0,0,0.18));
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
@@ -292,7 +304,7 @@ const glassCSS = `
 .toast-timer { background: var(--tc); opacity: .55; animation: toast-timer var(--toast-ms) linear forwards; }
 .toast-timer[data-paused] { animation-play-state: paused; }
 @keyframes toast-draw { to { stroke-dashoffset: 0; } }
-.toast-square { animation: toast-pop 160ms cubic-bezier(.2,.9,.3,1.15), toast-fade 350ms ease 950ms forwards; }
+.toast-square { animation: toast-pop 160ms cubic-bezier(.2,.9,.3,1.15), toast-fade 350ms ease var(--toast-hold, 950ms) forwards; }
 @keyframes toast-fade { to { opacity: 0; transform: scale(.96); } }
 @keyframes toast-ripple { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
 @keyframes toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -300,6 +312,6 @@ const glassCSS = `
   .toast-tick { animation: none; stroke-dashoffset: 0; }
   .toast-ripple { animation: none; }
   .toast-timer { animation: none; opacity: 0; }
-  .toast-square { animation: toast-fade 350ms ease 950ms forwards; }
+  .toast-square { animation: toast-fade 350ms ease var(--toast-hold, 950ms) forwards; }
 }
 `

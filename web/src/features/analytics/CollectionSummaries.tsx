@@ -7,6 +7,7 @@ import {
   RangePicker, rangeQuery, useRange, type RangeOption, rangeLabel,
 } from '@/components/ui'
 import { formatPaise } from '@/lib/utils'
+import { MoreActions } from '@/components/MoreActions'
 import { CsvButton } from './shared'
 import { Printer } from 'lucide-react'
 import { useSession } from '@/lib/session'
@@ -90,10 +91,10 @@ export default function CollectionSummaries() {
         title="Fee collection summaries"
         description="Collections by day, mode, head and collector."
         actions={
-          <div className="flex gap-2">
+          <MoreActions>
             <CsvButton href={`${BASE}?${q}&group=${group}`} label="Export day book" />
             <Button variant="secondary" onClick={printCollection} disabled={!daily.data}><Printer className="h-4 w-4" /> Print</Button>
-          </div>
+          </MoreActions>
         }
       />
       <PageBody>
