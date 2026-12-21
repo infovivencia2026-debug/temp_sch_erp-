@@ -25,8 +25,8 @@ const view = (r: HistoryNotice): ConnectCampaign => ({
 
 /** The template of a mirrored message; its media_name is "tpl:{json}", which is cut short when long. */
 export const MIRROR_TEMPLATE = `CASE WHEN m.media_name LIKE 'tpl:%' AND json_valid(substr(m.media_name, 5)) THEN json_extract(substr(m.media_name, 5), '$.n') END`
-/** Messages the other app sent after the one-time copy. */
-export const MIRRORED = `m.direction = 'out' AND m.message_log_id IS NULL AND m.wa_id LIKE 'wamid.%' AND m.at > coalesce((SELECT max(queued_at) FROM wa_history_log), '')`
+/** Messages the other app sent after the one-time copy. Ten minutes on, as our copy of a message is stamped a little later than its log row, and the last notice would show twice. */
+export const MIRRORED = `m.direction = 'out' AND m.message_log_id IS NULL AND m.wa_id LIKE 'wamid.%' AND m.at > coalesce((SELECT strftime('%Y-%m-%dT%H:%M:%fZ', max(queued_at), '+10 minutes') FROM wa_history_log), '')`
 
 const GAP_MS = 10 * 60_000, MIN_SIZE = 5
 interface Minute { template: string; minute: string; n: number; failed: number; first_id: string; has_media: number }
