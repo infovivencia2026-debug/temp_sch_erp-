@@ -111,7 +111,7 @@ html.dark .gm .gm-avatar { color: #062e6f; }
 }
 @media (hover: hover) { .gm .gm-back:hover { background: var(--gm-hover); border-color: #c7d0dd; color: var(--gm-text); } }
 .gm .gm-compose {
-  height: 56px; padding: 0 24px 0 18px; border-radius: 16px; border: 0; background: var(--gm-compose); color: var(--gm-active-text);
+  flex-shrink: 0; height: 56px; padding: 0 24px 0 18px; border-radius: 16px; border: 0; background: var(--gm-compose); color: var(--gm-active-text);
   font: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; align-self: flex-start;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transition: background-color .15s ease, box-shadow .18s ease, transform .12s ease;
 }
@@ -279,12 +279,14 @@ html.dark .gm .gm-row .draft-tag { color: #f28b82; }
 
 /* ---------- Compose, desktop: Gmail's floating window ---------- */
 .gm .gm-cwin {
-  position: fixed; right: 24px; bottom: 0; z-index: 66; width: min(540px, calc(100vw - 48px)); height: min(600px, calc(100dvh - 72px));
+  position: fixed; right: 24px; bottom: 0; z-index: 66; width: min(540px, calc(100vw - 48px)); height: min(720px, calc(100dvh - 16px));
   display: flex; flex-direction: column; background: var(--gm-surface); border-radius: 8px 8px 0 0; overflow: hidden;
   box-shadow: 0 8px 10px 1px rgba(0, 0, 0, .14), 0 3px 14px 2px rgba(0, 0, 0, .12), 0 5px 5px -3px rgba(0, 0, 0, .2);
   font-family: Roboto, Arial, sans-serif; font-size: 14px; color: var(--gm-text);
 }
 .gm .gm-cwin.min { height: 40px; width: 280px; }
+/* Drawn smaller while writing so the whole signature shows; the mail itself keeps its size. */
+.gm .gm-cwin.normal .gm-cbody [data-sig] { zoom: .8; }
 .gm .gm-cwin.full { inset: 0; margin: auto; width: min(1100px, calc(100vw - 160px)); height: min(820px, calc(100dvh - 80px)); border-radius: 8px; z-index: 67; }
 .gm .gm-cscrim { position: fixed; inset: 0; z-index: 66; background: rgba(0, 0, 0, .5); border: 0; }
 .gm .gm-cwin-bar { height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 15px; background: #404040; color: #fff; font-size: 14px; font-weight: 500; }
