@@ -11,7 +11,8 @@ import {
 import { PickerMenu } from '@/components/PickerMenu'
 import { useToast } from '@/components/Toast'
 import { cn, formatDate, formatDateTime } from '@/lib/utils'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { useBackToErp } from '@/lib/back-to-erp'
 import { useSession } from '@/lib/session'
 import { usePhone } from '@/lib/viewport'
 import { useOverlayHistory } from '@/lib/overlay-history'
@@ -119,8 +120,6 @@ export default function Inbox() {
   const toast = useToast()
   const session = useSession()
   const phone = usePhone()
-  const navigate = useNavigate()
-  const seg = useLocation().pathname.split('/')[1] ?? ''
   const [view, setView] = useState<View>('inbox')
   const [q, setQ] = useState('')
   const dq = useDeferredValue(q.trim())
@@ -176,7 +175,7 @@ export default function Inbox() {
   }, [])
   /* Always a push to the Communication hub: in the app WebView the history
      before Mail is not reliable (idx 0), and a relative step left the app. */
-  const backToErp = () => navigate(`/${seg}/communication`)
+  const backToErp = useBackToErp()
 
   const box = useQuery({ queryKey: ['mail', 'box'], queryFn: () => api.call('GET /comms/mail/box') })
   const labels = useQuery({ queryKey: ['mail', 'labels'], queryFn: () => api.call('GET /comms/mail/labels'), enabled: !!box.data?.address })

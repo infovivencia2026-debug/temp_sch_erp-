@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { useBackToErp } from '@/lib/back-to-erp'
 import { ArrowLeft, ArrowRight, Camera, FileText, Home, Info as InfoIcon, MapPin, Menu as MenuIcon, MessagesSquare, Mic, PenLine, Send, Sticker, Video, X, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ConnectConversation, ConnectMatch, ConnectMessage, ConnectState, ConnectThread } from '@shared/api/feature_yajur_connect'
@@ -98,8 +99,6 @@ export default function YajurConnect() {
   const openId = params.get('c')
   const tabParam = params.get('tab') as Tab | null
   const phone = usePhone()
-  const navigate = useNavigate()
-  const seg = useLocation().pathname.split('/')[1] ?? ''
   const overview = useConnectOverview()
   const [drawer, setDrawer] = useState(false)
   const closeDrawer = useOverlayHistory(drawer, () => setDrawer(false))
@@ -116,7 +115,7 @@ export default function YajurConnect() {
     document.body.setAttribute('data-scroll-lock', '')
     return () => document.body.removeAttribute('data-scroll-lock')
   }, [])
-  const backToErp = () => navigate(`/${seg}/communication`)
+  const backToErp = useBackToErp()
   const setOpenId = (id: string | null) => {
     const next = new URLSearchParams(params)
     if (id) { next.set('c', id); next.delete('tab') }

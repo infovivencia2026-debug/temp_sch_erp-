@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api'
 import { staffLayoutOn } from '@/lib/staff-layout'
+import { landingOf } from '@/lib/back-to-erp'
 import { Suspense, lazy, useEffect, useMemo, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useParams, Link, useLocation } from 'react-router-dom'
 import { useTabs } from '@/lib/tabs'
@@ -37,7 +38,7 @@ const HelpCentre = lazy(() => import('@/features/help/HelpCentre'))
 // The design reference sheet: platform admins, or ?elements=1. In no navigation.
 const ElementsGallery = lazy(() => import('@/features/design/ElementsGallery'))
 import {
-  CatalogProvider, useCatalog, useResolvedRole, useFeature, featurePath, firstUsable,
+  CatalogProvider, useCatalog, useResolvedRole, useFeature, featurePath,
 } from '@/lib/catalog'
 import { Shell } from '@/components/Shell'
 import ChunkBoundary, { clearChunkReloadGuard } from '@/components/ChunkBoundary'
@@ -191,7 +192,7 @@ function RoleIndex() {
      Taking sections[0].features[0] meant a role whose first catalogued entry
      is unbuilt landed on a placeholder -- one the navigation would never have
      offered, since it hides unbuilt items. super_admin did exactly this. */
-  const first = firstUsable(role)
+  const first = landingOf(role)
   if (!first) {
     /* Two very different reasons for an empty workspace, and they used to read
        the same.

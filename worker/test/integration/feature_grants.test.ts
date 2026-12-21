@@ -44,6 +44,22 @@ describe('feature grants', () => {
     expect(keysOf(body)).toContain(FEATURE)
     await E.TENANT_TEST.prepare(`DELETE FROM user_roles WHERE user_id = ? AND role_id = ?`).bind(IDS.teacher, made.body.id).run()
   })
+
+  it('a person with only a school-made role gets one workspace, not one per screen', async () => {
+    const T = E.TENANT_TEST
+    const made = await api('admin', 'POST', '/admin/roles', { name: 'Digital media' })
+    const before = (await T.prepare(`SELECT role_id FROM user_roles WHERE user_id = ?`).bind(IDS.teacher).all<{ role_id: string }>()).results
+    const keys = [FEATURE, 'faculty.communication.gallery_albums', 'faculty.communication.inbox']
+    await T.prepare(`DELETE FROM user_roles WHERE user_id = ?`).bind(IDS.teacher).run()
+    await T.prepare(`INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)`).bind(IDS.teacher, made.body.id).run()
+    await api('admin', 'PUT', `/admin/users/${IDS.teacher}/permissions`, { permission_keys: keys })
+    const { body } = await api('teacher', 'GET', '/catalog')
+    expect(body.roles.map((r: any) => r.key)).toEqual(['faculty'])
+    expect(keysOf(body)).toEqual(expect.arrayContaining(keys))
+    await api('admin', 'PUT', `/admin/users/${IDS.teacher}/permissions`, { permission_keys: [] })
+    await T.prepare(`DELETE FROM user_roles WHERE user_id = ?`).bind(IDS.teacher).run()
+    for (const r of before) await T.prepare(`INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)`).bind(IDS.teacher, r.role_id).run()
+  })
 })
 
 /* One item per catalogue key, each naming its workspace: the same name in two

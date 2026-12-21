@@ -378,6 +378,29 @@ export async function getCatalog(c: Ctx): Promise<CatalogResponse> {
     if (out.sections.length > 0) roles.push(out)
   }
 
+  /* ONE WORKSPACE FOR A PERSON WITH ONLY A SCHOOL-MADE ROLE (owner, 2026-12-21).
+     Each granted screen opened the workspace it is catalogued under, so a staff
+     member given Yajur Connect and Mail had an "institution_admin" workspace
+     holding one and a "faculty" one holding the other, and the menu showed one
+     at a time. They are joined under the workspace with the most screens. */
+  if (!c.id.platformAdmin && held.size === 0 && roles.length > 1) {
+    const size = (r: Role) => r.sections.reduce((n, s) => n + s.features.length, 0)
+    const host = roles.reduce((a, b) => (size(b) > size(a) ? b : a))
+    const names = new Set(host.sections.flatMap((s) => s.features.map((f) => f.name)))
+    for (const ro of roles) {
+      if (ro === host) continue
+      for (const s of ro.sections) {
+        const extra = s.features.filter((f) => !names.has(f.name))
+        if (!extra.length) continue
+        for (const f of extra) names.add(f.name)
+        const same = host.sections.find((x) => x.slug === s.slug)
+        if (same) same.features.push(...extra)
+        else host.sections.push({ ...s, features: extra })
+      }
+    }
+    roles.splice(0, roles.length, host)
+  }
+
   if (directFeatures.size > 0) {
     const emitted = new Set<string>()
     /* ONE SCREEN, ONE ROW, WHATEVER IT IS KEYED AS.
