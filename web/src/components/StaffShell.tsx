@@ -349,26 +349,18 @@ export function StaffHeaderContent({ signIns, dashboard, extra, menu }: { signIn
      the top row beside the menu, then the greeting, the full name large, the
      staff ID with today's sign-in times, and search across the width. */
   if (phone) {
-    /* One row (owner, 2026-11-23): photo, then greeting, name and ID beside it,
-       icons on the right. The name wraps to a second line rather than "…". */
+    /* One row (owner, 2026-11-23), icons on the right. */
     return (
-      /* phone-head: at large text the name goes under the photo instead of
-         being squeezed letter by letter beside it (index.css). */
+      /* phone-head: at large text the code goes under the icons instead of
+         being squeezed letter by letter beside them (index.css). */
       /* Menu on the left, photo on the right (owner, 2026-12-14). */
       <div className="phone-head-wrap"><div className="phone-head flex min-w-0 flex-1 items-center gap-3">
         {/* order-first: the shared button carries order-last for the wider bars. */}
         <div className="order-first shrink-0 [&>button]:ml-0">{menu}</div>
-        <div className="phone-head-name min-w-0 flex-1">
-          {dashboard && <>
-            <p className="text-[18px] font-extrabold leading-tight tracking-[-0.01em] overflow-hidden text-ellipsis [overflow-wrap:normal]">{fullName || first}</p>
-            {(d?.employee_code || times) && (
-              <p className="text-[12px] font-medium text-muted-foreground tabular-nums">
-                {d?.employee_code && <>ID: <span className="font-bold text-warning">{d.employee_code}</span></>}
-                {d?.employee_code && times && ' • '}{times}
-              </p>
-            )}
-          </>}
-        </div>
+        {/* Only the staff code, no name (owner, 2026-12-21); a parent or student has none, so nothing. */}
+        {dashboard && d?.employee_code
+          ? <p className="phone-head-name min-w-0 flex-1 truncate text-[18px] font-extrabold leading-tight tabular-nums">{d.employee_code}</p>
+          : <span className="flex-1" />}
         <div className="flex shrink-0 items-center gap-1"><AssistantHeaderButton /><CommandSearch /><Notifications /><span className="ml-3 shrink-0"><PersonAvatar name={fullName || '?'} photoId={session.user?.avatar_key} size={44} /></span></div>
       </div></div>
     )
