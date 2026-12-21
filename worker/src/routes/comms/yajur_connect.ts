@@ -15,7 +15,7 @@ import { HttpError, badRequest, isUUID, like, now, ok, readJSON, uuid } from '..
 import { loadGuard, permits } from '../admin/msg_guard'
 import { MessagingError, kickDispatch, openSecretEnv, queueMessage, scopeOf } from '../../services/messaging'
 import { CONNECT_SOURCE, queueChatText, recordOutbound } from '../../services/wa_connect'
-import { connectLabel } from '../../services/wa_send'
+import { cleanImage, connectLabel } from '../../services/wa_send'
 import { keepFile, metaFile, waAuth } from '../../services/wa_media'
 import { registerYajurConnectSend } from './yajur_connect_send'
 import { registerYajurConnectLog } from './yajur_connect_log'
@@ -23,7 +23,7 @@ import { registerYajurConnectOverview } from './yajur_connect_overview'
 import { registerYajurConnectPeople } from './yajur_connect_people'
 import { registerYajurConnectInsights } from './yajur_connect_insights'
 import { registerYajurConnectEvents } from './yajur_connect_events'
-import { registerYajurConnectTemplates } from './yajur_connect_templates'
+import { liveNames, registerYajurConnectTemplates } from './yajur_connect_templates'
 import type {
   ConnectAutoReply, ConnectAutoReplyBody, ConnectContact, ConnectConversation, ConnectMatch, ConnectMessage, ConnectState, ConnectTemplate,
 } from '@shared/api/feature_yajur_connect'
@@ -117,9 +117,11 @@ function paramsOf(waParams: string | null, body: string | null): string[] {
 }
 
 async function templates(c: Ctx): Promise<ConnectTemplate[]> {
-  const r = await c.db.prepare(`SELECT code, wa_template_name, body, wa_params FROM message_templates WHERE channel = 'whatsapp' AND is_active = 1
-      AND trim(coalesce(wa_template_name, '')) <> '' AND substr(code, 1, 8) = 'connect_' ORDER BY code`).all<{ code: string; wa_template_name: string; body: string | null; wa_params: string | null }>()
-  return r.results.map((t) => ({ code: t.code, name: connectLabel(t.code), params: paramsOf(t.wa_params, t.body), body: t.body ?? '' }))
+  const live = await liveNames(c)
+  const r = await c.db.prepare(`SELECT code, wa_template_name, body, wa_params, coalesce(has_image_header, 0) AS has_image_header FROM message_templates WHERE channel = 'whatsapp' AND is_active = 1
+      AND trim(coalesce(wa_template_name, '')) <> '' AND substr(code, 1, 8) = 'connect_' ORDER BY code`).all<{ code: string; wa_template_name: string; body: string | null; wa_params: string | null; has_image_header: number }>()
+  return r.results.filter((t) => !live || live.has(t.wa_template_name.trim()))
+    .map((t) => ({ code: t.code, name: connectLabel(t.code), params: paramsOf(t.wa_params, t.body), body: t.body ?? '', has_image_header: t.has_image_header === 1 }))
 }
 
 async function contactOf(c: Ctx, conv: ConvRow): Promise<ConnectContact> {
@@ -206,7 +208,7 @@ export function registerYajurConnect(r: Router): void {
       args.push(l)
     }
     const rows = await c.db.prepare(`${CONV_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-        ORDER BY coalesce(c.last_message_at, c.created_at) DESC LIMIT 300`).bind(...args).all<ConvRow>()
+        ORDER BY coalesce(c.last_message_at, c.created_at) DESC LIMIT 2000`).bind(...args).all<ConvRow>()
     const g = await loadGuard(c)
     return { items: rows.results.map(viewConv), guard_on: g.mode !== 'everyone' && !g.unguarded.has('whatsapp'), test_numbers: [...g.allowed].filter((k) => k.startsWith('phone:')).length, can_write: can(c.id, WRITE) }
   })
@@ -302,8 +304,10 @@ export function registerYajurConnect(r: Router): void {
 
   r.get('/comms/yajur-connect/media/{mid}', READ, async (c) => {
     const mid = c.params.mid
-    if (!isUUID(mid)) throw badRequest('bad id')
-    const m = await c.db.prepare(`SELECT media_id, media_mime FROM wa_messages WHERE id = ?`).bind(mid).first<{ media_id: string | null; media_mime: string | null }>()
+    const notice = /^cmp_[a-z0-9]{1,40}$/i.test(mid)
+    if (!notice && !isUUID(mid)) throw badRequest('bad id')
+    const m = await c.db.prepare(notice ? `SELECT header_image_url AS media_id, 'image/jpeg' AS media_mime FROM wa_history_notices WHERE id = ? AND header_image_url LIKE 'r2:%'`
+      : `SELECT media_id, media_mime FROM wa_messages WHERE id = ?`).bind(mid).first<{ media_id: string | null; media_mime: string | null }>()
     if (!m?.media_id) throw new HttpError(404, 'no media on this message')
     // Sent from Yajur Connect by link: fetch that https link (only links Connect itself stored).
     if (m.media_id.startsWith('url:')) {
@@ -411,7 +415,7 @@ export function registerYajurConnect(r: Router): void {
 
   r.typed('POST /comms/yajur-connect/{id}/reply', WRITE, async (c) => {
     const conv = await convOr404(c)
-    const b = await readJSON<{ text?: string; template_code?: string; vars?: Record<string, unknown> }>(c.req)
+    const b = await readJSON<{ text?: string; template_code?: string; vars?: Record<string, unknown>; header_image_url?: string | null }>(c.req)
     const text = String(b.text ?? '').trim(), code = String(b.template_code ?? '').trim()
     if (!text && !code) throw badRequest('write a reply or choose a template')
     if (text && code) throw badRequest('send either text or a template, not both')
@@ -425,6 +429,7 @@ export function registerYajurConnect(r: Router): void {
     } else {
       const tpl = (await templates(c)).find((t) => t.code === code)
       if (!tpl) throw badRequest('that is not an approved WhatsApp template of this school')
+      const image = cleanImage(tpl, b.header_image_url)
       const contact = await contactOf(c, conv)
       // Every blank filled before anything goes out (owner, 2026-11-09: a fee reminder went with {{fee_name}} in it).
       const given: Record<string, string> = {}
@@ -438,7 +443,7 @@ export function registerYajurConnect(r: Router): void {
       const res = await queueMessage(scopeOf(c), {
         channel: 'whatsapp', template_code: code, recipient: '+' + conv.phone, student_id: conv.student_id, exact_channel: true, force: true,
         source_kind: CONNECT_SOURCE, source_id: conv.id, occurrence_key: uuid(),
-        vars,
+        vars, media: image ? { kind: 'image', url: image } : null,
       }).catch(notQueued)
       const body = res.id ? (await c.db.prepare(`SELECT body FROM message_log WHERE id = ?`).bind(res.id).first<{ body: string | null }>())?.body : null
       out = await recordOutbound(c.db, c.id.institution!.id, conv.id, 'template', body || code, res.id, { user: c.id.userId })

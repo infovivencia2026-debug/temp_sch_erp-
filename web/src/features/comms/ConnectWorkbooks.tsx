@@ -221,12 +221,12 @@ function SectionCard({ section, date, template: t, sent, photos, setPhotos, addP
     header_image_url: photo?.url ?? null,
     audience: { scope: 'sections', ids: [section.id], relation: 'both' },
   })
-  const ready = !!t && photos.length > 0 && verified && !missing(t, values)
+  const ready = !!t && photos.length > 0 && verified && !missing(t, values, photos[0]?.url)
   // The audiences list gives each card its parent count at once; once a template is chosen the preview count takes over.
   const preview = useQuery({
     queryKey: ['connect', 'preview', 'workbook', section.id, date, t?.code ?? ''],
-    queryFn: () => api.call('POST /comms/yajur-connect/send/preview', { body: body(undefined, 1) }),
-    enabled: !!t && !missing(t, values),
+    queryFn: () => api.call('POST /comms/yajur-connect/send/preview', { body: body(photos[0], 1) }),
+    enabled: !!t && !missing(t, values, photos[0]?.url),
     staleTime: 60_000,
   })
   const p = preview.data

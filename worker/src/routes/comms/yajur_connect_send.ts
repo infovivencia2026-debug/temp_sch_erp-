@@ -12,6 +12,8 @@ import {
   CAMPAIGN_SELECT, CAMPAIGN_SOURCE, audienceLabel, campaignCounts, cleanBroadcast, cleanImage, cleanRepeat, cleanValues, fillValues, parentCountsBySection, previewBroadcast,
   recipientStatus, runBroadcast, sendTemplates, templateOr400, viewCampaign, viewSchedule, type CampaignRow, type ScheduleRow,
 } from '../../services/wa_send'
+import { historyNotice, historyNotices, isHistoryId } from '../../services/wa_history'
+import { liveNames } from './yajur_connect_templates'
 import { registerWaHeaderImage } from './wa_header_image'
 import type { ConnectBroadcastBody, ConnectNewBody, ConnectPerson, ConnectScheduleBody, ConnectTestBody } from '@shared/api/feature_yajur_connect'
 
@@ -37,7 +39,10 @@ async function scheduleView(c: Ctx, r: ScheduleRow) {
 
 export function registerYajurConnectSend(r: Router): void {
   registerWaHeaderImage(r, WRITE)
-  r.typed('GET /comms/yajur-connect/send/templates', WRITE, async (c) => ({ items: await sendTemplates(c.db), school_name: c.id.institution?.name ?? '' }))
+  r.typed('GET /comms/yajur-connect/send/templates', WRITE, async (c) => {
+    const live = await liveNames(c)
+    return { items: (await sendTemplates(c.db)).filter((t) => !live || live.has(t.wa_name)).map(({ wa_name: _, ...t }) => t), school_name: c.id.institution?.name ?? '' }
+  })
 
   r.typed('GET /comms/yajur-connect/send/audiences', WRITE, async (c) => {
     const cls = await c.db.prepare(`SELECT id, name FROM classes ORDER BY level, name`).all<{ id: string; name: string }>()
@@ -137,7 +142,7 @@ export function registerYajurConnectSend(r: Router): void {
   r.typed('GET /comms/yajur-connect/campaigns', WRITE, async (c) => {
     const rows = (await c.db.prepare(`${CAMPAIGN_SELECT} ORDER BY w.created_at DESC LIMIT 200`).all<CampaignRow>()).results
     const counts = await campaignCounts(c.db, rows.map((x) => x.id))
-    return { items: rows.map((x) => viewCampaign(x, counts.get(x.id) ?? {})) }
+    return { items: [...rows.map((x) => viewCampaign(x, counts.get(x.id) ?? {})), ...await historyNotices(c.db)].sort((a, b) => b.created_at.localeCompare(a.created_at)) }
   })
 
   r.typed('POST /comms/yajur-connect/campaigns', WRITE, async (c) => {
@@ -148,6 +153,7 @@ export function registerYajurConnectSend(r: Router): void {
   })
 
   r.typed('GET /comms/yajur-connect/campaigns/{id}', WRITE, async (c) => {
+    if (isHistoryId(c.params.id)) return historyNotice(c.db, c.params.id)
     if (!isUUID(c.params.id)) throw badRequest('invalid campaign id')
     const row = await c.db.prepare(`${CAMPAIGN_SELECT} WHERE w.id = ?`).bind(c.params.id).first<CampaignRow>()
     if (!row) throw new HttpError(404, 'that campaign does not exist')

@@ -1,5 +1,6 @@
 /* Yajur Connect Log (comms.connect.read): every WhatsApp message in
-   message_log, newest first, with the parent's or staff member's name where
+   message_log, and those the school's earlier Connect app sent
+   (wa_history_log), newest first, with the parent's or staff member's name where
    the number matches one. Filters: status, type, a date range (queued day, UTC) and
    a search over the number, the template and the name. 50 a page. */
 import type { Router } from '../../router'
@@ -7,6 +8,7 @@ import { badRequest } from '../../http'
 import { normalisePhone } from '../admin/msg_guard'
 import { recipientStatus } from '../../services/wa_send'
 import { isoZ } from './common'
+import { MIRRORED, MIRROR_TEMPLATE } from '../../services/wa_history'
 import type { ConnectLogItem, ConnectRecipientStatus } from '@shared/api/feature_yajur_connect'
 
 const PAGE = 50
@@ -27,10 +29,18 @@ const KNOWN = Object.values(TYPE_SOURCE)
 const typeOf = (src: string | null): ConnectLogType =>
   (Object.keys(TYPE_SOURCE) as (keyof typeof TYPE_SOURCE)[]).find((k) => TYPE_SOURCE[k] === src) ?? 'alert'
 
+/* In one shape: the ERP's own rows, the copied history, and what the other app
+   has sent since that copy (its messages arrive in wa_messages). */
+const SRC = `(SELECT id, recipient, template_code, status, error, body, source_kind, queued_at, sent_at, NULL AS h_name, NULL AS h_relation, NULL AS h_student
+    FROM message_log WHERE channel = 'whatsapp'
+  UNION ALL SELECT id, recipient, template, status, error, body, 'wa_campaign', queued_at, queued_at, name, relation, student_name FROM wa_history_log
+  UNION ALL SELECT m.id, '+' || c.phone, ${MIRROR_TEMPLATE}, coalesce(m.status, 'sent'), NULL, m.text, CASE WHEN m.kind = 'template' THEN 'wa_campaign' ELSE 'wa_connect' END, m.at, m.at, NULL, NULL, NULL
+    FROM wa_messages m JOIN wa_conversations c ON c.id = m.conversation_id WHERE ${MIRRORED})`
+
 export function registerYajurConnectLog(r: Router, perm: string): void {
   r.typed('GET /comms/yajur-connect/log', perm, async (c) => {
     const q = c.url.searchParams
-    const where = [`m.channel = 'whatsapp'`], args: unknown[] = []
+    const where = ['1 = 1'], args: unknown[] = []
     const status = q.get('status') || ''
     if (status) {
       if (!(status in STATUS_SQL)) throw badRequest('unknown status')
@@ -45,8 +55,8 @@ export function registerYajurConnectLog(r: Router, perm: string): void {
       else if (type in TYPE_SOURCE) { where.push(`m.source_kind = ?`); args.push(TYPE_SOURCE[type as keyof typeof TYPE_SOURCE]) }
       else throw badRequest('unknown type')
     }
-    if (from) { where.push(`substr(m.queued_at, 1, 10) >= ?`); args.push(from) }
-    if (to) { where.push(`substr(m.queued_at, 1, 10) <= ?`); args.push(to) }
+    if (from) { where.push(`m.queued_at >= ?`); args.push(from) }
+    if (to) { where.push(`m.queued_at < date(?, '+1 day')`); args.push(to) }
 
     // Every known number with its name: guardians first, then staff.
     // With a guardian, the relation and one of their children, shown under the number.
@@ -67,8 +77,9 @@ export function registerYajurConnectLog(r: Router, perm: string): void {
     if (term) {
       const lower = term.toLowerCase(), digits = term.replace(/\D/g, '')
       const hits = [...names].filter(([, n]) => n.toLowerCase().includes(lower)).map(([k]) => k).slice(0, 50)
-      const ors = [`m.template_code LIKE ?`]
-      args.push(`%${term.replace(/[%_]/g, '')}%`)
+      const ors = [`m.template_code LIKE ?`, `m.h_name LIKE ?`, `m.h_student LIKE ?`]
+      const like = `%${term.replace(/[%_]/g, '')}%`
+      args.push(like, like, like)
       if (digits.length >= 4) { ors.push(`m.recipient LIKE ?`); args.push(`%${digits}%`) }
       for (const k of hits) { ors.push(`m.recipient LIKE ?`); args.push(`%${k}`) }
       where.push(`(${ors.join(' OR ')})`)
@@ -79,20 +90,20 @@ export function registerYajurConnectLog(r: Router, perm: string): void {
     // The count chips: the same filters without the status one, plus parents' replies in the date range.
     const noStatus = status ? where.filter((x) => x !== STATUS_SQL[status as ConnectRecipientStatus]).join(' AND ') : w
     const tally = await c.db.prepare(`SELECT sum(m.status = 'delivered') AS delivered, sum(m.status = 'read') AS read, sum(m.status IN ('failed','suppressed')) AS failed
-        FROM message_log m WHERE ${noStatus}`).bind(...args).first<{ delivered: number | null; read: number | null; failed: number | null }>()
+        FROM ${SRC} m WHERE ${noStatus}`).bind(...args).first<{ delivered: number | null; read: number | null; failed: number | null }>()
     const rw = [`direction = 'in'`], ra: unknown[] = []
     if (from) { rw.push(`substr(at, 1, 10) >= ?`); ra.push(from) }
     if (to) { rw.push(`substr(at, 1, 10) <= ?`); ra.push(to) }
     const replies = await c.db.prepare(`SELECT count(*) AS n FROM wa_messages WHERE ${rw.join(' AND ')}`).bind(...ra).first<{ n: number }>()
-    const total = await c.db.prepare(`SELECT count(*) AS n FROM message_log m WHERE ${w}`).bind(...args).first<{ n: number }>()
-    const rows = await c.db.prepare(`SELECT m.id, m.recipient, m.template_code, m.status, m.error, m.body, m.source_kind, ${isoZ('m.queued_at')} AS queued_at, ${isoZ('m.sent_at')} AS sent_at
-        FROM message_log m WHERE ${w} ORDER BY m.queued_at DESC, m.id LIMIT ? OFFSET ?`).bind(...args, PAGE, page * PAGE)
-      .all<{ id: string; recipient: string; template_code: string | null; status: string; error: string | null; body: string | null; source_kind: string | null; queued_at: string; sent_at: string | null }>()
+    const total = await c.db.prepare(`SELECT count(*) AS n FROM ${SRC} m WHERE ${w}`).bind(...args).first<{ n: number }>()
+    const rows = await c.db.prepare(`SELECT m.id, m.recipient, m.template_code, m.status, m.error, m.body, m.source_kind, ${isoZ('m.queued_at')} AS queued_at, ${isoZ('m.sent_at')} AS sent_at, m.h_name, m.h_relation, m.h_student
+        FROM ${SRC} m WHERE ${w} ORDER BY m.queued_at DESC, m.id LIMIT ? OFFSET ?`).bind(...args, PAGE, page * PAGE)
+      .all<{ id: string; recipient: string; template_code: string | null; status: string; error: string | null; body: string | null; source_kind: string | null; queued_at: string; sent_at: string | null; h_name: string | null; h_relation: string | null; h_student: string | null }>()
     // body and type ride along beyond ConnectLogItem; the Delivery log reads them.
     const items: (ConnectLogItem & { body: string | null; type: ConnectLogType; relation: string | null; student_name: string | null })[] = rows.results.map((m) => ({
-      id: m.id, recipient: m.recipient, name: names.get(last10(m.recipient)) ?? null, template_code: m.template_code,
+      id: m.id, recipient: m.recipient, name: m.h_name ?? names.get(last10(m.recipient)) ?? null, template_code: m.template_code,
       status: recipientStatus(m.status), error: m.error, queued_at: m.queued_at, sent_at: m.sent_at, body: m.body, type: typeOf(m.source_kind),
-      relation: extra.get(last10(m.recipient))?.relation ?? null, student_name: extra.get(last10(m.recipient))?.student ?? null,
+      relation: m.h_relation ?? extra.get(last10(m.recipient))?.relation ?? null, student_name: m.h_student ?? extra.get(last10(m.recipient))?.student ?? null,
     }))
     return {
       items, total: Number(total?.n ?? 0), page, page_size: PAGE,

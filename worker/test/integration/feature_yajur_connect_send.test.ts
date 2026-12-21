@@ -12,7 +12,7 @@ const graphCalls: string[] = []
 const realFetch = globalThis.fetch
 const CODE = 'connect_notice'
 const audience = { scope: 'school', ids: [], relation: 'both' }
-const body = (extra: Record<string, unknown> = {}) => ({ name: 'Sports day', template_code: CODE, values: { note: 'Sports day for {{student_name}} is on Friday.' }, audience, ...extra })
+const body = (extra: Record<string, unknown> = {}) => ({ header_image_url: 'https://cdn.test/notice.jpg', name: 'Sports day', template_code: CODE, values: { note: 'Sports day for {{student_name}} is on Friday.' }, audience, ...extra })
 
 describe('communication.yajur_connect sending', () => {
   beforeAll(async () => {
@@ -50,6 +50,7 @@ describe('communication.yajur_connect sending', () => {
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ audience: { scope: 'classes', ids: [], relation: 'both' } }))).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ audience: { scope: 'school', ids: [], relation: 'uncle' } }))).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ header_image_url: 'http://x.test/a.png' }))).status).toBe(400)
+    expect((await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ header_image_url: null }))).status).toBe(400) // a picture template without its picture
     expect((await api('admin', 'POST', '/comms/yajur-connect/send', { guardian_id: 'x', template_code: CODE, values: { note: 'x' } })).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/schedules', { ...body(), repeat: 'hourly', run_at: new Date(Date.now() + 3600_000).toISOString() })).status).toBe(400)
     expect((await api('admin', 'POST', '/comms/yajur-connect/schedules', { ...body(), repeat: 'once', run_at: '2020-01-01T00:00:00Z' })).status).toBe(400)
@@ -99,7 +100,7 @@ describe('communication.yajur_connect sending', () => {
   })
 
   it('a template to one parent is queued and shows in their chat', async () => {
-    const r = await api('admin', 'POST', '/comms/yajur-connect/send', { guardian_id: IDS.guardian, template_code: CODE, values: { note: 'Please meet the class teacher.' } })
+    const r = await api('admin', 'POST', '/comms/yajur-connect/send', { guardian_id: IDS.guardian, template_code: CODE, values: { note: 'Please meet the class teacher.' }, header_image_url: 'https://cdn.test/notice.jpg' })
     expect(r.status).toBe(201)
     expect(r.body.message).toMatchObject({ direction: 'out', kind: 'template', status: 'queued' })
     expect(r.body.message.text).toBe('Dear Pavan Parent, about Chirag Test of Class 5 A: Please meet the class teacher.')

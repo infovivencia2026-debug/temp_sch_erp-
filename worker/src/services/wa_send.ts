@@ -26,10 +26,10 @@ const MAX_IDS = 90
 /** Only templates made for Yajur Connect (code connect_*) are offered there; the ERP's system templates keep their own mappings. */
 export const connectLabel = (code: string) => code.replace(/^connect_/, '').replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase())
 
-export async function sendTemplates(db: D1Database): Promise<ConnectSendTemplate[]> {
+export async function sendTemplates(db: D1Database): Promise<(ConnectSendTemplate & { wa_name: string })[]> {
   const r = await db.prepare(`SELECT code, wa_template_name, body, coalesce(has_image_header, 0) AS has_image_header FROM message_templates WHERE channel = 'whatsapp' AND is_active = 1
       AND trim(coalesce(wa_template_name, '')) <> '' AND substr(code, 1, 8) = 'connect_' ORDER BY code`).all<{ code: string; wa_template_name: string; body: string | null; has_image_header: number }>()
-  return r.results.map((t) => ({ code: t.code, name: connectLabel(t.code), body: t.body ?? '', fields: templatePlaceholders(t.body ?? '').filter((f) => f !== 'school_name'), has_image_header: t.has_image_header === 1 }))
+  return r.results.map((t) => ({ code: t.code, wa_name: t.wa_template_name.trim(), name: connectLabel(t.code), body: t.body ?? '', fields: templatePlaceholders(t.body ?? '').filter((f) => f !== 'school_name'), has_image_header: t.has_image_header === 1 }))
 }
 
 export async function templateOr400(db: D1Database, code: string): Promise<ConnectSendTemplate> {
@@ -53,9 +53,13 @@ export function cleanValues(t: ConnectSendTemplate, raw: unknown): Record<string
   return out
 }
 
-export function cleanImage(t: ConnectSendTemplate, raw: unknown): string | null {
+export function cleanImage(t: Pick<ConnectSendTemplate, 'has_image_header'>, raw: unknown): string | null {
   const u = String(raw ?? '').trim()
-  if (!u) return null
+  if (!u) {
+    // WhatsApp refuses a picture template sent without its picture.
+    if (t.has_image_header) throw badRequest('add the header image: this template is sent with a picture')
+    return null
+  }
   if (!t.has_image_header) throw badRequest('this template has no picture header, so it cannot carry a picture')
   if (u.length > 500 || !/^https:\/\/[^\s]+$/i.test(u)) throw badRequest('the header image must be an https:// link to the picture')
   return u

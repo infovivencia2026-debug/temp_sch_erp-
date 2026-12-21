@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type {
@@ -9,7 +10,7 @@ import {
   SEG_BAR, segClass,
 } from '@/components/ui'
 import { cn, formatDateTime } from '@/lib/utils'
-import FilePicker, { type UploadedFile } from '@/components/FilePicker'
+import HeaderImage from './ConnectHeaderImage'
 import SendNotice from './ConnectSendNotice'
 
 /* Yajur Connect sending (worker/src/routes/comms/yajur_connect_send.ts):
@@ -81,7 +82,7 @@ export function CheckBeforeSending({ onClose, onSend, pending, text, sampleTo, c
           <div className="rounded-2xl bg-[#e5ddd5] p-4 dark:bg-[#0b141a]">
             <div className="mb-1.5 text-[12px] font-bold text-[#075e54] dark:text-[#25d366]">{school || 'School'}</div>
             <div className="max-w-full rounded-[10px] rounded-bl-[2px] bg-white p-3 text-[14px] text-[#111] shadow-sm dark:bg-[#202c33] dark:text-[#e9edef]">
-              {image && <img src={image} alt="" className="mb-2 max-h-40 w-full rounded-md object-cover" />}
+              {image && <img src={image} alt="" className="mb-2 h-auto w-full rounded-md" />}
               <Wording text={text} />
             </div>
           </div>
@@ -100,20 +101,19 @@ export function CheckBeforeSending({ onClose, onSend, pending, text, sampleTo, c
   )
 }
 
-/** Template, its fields and the optional header picture: shared by one-parent and broadcast sends. */
+/** Template, its fields and its header picture: shared by one-parent and broadcast sends. */
 export function Compose({ templates, code, setCode, values, setValues, image, setImage }: {
   templates: ConnectSendTemplate[]; code: string; setCode: (v: string) => void; values: Record<string, string>; setValues: (v: Record<string, string>) => void
   image: string; setImage: (v: string) => void
 }) {
   const t = templates.find((x) => x.code === code)
-  const [file, setFile] = useState<UploadedFile | null>(null)
   if (templates.length === 0) {
     return <p className="text-[14px] text-muted-foreground">No approved WhatsApp template is mapped yet. Add one under Communication, Message channels, Wording.</p>
   }
   return (
     <div className="space-y-3">
       <Field label="Template">
-        <Select value={code} onChange={(v) => { setCode(v); setValues({}) }} placeholder="Choose a template" options={templates.map((x) => ({ value: x.code, label: x.name }))} />
+        <Select value={code} onChange={(v) => { setCode(v); setValues({}); setImage('') }} placeholder="Choose a template" options={templates.map((x) => ({ value: x.code, label: x.name }))} />
       </Field>
       {t && t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
         <Field key={f} label={fieldLabel(f)} hint="You can use {{parent_name}}, {{staff_name}}, {{student_name}} and {{class}}">
@@ -125,21 +125,16 @@ export function Compose({ templates, code, setCode, values, setValues, image, se
           Filled per recipient: {t.fields.filter((f) => MERGE_FIELDS.includes(f)).map(fieldLabel).join(', ')}.
         </p>
       )}
-      {t?.has_image_header && (
-        <Field label="Header picture (optional)" hint="JPEG or PNG, up to 5 MB. Only for a template approved with a picture header.">
-          <FilePicker value={file && file.url === image ? file : null} onChange={(f) => { setFile(f); setImage(f?.url ?? '') }}
-            endpoint="/api/v1/comms/yajur-connect/send/image" accept="image/jpeg,image/png" label="Choose a picture" />
-        </Field>
-      )}
+      {t?.has_image_header && <HeaderImage value={image} onChange={setImage} />}
     </div>
   )
 }
 
-export const missing = (t: ConnectSendTemplate | undefined, values: Record<string, string>) =>
-  !t || t.fields.some((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim())
+export const missing = (t: ConnectSendTemplate | undefined, values: Record<string, string>, image = '') =>
+  !t || (t.has_image_header && !image.trim()) || t.fields.some((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim())
 
-export function SendTab({ onOpenChat, initialCode = '', presetGuardian = '', presetStudent = '' }: { onOpenChat: (id: string) => void; initialCode?: string; presetGuardian?: string; presetStudent?: string }) {
-  const [mode, setMode] = useState<'one' | 'many' | 'test'>(presetGuardian || presetStudent ? 'one' : 'many')
+export function SendTab({ onOpenChat, onBack, startOne = false, initialCode = '', presetGuardian = '', presetStudent = '' }: { onOpenChat: (id: string) => void; /** Back to where the parent was picked. */ onBack: () => void; startOne?: boolean; initialCode?: string; presetGuardian?: string; presetStudent?: string }) {
+  const [mode, setMode] = useState<'one' | 'many' | 'test'>(startOne || presetGuardian || presetStudent ? 'one' : 'many')
   const templates = useQuery({ queryKey: ['connect', 'send-templates'], queryFn: () => api.call('GET /comms/yajur-connect/send/templates'), staleTime: 60_000 })
   if (templates.isLoading) return <Loading />
   if (templates.error) return <ErrorState error={templates.error} />
@@ -152,13 +147,13 @@ export function SendTab({ onOpenChat, initialCode = '', presetGuardian = '', pre
         <button type="button" role="tab" aria-selected={mode === 'one'} className={segClass(mode === 'one')} onClick={() => setMode('one')}>One parent</button>
         <button type="button" role="tab" aria-selected={mode === 'test'} className={segClass(mode === 'test')} onClick={() => setMode('test')}>Test</button>
       </div>
-      {mode === 'one' ? <OneParent templates={list} onOpenChat={onOpenChat} initialCode={initialCode} presetGuardian={presetGuardian} presetStudent={presetStudent} /> : mode === 'many' ? <SendNotice templates={list} initialCode={initialCode} /> : <TestSend templates={list} initialCode={initialCode} />}
+      {mode === 'one' ? <OneParent templates={list} onOpenChat={onOpenChat} onClose={() => (presetGuardian ? onBack() : setMode('many'))} initialCode={initialCode} presetGuardian={presetGuardian} presetStudent={presetStudent} /> : mode === 'many' ? <SendNotice templates={list} initialCode={initialCode} /> : <TestSend templates={list} initialCode={initialCode} />}
     </div>
     </SchoolName.Provider>
   )
 }
 
-function OneParent({ templates, onOpenChat, initialCode = '', presetGuardian = '', presetStudent = '' }: { templates: ConnectSendTemplate[]; onOpenChat: (id: string) => void; initialCode?: string; presetGuardian?: string; presetStudent?: string }) {
+function OneParent({ templates, onOpenChat, onClose, initialCode = '', presetGuardian = '', presetStudent = '' }: { templates: ConnectSendTemplate[]; onOpenChat: (id: string) => void; onClose: () => void; initialCode?: string; presetGuardian?: string; presetStudent?: string }) {
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [who, setWho] = useState<ConnectPerson | null>(null)
@@ -195,6 +190,10 @@ function OneParent({ templates, onOpenChat, initialCode = '', presetGuardian = '
   return (
     <Card>
       <div className="space-y-4 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[16px] font-semibold">Message a parent</h3>
+          <Button variant="ghost" size="sm" onClick={onClose}><X className="me-1 inline size-4 align-[-0.15em]" aria-hidden />Close</Button>
+        </div>
         {who ? (
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1 text-[14px]">
@@ -234,7 +233,7 @@ function OneParent({ templates, onOpenChat, initialCode = '', presetGuardian = '
         {send.data ? (
           <Button variant="secondary" onClick={() => onOpenChat(send.data!.conversation_id)}>Open chat</Button>
         ) : who && (
-          <Button disabled={missing(t, values)} pending={send.isPending} onClick={() => setChecking(true)}>Send</Button>
+          <Button disabled={missing(t, values, image)} pending={send.isPending} onClick={() => setChecking(true)}>Send</Button>
         )}
         {checking && who && t && (
           <CheckBeforeSending onClose={() => setChecking(false)} pending={send.isPending} action="Send now"
@@ -283,7 +282,7 @@ function TestSend({ templates, initialCode = '' }: { templates: ConnectSendTempl
           </div>
         )}
         <FormNotice error={send.error} ok={send.data ? 'Sent to the test number.' : undefined} />
-        <Button disabled={!phone || missing(t, values)} pending={send.isPending} onClick={() => send.mutate()}>Send test</Button>
+        <Button disabled={!phone || missing(t, values, image)} pending={send.isPending} onClick={() => send.mutate()}>Send test</Button>
       </div>
     </Card>
   )

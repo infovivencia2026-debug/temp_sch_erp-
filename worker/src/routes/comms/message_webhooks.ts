@@ -115,7 +115,7 @@ export async function whatsappWebhook(env: Env, req: Request, url: URL, ctx?: { 
     if (!status) { unmatched++; continue }
     // No ref echoed: find the ERP's own row by its wamid (message_log.provider_msg_id).
     const found = ref ? [ref[1], ref[2]] : st.id ? await byWamid(env, st.id) : null
-    if (!found) { unmatched++; continue }
+    if (!found) { if (st.id && await mirrorStatus(env, st.id, status)) applied++; else unmatched++; continue }
     const at = st.timestamp && /^\d+$/.test(st.timestamp) ? new Date(Number(st.timestamp) * 1000).toISOString() : new Date().toISOString()
     const err = st.errors?.[0]
     const detail = err ? `whatsapp ${err.code ?? ''}: ${err.title ?? err.message ?? ''}${err.error_data?.details ? ' - ' + err.error_data.details : ''}`.trim() : null
@@ -134,6 +134,19 @@ export async function whatsappWebhook(env: Env, req: Request, url: URL, ctx?: { 
     if (v?.messages?.length) stored += await storeInbound(env, v)
   }
   return json({ ok: true, applied, unmatched, opt_outs: optOuts, stored })
+}
+
+/** Delivered, read or failed for a message the other Connect app sent and copied here (wa_messages). Never steps back, as from read to delivered. */
+async function mirrorStatus(env: Env, wamid: string, status: Status): Promise<boolean> {
+  const schools = (await env.CONTROL.prepare(`SELECT * FROM institutions LIMIT 2000`).all<Institution>().catch(() => ({ results: [] as Institution[] }))).results
+  for (const inst of schools) {
+    try {
+      const r = await tenantDb(env, inst).prepare(`UPDATE wa_messages SET status = ?1 WHERE wa_id = ?2 AND direction = 'out' AND message_log_id IS NULL
+          AND CASE status WHEN 'read' THEN 0 WHEN 'delivered' THEN ?1 = 'read' ELSE 1 END`).bind(status, wamid).run()
+      if (r.meta.changes) return true
+    } catch { /* not migrated */ }
+  }
+  return false
 }
 
 /** [school, message] for a WhatsApp message id this ERP sent, or null. */

@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Clock } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ConnectAudience, ConnectBroadcastBody, ConnectRelation, ConnectRepeat, ConnectSendTemplate } from '@shared/api/feature_yajur_connect'
-import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Loading, Select } from '@/components/ui'
-import FilePicker, { type UploadedFile } from '@/components/FilePicker'
+import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea } from '@/components/ui'
+import HeaderImage from './ConnectHeaderImage'
 import { cn } from '@/lib/utils'
 import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
 import { TitleActions } from './connect-title'
@@ -64,7 +64,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const [code, setCode] = useState(templates.some((x) => x.code === initialCode) ? initialCode : '')
   const [values, setValues] = useState<Record<string, string>>({})
   const [image, setImage] = useState('')
-  const [scope, setScope] = useState<ConnectAudience['scope']>('school')
+  const [scope, setScope] = useState<ConnectAudience['scope']>('classes')
   const [ids, setIds] = useState<string[]>([])
   const [relation, setRelation] = useState<ConnectRelation>('both')
   const staff = scope === 'staff' || scope === 'departments'
@@ -73,14 +73,13 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const [done, setDone] = useState('')
   const [frozen, setFrozen] = useState<Frozen | null>(null)
   const [later, setLater] = useState(false)
-  const [file, setFile] = useState<UploadedFile | null>(null)
   const busy = useRef(false)
   const opts = useQuery({ queryKey: ['connect', 'audiences'], queryFn: () => api.call('GET /comms/yajur-connect/send/audiences'), staleTime: 300_000 })
   const t = templates.find((x) => x.code === code)
   const autoName = t ? `${t.name} · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''
-  const body: ConnectBroadcastBody = { name: name.trim() || autoName, template_code: code, values, header_image_url: image.trim() || null, audience: { scope, ids: scope === 'school' || scope === 'staff' ? [] : ids, relation } }
+  const body: ConnectBroadcastBody = { name: name.trim() || autoName, template_code: code, values, header_image_url: t?.has_image_header ? image.trim() || null : null, audience: { scope, ids: scope === 'school' || scope === 'staff' ? [] : ids, relation } }
   const audienceOk = scope === 'school' || scope === 'staff' || ids.length > 0
-  const messageOk = !!body.name && !missing(t, values)
+  const messageOk = !!body.name && !missing(t, values, image)
   const ready = audienceOk && messageOk
   const [key, setKey] = useState('')
   const json = JSON.stringify(body)
@@ -130,6 +129,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const needed = [
     !t && 'pick a template',
     t && t.fields.filter((f) => !MERGE_FIELDS.includes(f) && !(values[f] ?? '').trim()).map((f) => `fill ${fieldLabel(f)}`).join(', '),
+    t?.has_image_header && !image.trim() && 'add the header image',
     !audienceOk && `tick at least one ${scope === 'classes' ? 'class' : scope === 'sections' ? 'section' : 'department'}`,
   ].filter(Boolean).join(' · ')
   const counting = ready && !fresh && !preview.error
@@ -185,7 +185,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                 <h3 className="text-[16px] font-semibold">Message</h3>
                 {templates.length > 0 && (
                   <div className="min-w-0 flex-1 sm:max-w-[60%]">
-                    <Select value={code} onChange={(v) => { setCode(v); setValues({}) }} placeholder="Choose an approved template"
+                    <Select value={code} onChange={(v) => { setCode(v); setValues({}); setImage('') }} placeholder="Choose an approved template"
                       options={templates.map((x) => ({ value: x.code, label: `${x.name} · EN` }))} />
                   </div>
                 )}
@@ -194,25 +194,23 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
               {t && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
-                    <div key={f} className="min-w-0 space-y-1.5">
+                    <div key={f} className={cn('min-w-0 space-y-1.5', f === 'message' && 'sm:col-span-2')}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-medium">{fieldLabel(f)}</span>
+                        <span className="text-[14px] font-medium">{f === 'message' ? 'Notice message' : fieldLabel(f)}</span>
                         <div className="w-36 shrink-0"><Select value="" placeholder="Insert…" onChange={(v) => v && insert(f, v)}
                           options={(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => ({ value: k, label: fieldLabel(k) }))} /></div>
                       </div>
-                      <Input srLabel={fieldLabel(f)} value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} placeholder={`Enter ${fieldLabel(f).toLowerCase()}…`} />
+                      {/* WhatsApp refuses a line break inside a template's blank, so one becomes a space. */}
+                      {f === 'message'
+                        ? <Textarea aria-label="Notice message" value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v.replace(/[\r\n]+/g, ' ') })} placeholder="Enter notice message…" />
+                        : <Input srLabel={fieldLabel(f)} value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} placeholder={`Enter ${fieldLabel(f).toLowerCase()}…`} />}
                     </div>
                   ))}
                 </div>
               )}
               {t && <p className="text-[13px] text-muted-foreground">Personal details are filled separately for each parent. Use Insert to add a name or class.</p>}
-              {t?.has_image_header && (
-                <Field label="Header picture (optional)" hint="JPEG or PNG, up to 5 MB.">
-                  <FilePicker value={file && file.url === image ? file : null} onChange={(f) => { setFile(f); setImage(f?.url ?? '') }}
-                    endpoint="/api/v1/comms/yajur-connect/send/image" accept="image/jpeg,image/png" label="Choose a picture" />
-                </Field>
-              )}
               {t && <p className="text-right text-[13px] tabular-nums text-muted-foreground">{chars} characters</p>}
+              {t?.has_image_header && <HeaderImage value={image} onChange={setImage} />}
               {t && (
                 <details className="border-t pt-3 text-[14px]">
                   <summary className="cursor-pointer text-muted-foreground">View approved template text</summary>
@@ -245,7 +243,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
             </div>
             <div className="min-h-[220px] bg-[#e5ddd5] p-4 lg:min-h-[420px] dark:bg-[#0b141a]">
               <div className="max-w-full rounded-[10px] rounded-tl-[2px] bg-white p-3 text-[14px] text-[#111] shadow-sm dark:bg-[#202c33] dark:text-[#e9edef]">
-                {image.trim() && <img src={image} alt="" className="mb-2 max-h-48 w-full rounded-md object-cover" />}
+                {image.trim() && <img src={image} alt="" className="mb-2 h-auto w-full rounded-md" />}
                 {t ? (
                   <p className="whitespace-pre-wrap break-words"><LiveText text={t.body} values={values} sample={staff ? SAMPLE_STAFF : SAMPLE_PARENT} /></p>
                 ) : <p className="text-[#667781]">Pick a template to see the message here.</p>}

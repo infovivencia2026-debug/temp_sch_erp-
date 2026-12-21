@@ -54,7 +54,7 @@ export interface ConnectContact {
 }
 
 /** params: the blanks it has, in order; body: its wording with {{blanks}}. */
-export interface ConnectTemplate { code: string; name: string; params: string[]; body: string }
+export interface ConnectTemplate { code: string; name: string; params: string[]; body: string; has_image_header: boolean }
 
 export interface ConnectSending {
   /** The recipient guard holds messages to this number: replies queue but are not delivered. */
@@ -233,7 +233,7 @@ export interface YajurConnectApi {
   'GET /comms/yajur-connect/log': { query?: { status?: ConnectRecipientStatus; from?: string; to?: string; q?: string; page?: string }; res: ConnectLogList }
   'GET /comms/yajur-connect/{id}': { res: ConnectThread }
   'PUT /comms/yajur-connect/{id}': { body: { assigned_to?: string | null; labels?: string[]; state?: ConnectState }; res: ConnectConversation }
-  'POST /comms/yajur-connect/{id}/reply': { body: { text?: string; template_code?: string; vars?: Record<string, string> }; res: ConnectMessage }
+  'POST /comms/yajur-connect/{id}/reply': { body: { text?: string; template_code?: string; vars?: Record<string, string>; header_image_url?: string | null }; res: ConnectMessage }
   'POST /comms/yajur-connect/{id}/messages/{mid}/retry': { res: ConnectMessage }
   'DELETE /comms/yajur-connect/{id}/messages/{mid}': { res: { ok: true } }
 }

@@ -11,6 +11,7 @@ import {
   Switch, Textarea,
 } from '@/components/ui'
 import { SendTab } from './YajurConnectSend'
+import HeaderImage from './ConnectHeaderImage'
 import { CONNECT_MENU, type ConnectTabKey } from './connect-menu'
 import ConnectOverview, { useConnectOverview } from './ConnectOverview'
 import { TitleSlot } from './connect-title'
@@ -161,16 +162,20 @@ export default function YajurConnect() {
   }, [tab, openId, items, params, setParams])
   const goTab = (t: Tab, extra?: Record<string, string>) => {
     const next = new URLSearchParams(params)
-    next.delete('c'); next.set('tab', t)
+    // What an earlier Send was opened with must not open it again.
+    for (const k of ['c', 'guardian', 'student', 'template', 'notice', 'sections', 'to']) next.delete(k)
+    next.set('tab', t)
     for (const [k, v] of Object.entries(extra ?? {})) next.set(k, v)
     setParams(next)
   }
 
+  // A new form each time Message a parent is pressed, even from the Send screen.
+  const [sendKey, setSendKey] = useState(0)
   const label = tabs.find((t) => t.key === tab)?.label ?? 'Yajur Connect'
   const content = tab === 'overview' ? <ConnectOverview go={(t, chatId) => { if (chatId) setOpenId(chatId); else goTab(t === 'campaigns' ? 'history' : t) }} />
-    : tab === 'send' ? <SendTab onOpenChat={setOpenId} initialCode={params.get('template') ?? ''} presetGuardian={params.get('guardian') ?? ''} presetStudent={params.get('student') ?? ''} />
+    : tab === 'send' ? <SendTab key={[sendKey, params.get('to'), params.get('guardian'), params.get('student'), params.get('template')].join('|')} startOne={params.get('to') === 'one'} onBack={() => goTab('people')} onOpenChat={setOpenId} initialCode={params.get('template') ?? ''} presetGuardian={params.get('guardian') ?? ''} presetStudent={params.get('student') ?? ''} />
     : tab === 'people' ? <ConnectPeople onMessage={(guardianId, studentId) => goTab('send', { guardian: guardianId, student: studentId })} />
-    : tab === 'templates' ? <TemplatesTab onUse={(code) => { const next = new URLSearchParams(params); next.set('tab', 'send'); next.set('template', code); setParams(next, { replace: true }) }} />
+    : tab === 'templates' ? <TemplatesTab onUse={(code) => goTab('send', { template: code })} />
     : tab === 'history' ? <ConnectHistory onNew={() => goTab('send')} />
     : tab === 'workbooks' ? <ConnectWorkbooks />
     : tab === 'insights' ? <ConnectInsights />
@@ -240,7 +245,7 @@ export default function YajurConnect() {
             <span className="font-semibold">{label}</span>
           </div>
           {canWrite && (
-            <Button variant="secondary" size="sm" onClick={() => goTab('send')} aria-label="Message a parent">
+            <Button variant="secondary" size="sm" onClick={() => { setSendKey((n) => n + 1); goTab('send', { to: 'one' }) }} aria-label="Message a parent">
               <PenLine className="size-4" aria-hidden /><span className="max-[420px]:sr-only">Message a parent</span>
             </Button>
           )}
@@ -388,7 +393,7 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
   })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['connect'] }) }
   const send = useMutation({
-    mutationFn: (body: { text?: string; template_code?: string; vars?: Record<string, string> }) => api.call('POST /comms/yajur-connect/{id}/reply', { params: { id }, body }),
+    mutationFn: (body: { text?: string; template_code?: string; vars?: Record<string, string>; header_image_url?: string | null }) => api.call('POST /comms/yajur-connect/{id}/reply', { params: { id }, body }),
     onSuccess: refresh,
   })
   const fix = useMutation({
@@ -479,7 +484,7 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
             allowAttachments={false}
             height="min-h-0"
             canSend={canWrite && d.sending.window_open}
-            cannotSendNote={canWrite ? <TemplatePicker thread={d} pending={send.isPending} onSend={(code, vars) => send.mutate({ template_code: code, vars })} error={send.error} />
+            cannotSendNote={canWrite ? <TemplatePicker thread={d} pending={send.isPending} onSend={(code, vars, image, done) => send.mutate({ template_code: code, vars, header_image_url: image }, { onSuccess: done })} error={send.error} />
               : 'You can read this chat. Replying needs the Manage Yajur Connect permission.'}
             composerTools={canWrite && d.sending.window_open ? (draft, setDraft) => <QuickReplies draft={draft} setDraft={setDraft} /> : undefined}
             onSend={(m) => send.mutateAsync({ text: m.body })}
@@ -499,9 +504,11 @@ function Thread({ id, canWrite, onClose }: { id: string; canWrite: boolean; onCl
   )
 }
 
-function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThread; pending: boolean; onSend: (code: string, vars: Record<string, string>) => void; error: unknown }) {
+function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThread; pending: boolean; onSend: (code: string, vars: Record<string, string>, image: string | null, done: () => void) => void; error: unknown }) {
   const [code, setCode] = useState('')
   const [vars, setVars] = useState<Record<string, string>>({})
+  const [image, setImage] = useState('')
+  const choose = (v: string) => { setCode(v); setVars({}); setImage('') }
   const { guardian, student } = thread.contact
   // The blanks the chat already knows; the rest are asked for (owner, 2026-11-09).
   const known: Record<string, string> = {
@@ -510,7 +517,7 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
   const tpl = thread.templates.find((t) => t.code === code)
   const value = (p: string) => vars[p] ?? known[p] ?? ''
   const blanks = tpl?.params ?? []
-  const ready = !!tpl && blanks.every((p) => value(p).trim())
+  const ready = !!tpl && blanks.every((p) => value(p).trim()) && (!tpl.has_image_header || !!image)
   const preview = tpl ? tpl.body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, p: string) => value(p).trim() || `[${p.replace(/_/g, ' ')}]`) : ''
   const label = (p: string) => p.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase())
   if (thread.templates.length === 0) {
@@ -522,13 +529,16 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
     )
   }
   return (
-    <div className="space-y-2 pb-1 sm:pe-16">
+    <div className="max-h-[50dvh] space-y-2 overflow-y-auto pb-1 sm:pe-16">
       <p className="text-[14px] text-muted-foreground">The parent has not written in 24 hours, so WhatsApp only allows an approved template.</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="min-w-0 flex-1">
-          <Select value={code} onChange={(v) => { setCode(v); setVars({}) }} placeholder="Choose a template" options={thread.templates.map((t) => ({ value: t.code, label: t.name }))} />
+          <Select value={code} onChange={choose} placeholder="Choose a template" options={thread.templates.map((t) => ({ value: t.code, label: t.name }))} />
         </div>
-        <Button disabled={!ready} pending={pending} onClick={() => onSend(code, Object.fromEntries(blanks.map((p) => [p, value(p).trim()])))}>Send template</Button>
+        <div className="flex gap-2">
+          {code && <Button variant="secondary" className="max-sm:flex-1" disabled={pending} onClick={() => choose('')}>Cancel</Button>}
+          <Button className="max-sm:flex-1" disabled={!ready} pending={pending} onClick={() => onSend(code, Object.fromEntries(blanks.map((p) => [p, value(p).trim()])), tpl?.has_image_header ? image : null, () => choose(''))}>Send template</Button>
+        </div>
       </div>
       {tpl && blanks.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-3">
@@ -539,6 +549,7 @@ function TemplatePicker({ thread, pending, onSend, error }: { thread: ConnectThr
           ))}
         </div>
       )}
+      {tpl?.has_image_header && <HeaderImage value={image} onChange={setImage} />}
       {tpl && (
         <p className="whitespace-pre-wrap rounded-xl bg-muted/60 px-3 py-2 text-[13.5px]">
           <span className="mb-1 block text-[12px] font-semibold text-muted-foreground">The parent will get</span>{preview}

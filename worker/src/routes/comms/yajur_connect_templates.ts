@@ -309,6 +309,57 @@ async function saveLocal(c: Ctx, name: string, language: string, body: string, k
   return code
 }
 
+/* What can be sent is what WhatsApp has approved, as in the original Connect app
+   (owner, 2026-12-21: "many templates are missing"). An approved template with no
+   row here gets one, so a new one shows up by itself; names WhatsApp does not
+   have are left out of the send lists. null = the live list could not be read,
+   and the saved templates are used as they are. Kept five minutes per school. */
+const live = new Map<string, { at: number; names: Set<string> | null }>()
+export async function liveNames(c: Ctx): Promise<Set<string> | null> {
+  const inst = c.id.institution?.id ?? ''
+  const hit = live.get(inst)
+  if (hit && Date.now() - hit.at < (hit.names ? 300_000 : 60_000)) return hit.names
+  let names: Set<string> | null = null
+  try {
+    const { acc } = await account(c)
+    if (acc) {
+      const rows = (await c.db.prepare(`SELECT code, body, wa_template_name, wa_language, wa_params, is_active, coalesce(has_image_header, 0) AS has_image_header
+          FROM message_templates WHERE channel = 'whatsapp'`).all<LocalRow>()).results
+      const named = new Map(rows.filter((r) => (r.wa_template_name ?? '').trim()).map((r) => [(r.wa_template_name ?? '').trim(), r]))
+      const mine = new Set(rows.filter((r) => r.code.startsWith('connect_')).map((r) => (r.wa_template_name ?? '').trim()))
+      const ok = (await metaList(acc)).filter((t) => sendableMeta(t))
+      names = new Set(ok.map((t) => s(t.name)))
+      for (const t of ok) {
+        if (mine.has(s(t.name))) continue
+        mine.add(s(t.name))
+        const comps = t.components ?? []
+        const body = s(comps.find((x) => x.type === 'BODY')?.text)
+        await saveLocal(c, s(t.name), s(t.language) || 'en', body, keysFor(body, named.get(s(t.name))), comps.some((x) => x.type === 'HEADER' && x.format === 'IMAGE'))
+      }
+    }
+  } catch (e) { console.warn('connect: live templates', inst, e instanceof Error ? e.message : String(e)) }
+  live.set(inst, { at: Date.now(), names })
+  return names
+}
+
+/** Approved, and with nothing the Send screens cannot fill: no sign-in codes, blanks in the header or a button link, or video and file headers. */
+function sendableMeta(t: MetaTemplate): boolean {
+  if (t.status !== 'APPROVED' || t.category === 'AUTHENTICATION') return false
+  const head = t.components?.find((x) => x.type === 'HEADER')
+  if (head && s(head.format) !== 'IMAGE' && (s(head.format) !== 'TEXT' || /\{\{/.test(s(head.text)))) return false
+  return !t.components?.some((x) => x.buttons?.some((b) => /\{\{/.test(s(b.url)) || !['QUICK_REPLY', 'URL', 'PHONE_NUMBER'].includes(s(b.type))))
+}
+
+/** Names for {{1}}, {{2}}…: the ERP's own for this template, else the parent after a greeting, else "message field n". */
+export function keysFor(body: string, local?: Pick<LocalRow, 'wa_params'>): string[] {
+  const n = Math.max(0, ...[...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1])))
+  let own: string[] = []
+  try { const p = JSON.parse(local?.wa_params ?? '[]') as unknown; if (Array.isArray(p)) own = p.map(String) } catch { /* none */ }
+  if (own.length === n && own.every((k) => /^[a-z0-9_]+$/.test(k))) return own
+  const greeted = /^\s*(?:dear|namaste|hello|hi)\s+\{\{\s*1\s*\}\}/i.test(body)
+  return Array.from({ length: n }, (_, i) => (i === 0 && greeted ? 'parent_name' : n === 1 ? 'message' : `message_field_${i + 1}`))
+}
+
 async function needAccount(c: Ctx): Promise<Account> {
   const { acc, reason } = await account(c)
   if (!acc) throw new HttpError(409, reason, { code: 'whatsapp_not_ready' })
@@ -329,6 +380,7 @@ export function registerYajurConnectTemplates(r: Router): void {
     const res = await graph(acc, `${acc.waba}/message_templates`, {
       method: 'POST', body: JSON.stringify({ name: t.name, language: t.language, category: t.category, components: t.components }),
     })
+    live.delete(c.id.institution?.id ?? '')
     const code = await saveLocal(c, t.name, t.language, s((t.components.find((x) => x.type === 'BODY') as { text?: string }).text), t.keys, t.image)
     return ok({ id: s(res.id) || null, name: t.name, code, status: s(res.status) || 'PENDING', category: s(res.category) || t.category })
   })

@@ -14,6 +14,8 @@ const META = [
     { type: 'BODY', text: 'Dear {{1}}, the {{2}} fee is due on {{3}}. Kindly pay before the due date.', example: { body_text: [['Mr. Suresh', 'Term-2', '30 Jun 2026']] } },
     { type: 'FOOTER', text: 'Yajur Public School' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Already paid' }] }] },
   { id: '222222', name: 'admission_promo', status: 'REJECTED', category: 'MARKETING', language: 'en', rejected_reason: 'INVALID_FORMAT', components: [{ type: 'BODY', text: 'Admissions open now.' }] },
+  { id: '444444', name: 'poster_notice', status: 'APPROVED', category: 'UTILITY', language: 'en', components: [{ type: 'HEADER', format: 'IMAGE' }, { type: 'BODY', text: 'Dear Parent, {{1}} Regards.' }] },
+  { id: '555555', name: 'sign_in_code', status: 'APPROVED', category: 'AUTHENTICATION', language: 'en', components: [{ type: 'BODY', text: '{{1}} is your code.' }] },
 ]
 
 describe('communication.yajur_connect templates', () => {
@@ -61,6 +63,17 @@ describe('communication.yajur_connect templates', () => {
     expect(fee.buttons).toEqual([{ type: 'QUICK_REPLY', text: 'Already paid' }])
     const rej = r.body.items.find((x: { name: string }) => x.name === 'admission_promo')
     expect(rej).toMatchObject({ status: 'REJECTED', rejected_reason: 'INVALID_FORMAT', sendable: false })
+  })
+
+  it('offers for sending exactly what WhatsApp has approved, and needs the picture of a picture template', async () => {
+    await db().prepare(`INSERT INTO message_templates (id, institution_id, code, channel, body, wa_template_name, wa_language, wa_params, is_active)
+        VALUES (?, ?, 'connect_not_on_meta', 'whatsapp', 'Hello', 'not_on_meta', 'en', '[]', 1)`).bind(crypto.randomUUID(), IDS.school).run()
+    const r = await api('admin', 'GET', '/comms/yajur-connect/send/templates')
+    expect(r.body.items.map((x: { code: string }) => x.code)).toEqual(['connect_fee_reminder', 'connect_poster_notice'])
+    expect(r.body.items[1]).toMatchObject({ body: 'Dear Parent, {{message}} Regards.', fields: ['message'], has_image_header: true })
+    const send = { name: 'Poster', template_code: 'connect_poster_notice', values: { message: 'Happy birthday.' }, audience: { scope: 'school', ids: [], relation: 'both' } }
+    expect((await api('admin', 'POST', '/comms/yajur-connect/send/preview', send)).status).toBe(400)
+    expect((await api('admin', 'POST', '/comms/yajur-connect/send/preview', { ...send, header_image_url: 'https://example.test/p.png' })).status).toBe(200)
   })
 
   it('refuses readers, and checks Meta rules before calling Meta', async () => {

@@ -93,4 +93,21 @@ describe('communication.yajur_connect staff audience and log', () => {
     expect((await api('admin', 'GET', '/comms/yajur-connect/log?page=5')).body.items).toEqual([])
     expect((await api(null, 'GET', '/comms/yajur-connect/log')).status).toBe(401)
   })
+
+  it("the earlier app's notices and messages show among the ERP's own", async () => {
+    await db().prepare(`INSERT INTO wa_history_notices (id, institution_id, name, template, body, audience_label, recipient_count, failed, created_by_name, created_at)
+        VALUES ('cmp_old1', ?, 'Old poster', 'school_notice_image', 'Dear Parent', 'All parents', 2, 1, 'office', '2026-08-01T04:00:00.000Z')`).bind(IDS.school).run()
+    for (const [id, st, at] of [['h1', 'read', '2026-08-01T04:00:00.000Z'], ['h2', 'failed', '2026-08-01T23:30:00.000Z'], ['h3', 'read', '2026-08-02T04:00:00.000Z']]) {
+      await db().prepare(`INSERT INTO wa_history_log (id, institution_id, notice_id, recipient, name, relation, student_name, template, body, status, queued_at)
+          VALUES (?, ?, ?, '+919800000001', 'Old Parent', 'Father', 'Old Child', 'school_notice_image', 'Dear Parent', ?, ?)`).bind(id, IDS.school, id === 'h3' ? null : 'cmp_old1', st, at).run()
+    }
+    const list = (await api('admin', 'GET', '/comms/yajur-connect/campaigns')).body.items
+    expect(list.at(-1)).toMatchObject({ id: 'cmp_old1', recipient_count: 2, counts: { sent: 1, failed: 1 } })
+    const one = await api('admin', 'GET', '/comms/yajur-connect/campaigns/cmp_old1')
+    expect(one.body.recipients.map((r: { status: string }) => r.status)).toEqual(['read', 'failed'])
+    expect((await api('admin', 'GET', '/comms/yajur-connect/campaigns/cmp_none')).status).toBe(404)
+    const day = await api('admin', 'GET', '/comms/yajur-connect/log?from=2026-08-01&to=2026-08-01&q=Old Child')
+    expect(day.body).toMatchObject({ total: 2, counts: { read: 1, failed: 1 } })
+    expect(day.body.items[0]).toMatchObject({ id: 'h2', name: 'Old Parent', student_name: 'Old Child', relation: 'Father', type: 'notice' })
+  })
 })
