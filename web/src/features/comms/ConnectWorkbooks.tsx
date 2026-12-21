@@ -265,7 +265,7 @@ function SectionCard({ section, date, template: t, sent, photos, setPhotos, addP
   const first = photos[0]
 
   return (
-    <Card>
+    <Card className="connect-lift">
       <div className="flex h-full flex-col gap-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">

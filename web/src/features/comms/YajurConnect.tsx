@@ -235,7 +235,7 @@ export default function YajurConnect() {
 
   /* Drawn on the body like Mail, so the page's entrance transform does not pin it. */
   return createPortal(
-    <div className="fixed inset-0 z-[65] flex bg-background text-foreground">
+    <div data-connect className="fixed inset-0 z-[65] flex bg-background text-foreground">
       {!phone && <aside className="flex w-[248px] shrink-0 flex-col border-r bg-card">{brand}{rail}</aside>}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center gap-2 border-b bg-card px-3 pb-2 pt-[calc(8px+var(--safe-top,0px))] sm:px-5 lg:min-h-[60px]">

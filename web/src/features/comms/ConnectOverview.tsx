@@ -43,7 +43,7 @@ function shortWhen(iso: string): string {
 }
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
 /* The one card shape on this screen: rounded, bordered, and it lifts on hover when it does something. */
-const CARD = 'rounded-[20px] border bg-card shadow-sm'
+const CARD = 'connect-lift rounded-[20px] border bg-card shadow-sm'
 const LIFT = 'transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0'
 
 function Shortcut({ icon: Icon, title, detail, onClick, main = false }: { icon: ComponentType<{ className?: string }>; title: string; detail: string; onClick: () => void; main?: boolean }) {
