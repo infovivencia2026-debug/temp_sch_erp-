@@ -67,6 +67,17 @@ export interface MailSettings {
   vacation_to: string | null
   vacation_subject: string
   vacation_text: string
+  /** Read only. The school's designed signature, when it has one. */
+  card?: MailSigCard | null
+  /** Read only. What is used while signature is blank: name, job title, school, phone, mail. '' without a card. */
+  signature_default?: string
+}
+
+/** A school's designed mail signature (kept in mail_settings under 'sig:card').
+    banner: version of the picture at /<country>/<slug>/mail-banner. */
+export interface MailSigCard {
+  banner?: string; banner_alt?: string; website?: string; phone?: string
+  facebook?: string; instagram?: string; youtube?: string
 }
 
 /** A signature the person may put in a mail: their own ('mine') or a school-wide one. */

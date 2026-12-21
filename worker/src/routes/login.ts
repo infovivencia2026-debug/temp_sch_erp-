@@ -251,6 +251,17 @@ export async function schoolLogo(env: Env, country: string, slug: string, mail =
   } })
 }
 
+/** The banner under a school's mail signatures, public: mail apps fetch it. */
+export async function schoolMailBanner(env: Env, country: string, slug: string): Promise<Response | null> {
+  const school = await institutionByPath(env, country, slug)
+  const obj = school ? await env.FILES_WRITE.get(`branding/${school.id}/mail-banner`) : null
+  if (!obj) return null
+  return new Response(obj.body, { headers: {
+    'content-type': obj.httpMetadata?.contentType ?? 'image/png',
+    'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff',
+  } })
+}
+
 export async function throttled(env: Env, key: string): Promise<number> {
   const row = await env.CONTROL.prepare('SELECT failures, window_started_at, locked_until FROM login_throttle WHERE key = ?')
     .bind(key).first<{ failures: number; window_started_at: string; locked_until: string | null }>()

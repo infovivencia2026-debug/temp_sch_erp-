@@ -2,8 +2,9 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type {
-  MailConnection, MailDraft, MailFilter, MailLabel, MailMessage, MailPage, MailPerson, MailSettings, MailSignature, MailSummary, MailView, MailBulkAction,
+  MailConnection, MailDraft, MailFilter, MailLabel, MailMessage, MailPage, MailPerson, MailSettings, MailSigCard, MailSignature, MailSummary, MailView, MailBulkAction,
 } from '@shared/api/feature_inbox'
+import { cardHtml } from './mailSigCard'
 import {
   Badge, Button, Checkbox, ConfirmButton, Dialog, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Switch, Textarea, tabClass,
 } from '@/components/ui'
@@ -260,8 +261,9 @@ export default function Inbox() {
     onSuccess: (r) => { toast.ok(r.changed ? `Marked ${r.changed} read` : 'Nothing unread here'); qc.invalidateQueries({ queryKey: ['mail'] }) },
   })
 
-  const sig = settingsQ.data?.signature?.trim()
-  const withSig = (body: string) => (sig ? `${body}<br><div data-sig><br>-- <br>${sigHtml(sig, sigLogo(session), sigColor(session))}</div>` : body)
+  const card = settingsQ.data?.card ?? null
+  const sig = settingsQ.data?.signature?.trim() || settingsQ.data?.signature_default?.trim()
+  const withSig = (body: string) => (sig ? `${body}<br><div data-sig>${sigBlock(sig, session, card)}</div>` : body)
   const compose = () => setDraft({ to: '', cc: '', subject: '', html: withSig('') })
   const reply = (m: MailMessage, all: boolean) => {
     const me = (addr || box.data?.address || '').toLowerCase()
@@ -525,7 +527,7 @@ export default function Inbox() {
           <div className="sheet">{rail}</div>
         </div>
       )}
-      {draft && <Compose draft={draft} from={here} signature={settingsQ.data?.signature ?? ''} sigs={(sigsQ.data?.items ?? []).filter((x) => x.text.trim())} onClose={() => setDraft(null)} onReopen={setDraft} />}
+      {draft && <Compose draft={draft} from={here} signature={sig ?? ''} card={card} sigs={(sigsQ.data?.items ?? []).filter((x) => x.text.trim())} onClose={() => setDraft(null)} onReopen={setDraft} />}
       {sigOpen && <Dialog onClose={() => setSigOpen(false)} title="Signature"><SettingsForm part="signature" address={here} /></Dialog>}
       {settings && <MailSettingsDialog labels={labelList} onClose={() => setSettings(false)} />}
       {newLabel && <NewLabel onClose={() => setNewLabel(false)} />}
@@ -907,7 +909,7 @@ const EMOJI = ['😀', '😊', '🙂', '😉', '😍', '🙏', '👍', '👏', '
 
 type WinMode = 'normal' | 'min' | 'full'
 
-function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: Draft; from: string; signature: string; sigs: MailSignature[]; onClose: () => void; onReopen: (d: Draft) => void }) {
+function Compose({ draft, from, signature, card, sigs, onClose, onReopen }: { draft: Draft; from: string; signature: string; card: MailSigCard | null; sigs: MailSignature[]; onClose: () => void; onReopen: (d: Draft) => void }) {
   const session = useSession()
   const qc = useQueryClient()
   const toast = useToast()
@@ -934,9 +936,10 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
 
   const bodyText = () => (ed.current?.innerText ?? '').replace(/\s+/g, ' ').trim()
   const sigText = signature ? signature.replace(/\s+/g, ' ').trim() : ''
+  const sigShown = () => (ed.current?.querySelector<HTMLElement>('[data-sig]')?.innerText ?? '').replace(/\s+/g, ' ').trim()
   /* Nothing written: no recipient, subject or words beyond the signature. */
   const empty = () => !d.to.trim() && !d.cc.trim() && !(d.bcc ?? '').trim() && !d.subject.trim() && !files.length
-    && (!bodyText() || bodyText() === `-- ${sigText}` || bodyText() === sigText)
+    && (!bodyText() || bodyText() === `-- ${sigText}` || bodyText() === sigText || bodyText() === sigShown())
 
   const snapshot = (): MailDraft => ({
     to: addresses(d.to), cc: addresses(d.cc), bcc: addresses(d.bcc ?? ''), subject: d.subject, text: ed.current?.innerText ?? '', html: ed.current?.innerHTML ?? '',
@@ -978,7 +981,7 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
     keep(); touch(); setLinkOpen(false); setLinkUrl('')
   }
   /* Several signatures (school-wide ones by role, plus their own): a choice. */
-  const putSig = (text: string) => { restore(); document.execCommand('insertHTML', false, `<br>-- <br>${sigHtml(text.trim(), sigLogo(session), sigColor(session))}`); keep(); touch() }
+  const putSig = (text: string) => { restore(); document.execCommand('insertHTML', false, sigBlock(text.trim(), session, card)); keep(); touch() }
   const addSignature = () => {
     const only = sigs.length === 1 ? sigs[0].text : sigs.length ? '' : signature
     if (!only.trim()) { toast.error('No signature yet. Add one in Mail settings > Signature.'); return }
@@ -997,7 +1000,7 @@ function Compose({ draft, from, signature, sigs, onClose, onReopen }: { draft: D
     if (text.trim()) {
       const div = document.createElement('div')
       div.setAttribute('data-sig', '')
-      div.innerHTML = `<br>-- <br>${sigHtml(text.trim(), sigLogo(session), sigColor(session))}`
+      div.innerHTML = sigBlock(text.trim(), session, card)
       box.appendChild(div)
     }
     setSigKey(key); touch()
@@ -1311,6 +1314,16 @@ function sigHtml(text: string, logo: string | null, color = '#122255'): string {
     + (logo ? `<img src="${logo}" alt="" height="64" style="display:block;height:64px;width:auto;margin:10px 0 0">` : '')
 }
 
+/* What goes into a mail: the school's designed signature where it has one, else the plain lines after "-- ". */
+function sigBlock(text: string, session: ReturnType<typeof useSession>, card: MailSigCard | null): string {
+  return '<br>' + (card ? sigCard(text, session, card) : `-- <br>${sigHtml(text, sigLogo(session), sigColor(session))}`)
+}
+function sigCard(text: string, session: ReturnType<typeof useSession>, card: MailSigCard): string {
+  const i = session.institution
+  const base = `${location.origin}/${(i?.locale?.split('-')[1] || 'in').toLowerCase()}/${i?.slug ?? ''}`
+  return cardHtml(text, card, i?.name ?? '', location.origin, base)
+}
+
 /* A signature from what the ERP already knows: name, role, school, the
    school's phone, this mail address and the school's website. */
 function suggestSignature(session: ReturnType<typeof useSession>, address?: string): string {
@@ -1330,9 +1343,10 @@ function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; addre
   const toast = useToast()
   const s = useQuery({ queryKey: ['mail', 'settings'], queryFn: () => api.call('GET /comms/mail/settings') })
   const [v, setV] = useState<MailSettings | null>(null)
-  useEffect(() => { if (s.data && !v) setV(s.data) }, [s.data, v])
+  useEffect(() => { if (s.data && !v) setV({ ...s.data, signature: s.data.signature.trim() ? s.data.signature : s.data.signature_default ?? '' }) }, [s.data, v])
   const save = useMutation({
-    mutationFn: (body: MailSettings) => api.call('PUT /comms/mail/settings', { body }),
+    /* Left as suggested, it is kept blank, so it follows the person's name and job title. */
+    mutationFn: (b: MailSettings) => api.call('PUT /comms/mail/settings', { body: { ...b, signature: b.signature_default && b.signature.trim() === b.signature_default ? '' : b.signature } }),
     onSuccess: (r) => { qc.setQueryData(['mail', 'settings'], r); qc.invalidateQueries({ queryKey: ['mail', 'signatures'] }); toast.ok('Saved') },
   })
   if (s.isError) return <ErrorState error={s.error} />
@@ -1345,13 +1359,13 @@ function SettingsForm({ part, address }: { part: 'signature' | 'vacation'; addre
           <Textarea value={v.signature} onChange={up('signature')} rows={6} maxRows={12} />
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" onClick={() => setV({ ...v, signature: suggestSignature(session, address) })}>Fill in for me</Button>
-          {session.institution?.logo_key && <label className="flex items-center gap-3 text-[14px]">School logo <Switch on={logoOn} onChange={(x) => { localStorage.setItem(SIG_LOGO, x ? '1' : '0'); setLogoOn(x) }} label="School logo" /></label>}
+          <Button variant="ghost" onClick={() => setV({ ...v, signature: v.signature_default || suggestSignature(session, address) })}>Fill in for me</Button>
+          {!v.card && session.institution?.logo_key && <label className="flex items-center gap-3 text-[14px]">School logo <Switch on={logoOn} onChange={(x) => { localStorage.setItem(SIG_LOGO, x ? '1' : '0'); setLogoOn(x) }} label="School logo" /></label>}
         </div>
         <div>
           <p className="mb-2 text-[13px] font-medium">Preview</p>
           <div className="rounded-xl border border-[color:var(--gm-line,var(--border))] bg-white p-4 text-[14px] leading-[20px] text-[#1f1f1f]"
-            dangerouslySetInnerHTML={{ __html: v.signature.trim() ? sigHtml(v.signature.trim(), sigLogo(session), sigColor(session)) : '<span style="color:#5f6368">Nothing yet. Type above or press Fill in for me.</span>' }} />
+            dangerouslySetInnerHTML={{ __html: v.signature.trim() ? v.card ? sigCard(v.signature.trim(), session, v.card) : sigHtml(v.signature.trim(), sigLogo(session), sigColor(session)) : '<span style="color:#5f6368">Nothing yet. Type above or press Fill in for me.</span>' }} />
         </div>
       </>) : (
         <>

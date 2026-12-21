@@ -13,7 +13,7 @@ import type { Ctx, Router } from '../../router'
 import { reply } from '../../router'
 import { HttpError, badRequest, clampInt, conflict, forbidden, like, notFound, readJSON, uuid } from '../../http'
 import type { MailAttachmentInfo, MailBulkAction, MailConnection, MailDraft, MailFilter, MailFolder, MailImportStatus, MailLabel, MailMessage,
-  MailMessageBrief, MailPerson, MailSettings, MailSignature, MailSignatureKey, MailSummary, MailSendInput, MailView } from '@shared/api/feature_inbox'
+  MailMessageBrief, MailPerson, MailSettings, MailSigCard, MailSignature, MailSignatureKey, MailSummary, MailSendInput, MailView } from '@shared/api/feature_inbox'
 import { MAX_TEXT, isAddress, snippetOf } from '../../services/mail'
 import { IMPORT_JOB, loginProblem, mailServer, mailboxPassword, testLogin, type MailServer } from '../../services/mail_import'
 import { enqueue } from '../../services/jobs'
@@ -348,7 +348,7 @@ export function registerInbox(r: Router): void {
     const text = (id: string) => rows.find((x) => x.user_id === id)?.signature ?? ''
     const fill = await sigTokens(c, user)
     const items: MailSignature[] = keys.map((k) => { const raw = text(SIG_PREFIX + k); return { key: k, label: SIG_LABEL[k], text: fill(raw), raw, editable: true } })
-    const own = text(user)
+    const own = text(user).trim() ? text(user) : (await cardAndDefault(c, user)).signature_default
     if (own.trim()) items.push({ key: 'mine', label: SIG_LABEL.mine, text: fill(own), raw: own, editable: false })
     return { items }
   })
@@ -731,11 +731,35 @@ async function sigTokens(c: Ctx, user: string): Promise<(s: string) => string> {
   return (s) => s.replace(/\{(principal_name|my_name|my_email)\}/g, (_, k: string) => v[k])
 }
 
+/* The school's designed signature ('sig:card', JSON) and, only where there is
+   one, the text a person gets without writing any: their name, job title
+   (designation, else role), the school, its phone and their own address. */
+async function cardAndDefault(c: Ctx, user: string): Promise<{ card: MailSigCard | null; signature_default: string }> {
+  const row = await c.db.prepare('SELECT signature FROM mail_settings WHERE user_id = ?').bind(SIG_PREFIX + 'card').first<{ signature: string }>()
+  let card: MailSigCard | null = null
+  try { card = row?.signature ? JSON.parse(row.signature) as MailSigCard : null } catch { card = null }
+  if (!card) return { card: null, signature_default: '' }
+  const [me, roles] = await Promise.all([
+    c.db.prepare(`SELECT u.full_name, a.address, (SELECT d.name FROM employees e JOIN designations d ON d.id = e.designation_id
+        WHERE e.user_id = u.id ORDER BY (e.status = 'active') DESC LIMIT 1) AS title
+        FROM users u LEFT JOIN mail_addresses a ON a.user_id = u.id WHERE u.id = ?`).bind(user).first<{ full_name: string; address: string | null; title: string | null }>(),
+    c.db.prepare(`SELECT r.key, r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = ? AND r.key NOT IN ('parent', 'student') ORDER BY r.key`).bind(user).all<{ key: string; name: string }>(),
+  ])
+  if (!me) return { card, signature_default: '' }
+  const has = (k: string) => roles.results.some((r) => r.key === k)
+  const title = me.title?.trim() || (has('institution_admin') ? 'Admin' : has('faculty') ? 'Teacher' : roles.results[0]?.name || 'Staff')
+  /* Names typed all in capitals read as shouting in a mail. */
+  const name = me.full_name === me.full_name.toUpperCase() ? me.full_name.toLowerCase().replace(/(^|[\s.'-])\p{L}/gu, (x) => x.toUpperCase()) : me.full_name
+  return { card, signature_default: [name, title, c.id.institution?.name, card.phone && `Phone: ${card.phone}`, me.address && `Email: ${me.address}`].filter(Boolean).join('\n') }
+}
+
 async function settingsOf(c: Ctx, user: string): Promise<MailSettings> {
+  const extra = await cardAndDefault(c, user)
   const r = await c.db.prepare('SELECT signature, vacation_on, vacation_from, vacation_to, vacation_subject, vacation_text FROM mail_settings WHERE user_id = ?')
     .bind(user).first<{ signature: string; vacation_on: number; vacation_from: string | null; vacation_to: string | null; vacation_subject: string; vacation_text: string }>()
   return { signature: r?.signature ?? '', vacation_on: !!r?.vacation_on, vacation_from: r?.vacation_from ?? null, vacation_to: r?.vacation_to ?? null,
-    vacation_subject: r?.vacation_subject ?? '', vacation_text: r?.vacation_text ?? '' }
+    vacation_subject: r?.vacation_subject ?? '', vacation_text: r?.vacation_text ?? '', ...extra }
 }
 
 async function labelsOf(c: Ctx, ids: string[]): Promise<Map<string, string[]>> {

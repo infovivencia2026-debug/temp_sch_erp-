@@ -6,7 +6,7 @@ import { tick } from './services/cron'
 import { handleEmail } from './services/mail'
 import { json } from './env'
 import { clearCookie, currentSession, revokeSession } from './auth/session'
-import { homeOf, loginAt, schoolAppConfig, schoolLogin, schoolLogo, schoolSlide } from './routes/login'
+import { homeOf, loginAt, schoolAppConfig, schoolLogin, schoolLogo, schoolMailBanner, schoolSlide } from './routes/login'
 import { getSession } from './routes/session'
 import { getBootstrap } from './routes/bootstrap'
 import { buildRouter } from './routes/index'
@@ -31,7 +31,7 @@ import { pushConfigured } from './services/push'
 export { LiveHub } from './services/live'
 
 const router = buildRouter()
-const SCHOOL_ROUTE = /^\/([a-z]{2})\/([a-z0-9][a-z0-9-]{0,62})(\/logo|\/mail-logo|\/app\.json|\/slide\/[0-9a-f-]{36})?\/?$/
+const SCHOOL_ROUTE = /^\/([a-z]{2})\/([a-z0-9][a-z0-9-]{0,62})(\/logo|\/mail-logo|\/mail-banner|\/app\.json|\/slide\/[0-9a-f-]{36})?\/?$/
 
 /* The Worker that replaces the Go server on Cloud Run. Every path the Pages
    proxy (web/functions/[[path]].ts) forwards lands here. Routes are added as
@@ -71,6 +71,7 @@ export default {
           : m !== 'GET' ? null
           : school[3] === '/logo' ? await schoolLogo(env, school[1], school[2])
           : school[3] === '/mail-logo' ? await schoolLogo(env, school[1], school[2], true)
+          : school[3] === '/mail-banner' ? await schoolMailBanner(env, school[1], school[2])
           : school[3].startsWith('/slide/') ? await schoolSlide(env, school[1], school[2], school[3].slice(7), new URL(req.url).searchParams.get('m') === '1')
           : await schoolAppConfig(env, req, school[1], school[2])
         if (res) return res

@@ -58,3 +58,25 @@ describe('shared mail signatures', () => {
     expect(t).toEqual([{ key: 'mine', label: 'My signature', text: 'Tara', raw: 'Tara', editable: false }])
   })
 })
+
+describe('the school\'s designed signature', () => {
+  it('is off, with no default text, until the school has one', async () => {
+    const s = (await api('teacher', 'GET', '/comms/mail/settings')).body
+    expect(s.card).toBeNull()
+    expect(s.signature_default).toBe('')
+  })
+
+  it('gives everyone their name and role without writing any; their own text wins', async () => {
+    await E.TENANT_TEST.prepare("INSERT INTO mail_settings (user_id, signature) VALUES ('sig:card', ?)")
+      .bind(JSON.stringify({ banner: '1', phone: '9000000000' })).run()
+    const a = (await api('admin', 'GET', '/comms/mail/settings')).body
+    expect(a.card).toEqual({ banner: '1', phone: '9000000000' })
+    expect(a.signature).toBe('')
+    expect(a.signature_default.split('\n').slice(0, 2)).toEqual(['Asha Admin', 'Admin'])
+    expect(a.signature_default).toContain('Phone: 9000000000')
+    const mine = ((await api('admin', 'GET', '/comms/mail/signatures')).body.items as { key: string; text: string }[]).find((x) => x.key === 'mine')
+    expect(mine?.text).toBe(a.signature_default)
+    const t = ((await api('teacher', 'GET', '/comms/mail/signatures')).body.items as { key: string; text: string }[]).find((x) => x.key === 'mine')
+    expect(t?.text).toBe('Tara')
+  })
+})
