@@ -10,6 +10,7 @@ import {
   SEG_BAR, segClass,
 } from '@/components/ui'
 import { cn, formatDateTime } from '@/lib/utils'
+import EarlierMessages from './EarlierMessages'
 import HeaderImage from './ConnectHeaderImage'
 import SendNotice from './ConnectSendNotice'
 
@@ -117,7 +118,9 @@ export function Compose({ templates, code, setCode, values, setValues, image, se
       </Field>
       {t && t.fields.filter((f) => !MERGE_FIELDS.includes(f)).map((f) => (
         <Field key={f} label={fieldLabel(f)} hint="You can use {{parent_name}}, {{staff_name}}, {{student_name}} and {{class}}">
-          <Input value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} />
+          <EarlierMessages value={values[f] ?? ''} onPick={(v) => setValues({ ...values, [f]: v })}>
+            <Input value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} />
+          </EarlierMessages>
         </Field>
       ))}
       {t && t.fields.some((f) => MERGE_FIELDS.includes(f)) && (

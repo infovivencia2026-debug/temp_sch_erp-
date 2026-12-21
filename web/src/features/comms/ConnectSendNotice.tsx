@@ -4,6 +4,7 @@ import { Check, Clock } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { ConnectAudience, ConnectBroadcastBody, ConnectRelation, ConnectRepeat, ConnectSendTemplate } from '@shared/api/feature_yajur_connect'
 import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea } from '@/components/ui'
+import EarlierMessages from './EarlierMessages'
 import HeaderImage from './ConnectHeaderImage'
 import { cn } from '@/lib/utils'
 import { CheckBeforeSending, MERGE_FIELDS, RELATIONS, REPEATS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
@@ -201,9 +202,11 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
                           options={(staff ? ['staff_name'] : ['parent_name', 'student_name', 'class']).map((k) => ({ value: k, label: fieldLabel(k) }))} /></div>
                       </div>
                       {/* WhatsApp refuses a line break inside a template's blank, so one becomes a space. */}
+                      <EarlierMessages value={values[f] ?? ''} onPick={(v) => setValues({ ...values, [f]: v })}>
                       {f === 'message'
                         ? <Textarea aria-label="Notice message" value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v.replace(/[\r\n]+/g, ' ') })} placeholder="Enter notice message…" />
                         : <Input srLabel={fieldLabel(f)} value={values[f] ?? ''} onChange={(v) => setValues({ ...values, [f]: v })} placeholder={`Enter ${fieldLabel(f).toLowerCase()}…`} />}
+                      </EarlierMessages>
                     </div>
                   ))}
                 </div>

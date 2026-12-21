@@ -114,7 +114,8 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
           ) : (
             <Card>
               <ul>
-                {tab !== 'sent' && sched.map((x) => {
+                {[
+                  ...(tab !== 'sent' ? sched.map((x) => ({ at: x.next_run_at ? '9999' : x.last_run_at ?? '', el: () => {
                   const st = scheduleState(x)
                   return (
                     <Row key={`s${x.id}`} image={x.header_image_url} title={x.name}
@@ -129,8 +130,8 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
                       </>}
                       extra={x.last_error ? <p className="px-4 pb-3 text-[12px] text-destructive">{x.last_error}</p> : undefined} />
                   )
-                })}
-                {tab !== 'scheduled' && sent.map((c) => {
+                } })) : []),
+                  ...(tab !== 'scheduled' ? sent.map((c) => ({ at: c.created_at, el: () => {
                   const waiting = n(c, 'queued')
                   return (
                     <Row key={c.id} image={c.header_image_url} onOpen={() => setOpen(c.id)}
@@ -138,7 +139,8 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
                       meta={[c.template_name ?? c.template_code, c.audience_label, dt(c.created_at)]}
                       right={<><Badge tone={waiting ? 'neutral' : 'success'}>{waiting ? `Sending, ${waiting} left` : 'Sent'}</Badge><Progress c={c} /></>} />
                   )
-                })}
+                } })) : []),
+                ].sort((a, b) => b.at.localeCompare(a.at)).map((r) => r.el())}
               </ul>
             </Card>
           )}

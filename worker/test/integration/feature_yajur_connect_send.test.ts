@@ -97,6 +97,9 @@ describe('communication.yajur_connect sending', () => {
     expect(JSON.parse(log.results[0].template_vars).__media).toEqual({ kind: 'image', url: 'https://cdn.test/sports.jpg' })
     const list = await api('admin', 'GET', '/comms/yajur-connect/campaigns')
     expect(list.body.items[0].id).toBe(campaignId)
+    // The wording is offered again the next time.
+    expect((await api('admin', 'GET', '/comms/yajur-connect/send/earlier')).body.items).toEqual(['Sports day for {{student_name}} is on Friday.'])
+    expect((await api('teacher', 'GET', '/comms/yajur-connect/send/earlier')).status).toBe(403)
   })
 
   it('a template to one parent is queued and shows in their chat', async () => {

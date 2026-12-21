@@ -217,6 +217,8 @@ export interface YajurConnectApi {
   'PUT /comms/yajur-connect/autoreplies/{id}': { body: Partial<ConnectAutoReplyBody>; res: ConnectAutoReply }
   'DELETE /comms/yajur-connect/autoreplies/{id}': { res: Ok }
   'GET /comms/yajur-connect/send/templates': { res: List<ConnectSendTemplate> & { school_name: string } }
+  /** Wordings used in earlier notices, newest first, offered under a message box. */
+  'GET /comms/yajur-connect/send/earlier': { res: { items: string[] } }
   'GET /comms/yajur-connect/send/audiences': { res: ConnectAudienceOptions }
   'GET /comms/yajur-connect/send/people': { query: { q: string }; res: List<ConnectPerson> }
   'POST /comms/yajur-connect/send': { body: ConnectNewBody; res: ConnectNewResult }

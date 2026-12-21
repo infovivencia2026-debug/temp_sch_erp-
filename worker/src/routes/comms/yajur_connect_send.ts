@@ -44,6 +44,18 @@ export function registerYajurConnectSend(r: Router): void {
     return { items: (await sendTemplates(c.db)).filter((t) => !live || live.has(t.wa_name)).map(({ wa_name: _, ...t }) => t), school_name: c.id.institution?.name ?? '' }
   })
 
+  // What was typed into earlier notices, and wordings the other Connect app sent to many parents (a value only a few got is a name).
+  r.typed('GET /comms/yajur-connect/send/earlier', WRITE, async (c) => {
+    const own = (await c.db.prepare(`SELECT template_values FROM wa_campaigns ORDER BY created_at DESC LIMIT 300`).all<{ template_values: string }>()).results
+    const other = (await c.db.prepare(`SELECT media_name FROM wa_messages WHERE direction = 'out' AND kind = 'template' AND message_log_id IS NULL AND media_name LIKE 'tpl:%'
+        GROUP BY media_name HAVING count(DISTINCT conversation_id) >= 20 ORDER BY max(at) DESC LIMIT 100`).all<{ media_name: string }>()).results
+    const out = new Set<string>()
+    const add = (v: unknown) => { if (typeof v === 'string') for (const p of v.split(' · ')) { const t = p.trim(); if (t.length >= 3) out.add(t) } }
+    for (const r of own) try { Object.values(JSON.parse(r.template_values) as Record<string, unknown>).forEach(add) } catch { /* skip a bad row */ }
+    for (const r of other) try { ((JSON.parse(r.media_name.slice(4)) as { p?: unknown[] }).p ?? []).forEach(add) } catch { /* cut short */ }
+    return { items: [...out].slice(0, 200) }
+  })
+
   r.typed('GET /comms/yajur-connect/send/audiences', WRITE, async (c) => {
     const cls = await c.db.prepare(`SELECT id, name FROM classes ORDER BY level, name`).all<{ id: string; name: string }>()
     const secs = await c.db.prepare(`SELECT se.id, se.name, se.class_id FROM sections se JOIN academic_years ay ON ay.id = se.academic_year_id
