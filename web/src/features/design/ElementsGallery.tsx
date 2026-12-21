@@ -23,6 +23,7 @@ import { Ring as BentoRing } from '@/features/bento/bento-viz'
 import { SkeletonTable, SkeletonTiles, SkeletonForm } from '@/components/Skeleton'
 import { StatusPill } from '@/components/NeedsAttention'
 import { PickerMenu } from '@/components/PickerMenu'
+import { SwipeRow } from '@/components/SwipeRow'
 import { SearchBox, Showing } from '@/components/rows'
 import { TriLoader } from '@/components/Loader'
 import { useToast } from '@/components/Toast'
@@ -272,6 +273,8 @@ function Gallery() {
           </Card>
         </Section>
 
+        <Section id="answers" title="How a control answers"><Answers /></Section>
+
         <Section id="tabs" title="Tabs and segments">
           <Card className="space-y-4 p-[var(--card-pad)]">
             <div className={TAB_BAR} role="tablist">
@@ -487,5 +490,58 @@ function Gallery() {
         </Section>
       </PageBody>
     </>
+  )
+}
+
+/* Everything lib/feel.ts and styles/motion.css give a control, in one place. */
+function Answers() {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [n, setN] = useState(48250)
+  const [tick, setTick] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [rows, setRows] = useState(['Receipt 1', 'Receipt 2', 'Receipt 3', 'Receipt 4'])
+  const [seg, setSeg] = useState('Day')
+  const save = () => { setBusy(true); window.setTimeout(() => { toast.ok('Saved'); setBusy(false) }, 1200) }
+  return (
+    <Card className="space-y-5 p-[var(--card-pad)]">
+      <Specimen label="Tab pill glide">
+        <div className={SEG_BAR} role="tablist">
+          {['Day', 'Week', 'Month'].map((t) => <button key={t} type="button" role="tab" aria-selected={seg === t} className={segClass(seg === t)} onClick={() => setSeg(t)}>{t}</button>)}
+        </div>
+      </Specimen>
+      <Specimen label="Button to progress, then the tick and one pulse"><Button pending={busy} onClick={save}>Save</Button></Specimen>
+      <Specimen label="Confirm: grows from its button, the last step pulses, Delete stands apart">
+        <ConfirmButton tone="danger" confirmLabel="Delete" question="Delete this receipt?" onConfirm={() => toast.ok('Removed')}>Delete receipt</ConfirmButton>
+        <Button variant="secondary" onClick={() => setOpen(true)}>Open details</Button>
+      </Specimen>
+      <CellGrid cols={2}>
+        <Stat label="Collected today" value={'₹' + n.toLocaleString('en-IN')} onClick={() => setN((x) => x + 1375)} hint="Press to add a payment" />
+      </CellGrid>
+      <Specimen label="Tick draws"><Checkbox checked={tick} onChange={setTick} label="Send to parents" /></Specimen>
+      <Specimen label="Confirmations stack"><Button variant="secondary" onClick={() => ['Fee saved', 'Receipt made', 'Parent told'].forEach((m, i) => window.setTimeout(() => toast.ok(m, () => {}), i * 350))}>Show three</Button></Specimen>
+      <Specimen label="Why a button is off: press Add with the name empty">
+        <form className="flex w-full max-w-md flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
+          <Field label="Class name" required><Input value={name} onChange={setName} /></Field>
+          <Button disabled={!name.trim()}>Add</Button>
+        </form>
+      </Specimen>
+      <Specimen label="Deleted row closes up; on a phone, swipe a row left">
+        <ul className="w-full max-w-md space-y-2">
+          {rows.map((x) => (
+            <SwipeRow key={x} className="flex items-center justify-between rounded-xl border bg-card p-3 text-[14px]"
+              left={{ label: 'Delete', tone: 'danger', icon: null, run: () => setRows((r) => r.filter((y) => y !== x)) }}>
+              {x}<Button size="sm" variant="ghost" title={'Delete ' + x} onClick={() => setRows((r) => r.filter((y) => y !== x))}>Delete</Button>
+            </SwipeRow>
+          ))}
+        </ul>
+      </Specimen>
+      {open && (
+        <Dialog onClose={() => setOpen(false)} title="Receipt" footer={<><Button variant="secondary" tone="danger">Delete</Button><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={() => setOpen(false)}>Save</Button></>}>
+          <div className="space-y-3">{Array.from({ length: 14 }, (_, i) => <p key={i} className="text-[14px]">Fee line {i + 1}</p>)}</div>
+        </Dialog>
+      )}
+    </Card>
   )
 }

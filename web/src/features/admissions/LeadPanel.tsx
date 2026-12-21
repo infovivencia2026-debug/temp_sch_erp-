@@ -308,7 +308,7 @@ export default function LeadPanel({ id, onClose, onOpen }: { id: string; onClose
               <div className="text-[13px] text-muted-foreground">Stage</div>
               <div className={SEG_BAR} role="group" aria-label="Stage">
                 {STAGES.filter((s) => s.value !== 'applied' && s.value !== 'lost').map((s) => (
-                  <button key={s.value} type="button" className={segClass(e.status === s.value)} disabled={stage.isPending}
+                  <button key={s.value} type="button" aria-pressed={e.status === s.value} className={segClass(e.status === s.value)} disabled={stage.isPending}
                     onClick={() => {
                       if (s.value === 'visit_scheduled') { setBooking((v) => !v); return }
                       if (e.status !== s.value) stage.mutate(s.value)
@@ -373,7 +373,7 @@ export default function LeadPanel({ id, onClose, onOpen }: { id: string; onClose
             <div className="space-y-3 rounded-md border p-4">
               <div className={SEG_BAR} role="group" aria-label="What happened">
                 {(['call', 'whatsapp', 'visit', 'note'] as const).map((k) => (
-                  <button key={k} type="button" className={segClass(kind === k)} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
+                  <button key={k} type="button" aria-pressed={kind === k} className={segClass(kind === k)} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
                 ))}
               </div>
               <Textarea value={body} onChange={setBody} rows={2}

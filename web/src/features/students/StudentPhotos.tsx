@@ -326,7 +326,7 @@ function DirectoryPanel({
       />
       <div className={TAB_BAR + ' px-[var(--card-pad)]'}>
         {tabs.map((t) => (
-          <button key={t.key} type="button" className={tabClass(tab === t.key)} onClick={() => setTab(t.key)}>
+          <button key={t.key} type="button" aria-pressed={tab === t.key} className={tabClass(tab === t.key)} onClick={() => setTab(t.key)}>
             {t.label} <span className="text-muted-foreground">({t.n})</span>
           </button>
         ))}

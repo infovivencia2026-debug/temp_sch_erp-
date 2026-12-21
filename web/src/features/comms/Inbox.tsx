@@ -5,6 +5,7 @@ import type {
   MailConnection, MailDraft, MailFilter, MailLabel, MailMessage, MailPage, MailPerson, MailSettings, MailSigCard, MailSignature, MailSummary, MailView, MailBulkAction,
 } from '@shared/api/feature_inbox'
 import { cardHtml } from './mailSigCard'
+import { SwipeRow } from '@/components/SwipeRow'
 import {
   Badge, Button, Checkbox, ConfirmButton, Dialog, EmptyState, ErrorState, Field, FormNotice, Input, Loading, Select, Switch, Textarea, tabClass,
 } from '@/components/ui'
@@ -566,7 +567,11 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
         )
         const chips = m.labels.map((id) => { const l = labels.find((x) => x.id === id); return l && <span key={id} className="gm-chip"><span className={cn('h-1.5 w-1.5 rounded-full', dotOf(labels, id))} />{l.name}</span> })
         if (phone) return (
-          <li key={m.id} className={cn('gm-row phone', read && 'read')}>
+          <SwipeRow key={m.id} className={cn('gm-row phone', read && 'read')}
+            left={view === 'trash' || isDraft || view === 'scheduled' ? undefined : { label: 'Delete', tone: 'danger', icon: <Sym name="delete" />, run: () => onAct(m, 'trash') }}
+            right={outgoing || view === 'trash' || view === 'spam' ? undefined : view === 'archive'
+              ? { label: 'Move to Inbox', tone: 'primary', icon: <Sym name="move_to_inbox" />, run: () => onAct(m, 'inbox') }
+              : { label: 'Archive', tone: 'primary', icon: <Sym name="archive" />, run: () => onAct(m, 'archive') }}>
             <span className="gm-avatar big">{initials(name.replace(/^To: /, ''))}</span>
             <button type="button" className="open" onClick={() => onOpen(m)} aria-current={m.id === openId}>
               <span className="line"><span className="sender truncate">{shown}{m.thread_count > 1 && <span className="n">{m.thread_count}</span>}</span><span className="date">{when}</span></span>
@@ -574,7 +579,7 @@ function MailList({ page, error, loading, openId, view, labels, phone, picked, o
               <span className="line"><span className="snippet flex-1 truncate">{cleanSnippet(m.snippet)}</span>{m.has_attachments && <Sym name="attach_file" className="gm-sub" />}</span>
             </button>
             {star}
-          </li>
+          </SwipeRow>
         )
         return (
           <li key={m.id} className={cn('gm-row', read && 'read', picked.has(m.id) && 'selected')}>

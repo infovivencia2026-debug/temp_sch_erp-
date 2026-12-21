@@ -28,7 +28,7 @@ export default function FeeCorrections() {
       <PageBody>
         <div className={cn(TAB_BAR, 'mb-4')}>
           {([['receipts', 'A receipt'], ['online', 'Online payments pending'], ['end', 'End a fee for a class']] as const).map(([k, label]) => (
-            <button key={k} type="button" className={tabClass(tab === k)} onClick={() => setTab(k)}>{label}</button>
+            <button key={k} type="button" aria-pressed={tab === k} className={tabClass(tab === k)} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
         {tab === 'receipts' && <Receipts />}

@@ -191,3 +191,27 @@ by an unmount, jumped between frames (judged on each animation's own clock
 and travel; a frame over 100ms is reported as jank instead), replayed on one
 element, animated a layout property, or ran over 600ms.
 `window.__motionAudit.reset()` empties it. Tests: `lib/motion.test.ts`.
+
+## Part D: how a control answers (owner, 2026-12-21)
+
+Installed once in `lib/feel.ts` (`installFeel()`, main.tsx) or built into the
+shared components, so a screen gets it without asking. All seen in the Elements
+gallery, "How a control answers".
+
+| Asked for | Where it lives |
+| --- | --- |
+| Tab pill glide | any row of tabs with `aria-selected` / `aria-pressed` / `aria-current` / `aria-checked`; `SlidingIndicator` rows keep their own |
+| Button to progress, checkmark draw, pulse | `Button pending`: band, then tick and one pulse, only when a confirmation was really shown |
+| Pulse to confirm | the last button of `ConfirmButton` |
+| Expand same element | `Dialog` grows from what was pressed (desk); a phone keeps its bottom sheet |
+| Rubber band | dialog bodies under a wheel (`data-rubber`), `SwipeRow` on a side with no action; a finger gets it from the phone |
+| Number odometer | `Stat` with a text or number value |
+| Toast stack | `ToastHost`: newest in front, two behind |
+| Swipe actions | `components/SwipeRow.tsx`: mail rows, notifications |
+| Delete collapse | rows of a `tbody`, `ul` or `ol` after a delete, remove, clear or archive |
+| Preserve scroll position | Back returns `[data-app-scroll]` to where it was |
+| Explain disabled buttons | pressing one names the first empty starred field, or its `why` |
+| Separate destructive actions | a `tone="danger"` button in a dialog's foot goes to the far end |
+| Errors explain the fix | `FormNotice`: what to do next for a lost line, a server fault, too many tries, a big file |
+| Readable line length | dialog descriptions and field hints stop at 72 characters |
+| Fitts | small buttons take a press 3px outside their edge with a mouse; 48px on phones as before |

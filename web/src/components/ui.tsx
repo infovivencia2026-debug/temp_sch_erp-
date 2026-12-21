@@ -10,7 +10,7 @@ import { useBundleTitle } from '@/lib/bundle-title'
 import { DatePopover, toDMY, fromDMY } from '@/components/DatePopover'
 import { printDocument } from '@/lib/print'
 import {
-  Children, cloneElement, createContext, useContext, Fragment, isValidElement, useEffect, useMemo, useRef, useState,
+  Children, cloneElement, createContext, useContext, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode, type RefObject, useSyncExternalStore } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { useAnchoredPosition } from './anchored'
@@ -538,6 +538,32 @@ function FitFigure({ children }: { children: ReactNode }) {
   return <div ref={ref} className="stat stat-fit">{children}</div>
 }
 
+/* A FIGURE ROLLS TO ITS NEW VALUE. Only the digits that changed move, once;
+   then it is plain text again. Money, counts and percentages alike. */
+function Rolling({ text }: { text: string }) {
+  const was = useRef<string | null>(null)
+  const [from, setFrom] = useState<string | null>(null)
+  useLayoutEffect(() => {
+    const old = was.current
+    was.current = text
+    if (old === text || !/\d/.test(text) || text.length > 16 || motionReduced()) { setFrom(null); return }
+    setFrom(old ?? '')
+    const t = window.setTimeout(() => setFrom(null), 700)
+    return () => window.clearTimeout(t)
+  }, [text])
+  if (from === null) return <>{text}</>
+  return (
+    <span className="roll" role="text" aria-label={text}>
+      {[...text].map((c, i) => {
+        const old = from[from.length - (text.length - i)]
+        return /\d/.test(c) && c !== old
+          ? <span key={i} className="roll-d" aria-hidden="true" style={{ ['--i' as string]: Math.min(text.length - 1 - i, 8) }}><span>{c}</span></span>
+          : <span key={i} aria-hidden="true">{c}</span>
+      })}
+    </span>
+  )
+}
+
 export function Stat({
   label,
   value,
@@ -625,7 +651,7 @@ export function Stat({
           {!control && Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />}
         </div>
         {/* A div, not a p: callers hand the value a Skeleton while loading, and a block inside a paragraph is invalid markup. */}
-        <FitFigure>{value}</FitFigure>
+        <FitFigure>{typeof value === 'string' || typeof value === 'number' ? <Rolling text={String(value)} /> : value}</FitFigure>
       </Head>
       {delta && (
         <p
@@ -1954,7 +1980,10 @@ export function Button({
   ariaExpanded,
   ariaDescribedBy,
   needsNetwork,
+  why,
 }: {
+  /** Why the button is off, in a few words; said when somebody presses it. */
+  why?: string
   /** Money, logins, publishing, admissions: never kept for later. Offline,
       the button is off and says "Needs internet" (lib/offline-policy.ts). */
   needsNetwork?: boolean
@@ -1988,6 +2017,7 @@ export function Button({
     variant === 'ink' ? 'primary' : variant === 'outline' ? 'secondary' : variant
   const online = useOnline()
   const cut = needsNetwork && !online
+  const done = useJustDone(pending, lastConfirmationAt)
 
   return (
     <button
@@ -2006,6 +2036,9 @@ export function Button({
          ghost. The classes below paint colour only. */
       data-variant={level}
       data-size={size}
+      data-tone={tone}
+      data-done={done || undefined}
+      data-why={(disabled && why) || undefined}
       className={cn(
         'btn',
         /* nowrap because the height is fixed. A label that wraps does not make
@@ -2088,6 +2121,11 @@ export function Button({
       )}
     >
       {pending && <TriLoader size={14} className="-ml-0.5 mr-1.5" />}
+      {done && !pending && (
+        <svg viewBox="0 0 24 24" className="btn-tick -ml-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
       {cut ? 'Needs internet' : children}
     </button>
   )
@@ -2149,6 +2187,7 @@ export function ConfirmButton({
         size={size}
         disabled={disabled}
         title={label}
+        tone={tone}
         onClick={() => setAsking(true)}
       >
         {children}
@@ -2169,6 +2208,7 @@ export function ConfirmButton({
                 variant="primary"
                 size="sm"
                 tone={tone}
+                className="confirm-pulse"
                 disabled={disabled}
                 onClick={() => {
                   setAsking(false)
@@ -2223,7 +2263,7 @@ export function Checkbox({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         aria-label={srLabel || undefined}
-        className="mt-0.5 h-[15px] w-[15px] shrink-0 accent-primary"
+        className="ck-draw mt-0.5 h-[16px] w-[16px] shrink-0"
       />
       <span>
         {label}
@@ -3012,7 +3052,7 @@ export function Field({
         {required && <span className="ml-1 text-destructive">*</span>}
       </span>
       {children}
-      {hint && <span className="mt-1.5 block text-[13px] text-muted-foreground max-sm:text-[14px]">{hint}</span>}
+      {hint && <span className="mt-1.5 block max-w-[72ch] text-[13px] text-muted-foreground max-sm:text-[14px]">{hint}</span>}
     </label>
   )
 }
@@ -3076,10 +3116,16 @@ export function FormNotice({ error, ok }: { error?: unknown; ok?: string }) {
     /* A refusal the server explains in words ("this support session can only
        look") is shown; only a bare "forbidden" or a permission key is replaced. */
     const bare = /^forbidden\.?$/i.test(raw) || /^[a-z_]+(\.[a-z_]+)+$/.test(raw) || !raw.includes(' ')
-    const said = refused && bare ? '' : raw ? raw[0].toUpperCase() + raw.slice(1) + (/[.!?)]$/.test(raw) ? '' : '.') : ''
+    /* The server or the line failing says nothing a person can use: say what to do. */
+    const down = status >= 500 || /failed to fetch|network ?error|load failed|internal (server )?error|timed? ?out/i.test(raw)
+    const said = (refused && bare) || down ? '' : raw ? raw[0].toUpperCase() + raw.slice(1) + (/[.!?)]$/.test(raw) ? '' : '.') : ''
     const msg = said
       || (status === 401 ? 'Your session has ended. Sign in again.'
         : refused ? 'Your login is not allowed to do this. Ask the school admin if you need it.'
+        : status === 429 ? 'Too many tries. Wait a minute, then try again.'
+        : status === 413 ? 'That file is too big. Choose a smaller one.'
+        : down && !status ? 'No answer from the server. Check the internet, then press the button again.'
+        : status >= 500 ? `The server could not finish this (${status}). Wait a minute, then press the button again.`
         : status ? `That did not go through (${status}). Try again, or reload the page.`
         : 'Something went wrong. Try again, or reload the page.')
     /* A quiet line, not a pink slab: an icon in the colour, the words in the
@@ -3222,7 +3268,9 @@ export {
   Skeleton, SkeletonText, SkeletonTable, SkeletonRows, SkeletonTiles, SkeletonStat, SkeletonCards,
   SkeletonForm, SkeletonPage, SkeletonBoard, SkeletonShell, useDelayed,
 } from './Skeleton'
-import { restoreFocus, useOpenState, usePresence } from '@/lib/motion'
+import { motionReduced, restoreFocus, useOpenState, usePresence } from '@/lib/motion'
+import { growFromPress, useJustDone } from '@/lib/feel'
+import { lastConfirmationAt } from '@/components/Toast'
 import { useOverlayHistory } from '@/lib/overlay-history'
 import { useOnline } from '@/lib/online'
 
@@ -3850,6 +3898,9 @@ export function Dialog({
     }
   }, [open])
 
+  /* On a desk it grows out of the button or card that opened it. */
+  useLayoutEffect(() => { if (open && size !== 'full' && panel.current) growFromPress(panel.current) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
   /* Stays mounted through its exit when closed with open={false}. */
   const [present, closing] = usePresence(open)
   if (!present || typeof document === 'undefined') return null
@@ -3906,7 +3957,7 @@ export function Dialog({
           <div className="flex shrink-0 flex-wrap items-start gap-x-3 border-b px-4 pb-3 pt-3 sm:flex-nowrap sm:px-6 sm:pt-4">
             <div className="min-w-0 flex-1 pt-1.5">
               {title && <h2 className="text-[16px] font-semibold leading-snug">{title}</h2>}
-              {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+              {description && <p className="mt-0.5 max-w-[72ch] text-[13px] text-muted-foreground">{description}</p>}
             </div>
             {/* On a phone the actions take a row of their own under the title:
                 three buttons beside it left the title one letter wide. */}
@@ -3916,9 +3967,10 @@ export function Dialog({
             </GlassIconButton>
           </div>
         )}
-        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', bodyClassName ?? 'px-4 py-4 sm:px-6')}>{children}</div>
+        <div data-rubber="" className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', bodyClassName ?? 'px-4 py-4 sm:px-6')}>{children}</div>
         {footer && (
           <div
+            data-dialog-foot=""
             className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-[hsl(var(--surface-subtle))] px-4 py-3 sm:px-6"
             style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
           >

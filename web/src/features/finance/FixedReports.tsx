@@ -34,7 +34,7 @@ export default function FixedReports() {
       <PageBody>
         <div className={cn(TAB_BAR, 'mb-4')}>
           {TABS.map((t) => (
-            <button key={t.key} type="button" className={tabClass(tab === t.key)} onClick={() => setTab(t.key)}>{t.label}</button>
+            <button key={t.key} type="button" aria-pressed={tab === t.key} className={tabClass(tab === t.key)} onClick={() => setTab(t.key)}>{t.label}</button>
           ))}
         </div>
         {tab === 'cheques' && <ChequeDeposits />}

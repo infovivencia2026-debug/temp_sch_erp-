@@ -341,8 +341,8 @@ export default function Enquiries() {
 
         {!mine && (
           <div className={SEG_BAR} role="group" aria-label="View">
-            <button type="button" className={segClass(view === 'list')} onClick={() => setParam('view', null)}>Call sheet</button>
-            <button type="button" className={segClass(view === 'board')} onClick={() => setParam('view', 'board')}>Board</button>
+            <button type="button" aria-pressed={view === 'list'} className={segClass(view === 'list')} onClick={() => setParam('view', null)}>Call sheet</button>
+            <button type="button" aria-pressed={view === 'board'} className={segClass(view === 'board')} onClick={() => setParam('view', 'board')}>Board</button>
           </div>
         )}
 

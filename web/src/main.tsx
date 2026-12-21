@@ -22,6 +22,7 @@ import { startOutbox, subscribe as subscribeOutbox, stateOf } from './lib/outbox
 import { startShell } from './lib/shell'
 import { reportScrollToShell } from './lib/shell-scroll'
 import { installMotionGuard } from './lib/motion'
+import { installFeel } from './lib/feel'
 import { trackKeyboardInset } from './lib/keyboard'
 import { clearPersistedQueriesOnSignOut } from './lib/query-persist'
 
@@ -504,6 +505,7 @@ if ('serviceWorker' in navigator && !isWarmFrame) {
    and an animation interrupted by its opposite carries on from where it was.
    See installMotionGuard in lib/motion.ts. */
 installMotionGuard()
+installFeel()
 
 /* For a moment after every tap or click the page is "busy": decoration that
    repaints every frame (the drifting hero colours) holds still so the menu,

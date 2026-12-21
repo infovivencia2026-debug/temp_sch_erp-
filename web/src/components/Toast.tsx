@@ -62,15 +62,15 @@ export function ToastHost({ children }: { children: ReactNode }) {
   const push = useCallback((kind: Kind, message: string, undo?: () => void, retry?: () => void) => {
     const id = Date.now() + Math.random()
     if (kind === 'ok') lastOkAt = Date.now()
-    /* One confirmation on screen at a time: a new one replaces the last
-       rather than stacking, and the same words twice in a row are not shown
-       again. Errors still queue, up to three. */
+    /* Confirmations stack (owner, 2026-12-21): the newest in front, up to two
+       behind it, each leaving on its own clock. The same words twice in a row
+       are not shown again. Errors queue, up to three. */
     setItems((prev) => {
       if (kind === 'ok') {
         const errs = prev.filter((t) => t.kind !== 'ok')
-        const cur = prev.find((t) => t.kind === 'ok')
-        if (cur && cur.message === message && !undo) return prev
-        return [...errs, { id, kind, message, undo }]
+        const oks = prev.filter((t) => t.kind === 'ok')
+        if (oks.at(-1)?.message === message && !undo) return prev
+        return [...errs, ...oks.slice(-2), { id, kind, message, undo }]
       }
       return [...prev.slice(-2), { id, kind, message, undo, retry }]
     })
@@ -97,8 +97,10 @@ export function ToastHost({ children }: { children: ReactNode }) {
           gone in two seconds: the eye is on the button that was just pressed,
           not the bottom corner. Errors keep the corner and stay until read. */}
       <div aria-live="polite" className="pointer-events-none fixed inset-0 z-[70] grid place-items-center p-4">
-        {items.filter((t) => t.kind === 'ok').map((t) => (
-          <ToastRow key={t.id} t={t} onDismiss={() => dismiss(t.id)} />
+        {items.filter((t) => t.kind === 'ok').map((t, i, all) => (
+          <div key={t.id} className="toast-layer" style={{ ['--behind' as string]: all.length - 1 - i }} aria-hidden={i < all.length - 1 || undefined}>
+            <ToastRow t={t} onDismiss={() => dismiss(t.id)} />
+          </div>
         ))}
       </div>
       <div
@@ -266,6 +268,9 @@ function Confirmation({ t, onDismiss, paused, setPaused }: {
    it; a plain card where it does not (the old phones this runs on), so the
    words never sit on a see-through nothing. */
 const glassCSS = `
+.toast-layer { grid-area: 1 / 1; display: grid; place-items: center; transition: transform 240ms cubic-bezier(.22,1,.36,1), opacity 240ms ease;
+  transform: translateY(calc(var(--behind) * -14px)) scale(calc(1 - var(--behind) * .06)); opacity: calc(1 - var(--behind) * .35); }
+@media (prefers-reduced-motion: reduce) { .toast-layer { transition: none; } }
 .toast-glass { background: hsl(var(--popover) / 0.84); border-color: hsl(var(--border)); color: hsl(var(--foreground));
   box-shadow: var(--lift-float, 0 12px 32px rgba(0,0,0,0.18));
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);

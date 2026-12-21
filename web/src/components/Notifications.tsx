@@ -15,6 +15,7 @@ import type { StatusItem } from '@shared/api/feature_class_status'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import NotificationRow, { channelOf } from '@/components/NotificationRow'
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow'
 import { useOptimisticMutation } from '@/lib/optimistic'
 import { useOpenState } from '@/lib/motion'
 import { useActiveRole, useCatalog, usable } from '@/lib/catalog'
@@ -772,6 +773,8 @@ export default function Notifications() {
                       {g.notes.map((n) => {
                         const { icon: Icon, label } = kindOf(n.kind)
                         const postId = statusPostId(n)
+                        /* Work owed stays until it is done: nothing to swipe. */
+                        const clear: SwipeAction | undefined = n.pending ? undefined : { label: 'Clear', tone: 'primary', icon: <X className="size-5" />, run: () => dismissOne.mutate(n.id) }
                         if (postId) {
                           const post = postById.get(postId)
                           const chip = post?.media_kind === 'video' ? 'Video' : post?.media_kind === 'text' ? 'Text' : post ? 'Photo' : 'Status'
@@ -781,17 +784,17 @@ export default function Notifications() {
                           const [who] = n.title.split(' added a status')
                           const excerpt = post ? post.caption : n.body && !['Photo', 'Video', 'Text'].includes(n.body) ? n.body : undefined
                           return (
-                            <NotificationRow key={n.id} title={who || n.title} time={timeOf(n.created_at)} label={label} icon={Icon}
+                            <SwipeRow as="div" key={n.id} left={clear} right={clear}><NotificationRow title={who || n.title} time={timeOf(n.created_at)} label={label} icon={Icon}
                               media={<StatusThumb post={post} read={!!n.read_at} />} extra={chip} unread={!n.read_at}
                               snippet={[post?.audience, n.student_name, post?.media_kind !== 'text' ? excerpt : undefined, !post && statusFeed.data ? 'No longer showing' : undefined].filter(Boolean).join(' · ') || undefined}
-                              onOpen={() => openNote(n)} onView={() => openNote(n, true)} />
+                              onOpen={() => openNote(n)} onView={() => openNote(n, true)} /></SwipeRow>
                           )
                         }
                         return (
-                          <NotificationRow key={n.id} title={n.title} time={timeOf(n.created_at)} label={label} icon={Icon}
+                          <SwipeRow as="div" key={n.id} left={clear} right={clear}><NotificationRow title={n.title} time={timeOf(n.created_at)} label={label} icon={Icon}
                             extra={channelOf(n.body)} unread={!n.read_at} pending={n.pending}
                             snippet={[n.student_name, n.body].filter(Boolean).join(' · ') || undefined}
-                            onOpen={() => openNote(n)} onView={() => openNote(n, true)} />
+                            onOpen={() => openNote(n)} onView={() => openNote(n, true)} /></SwipeRow>
                         )
                       })}
                     </div>
