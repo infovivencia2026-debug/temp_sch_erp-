@@ -6360,3 +6360,41 @@ html[data-layout='bento'] { --first-card-gap: 0px; }
 @media (pointer: coarse) {
   .tap-grow::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }
+
+/* YAJUR CONNECT LIFTS UNDER THE MOUSE (owner, 2026-12-21: "i want lift hover
+   effect"): notice, chat and list rows, the menu, and its cards rise a little
+   with a shadow. Mouse only, so nothing stays raised after a tap on a phone. */
+[data-connect] :is(li > button.w-full, nav button, .connect-lift) {
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-connect] li > button.w-full:hover {
+    position: relative;
+    z-index: 1;
+    transform: translateY(-3px);
+    border-radius: 14px;
+    background: color-mix(in srgb, hsl(var(--primary)) 5%, hsl(var(--card)));
+    box-shadow: 0 10px 22px -8px hsl(var(--primary) / .28), 0 2px 6px rgb(0 0 0 / .06);
+  }
+  [data-connect] nav button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px -8px hsl(var(--primary) / .3);
+  }
+  [data-connect] .connect-lift:hover {
+    transform: translateY(-3px);
+    border-color: hsl(var(--primary) / .4);
+    box-shadow: 0 14px 28px -12px hsl(var(--primary) / .28), 0 2px 6px rgb(0 0 0 / .06);
+  }
+  [data-connect] :is(li > button.w-full, nav button):active { transform: none; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-connect] :is(li > button.w-full, nav button, .connect-lift) { transition: none; }
+  [data-connect] :is(li > button.w-full, nav button, .connect-lift):hover { transform: none; }
+}
+
+/* YAJUR CONNECT IS WHITE (owner, 2026-12-21: "why there are greyyyyy"): white
+   page and darker second-line text in light mode. Dark mode keeps its own. */
+html:not(.dark) [data-connect] {
+  --background: 0 0% 100%;
+  --muted-foreground: 222 30% 28%;
+}

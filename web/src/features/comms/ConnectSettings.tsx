@@ -26,7 +26,7 @@ export const CONNECTION: Record<string, { label: string; tone: 'success' | 'warn
 
 function Section({ icon: Icon, title, children, open = false }: { icon: LucideIcon; title: string; children: ReactNode; open?: boolean }) {
   return (
-    <Card className="overflow-hidden">
+    <Card className="connect-lift overflow-hidden">
       <details open={open} className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted"><Icon className="size-[18px]" aria-hidden /></span>
