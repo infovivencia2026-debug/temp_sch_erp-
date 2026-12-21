@@ -72,7 +72,7 @@ export async function streamAgent(message: string, conversationId: string | null
   })
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => null)
-    throw new Error(errorText(body, `The assistant returned ${res.status}.`))
+    throw new Error(errorText(body, 'The assistant did not answer. Try again in a minute.'))
   }
   const reader = res.body.getReader()
   const dec = new TextDecoder()

@@ -5,6 +5,7 @@
 // automatically. The one thing worth centralising is the error envelope, which
 // the server guarantees is always {error:{code,message,request_id}}.
 
+import { errorWords, wordsForStatus } from './error-words'
 import { isWarmFrame } from './warm-frame'
 import type { Api } from '@shared/api'
 import type { PathParams, QueryValue } from '@shared/api/contract'
@@ -264,8 +265,8 @@ async function send<T>(path: string, init?: RequestInit): Promise<T> {
         res.status,
         res.ok ? 'bad_response' : 'unexpected_response',
         res.ok
-          ? 'The server answered in a form this screen cannot read.'
-          : `The server said: ${text.trim().slice(0, 120)}`,
+          ? 'The answer did not arrive properly. Reload the page and try again.'
+          : wordsForStatus(res.status),
       )
     }
   }
@@ -313,11 +314,9 @@ async function send<T>(path: string, init?: RequestInit): Promise<T> {
     }
     const ref = typeof body?.ref === 'string' ? body.ref : res.headers.get('X-Error-Ref') ?? undefined
     noteFailedRequest(path, res.status, ref)
-    /* An unexpected error says so in words and carries its reference, so
-       every toast and error line that prints the message shows it too. */
-    const message = ref && (e?.message === 'internal' || !e?.message)
-      ? `Something went wrong on our side. Ref: ${ref}`
-      : e?.message ?? res.statusText
+    /* In words, for every screen (lib/error-words.ts). The reference stays on
+       the error and goes with Help > Report a problem. */
+    const message = errorWords(e?.message, res.status)
     throw new ApiError(res.status, e?.code ?? 'unknown', message, e?.request_id, body, ref)
   }
   /* The worker's mark, carried through to whoever reads the answer.

@@ -179,7 +179,7 @@ function SessionList() {
       const res = await fetch(`/api/v1/admin/session-activity/export?${qs}`, {
         credentials: 'same-origin', headers: acting ? { 'X-Acting-Institution': acting } : {},
       })
-      if (!res.ok) throw new Error(`The export failed (${res.status}).`)
+      if (!res.ok) throw new Error('The file did not download. Try again in a minute.')
       const blob = await res.blob()
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)

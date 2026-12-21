@@ -78,7 +78,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
 
   const api: ToastApi = {
     ok: useCallback((m: string, u?: () => void) => push('ok', m, u), [push]),
-    error: useCallback((m: string, r?: () => void) => push('error', m, undefined, r), [push]),
+    error: useCallback((m: string, r?: () => void) => push('error', /failed to fetch|load failed|networkerror/i.test(m) ? 'No answer from the server. Check the internet and try again.' : m, undefined, r), [push]),
   }
   useEffect(() => {
     bus = api

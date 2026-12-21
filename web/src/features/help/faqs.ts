@@ -11,7 +11,7 @@ const COMMON: Faq[] = [
   { q: 'How do I change my password?', a: ['Open your profile from the photo at the bottom of the menu.', 'Under Sign-in and security, choose Change password.', 'Enter the current password, then the new one twice, and save.'], screen: 'Profile' },
   { q: 'I forgot my password. What do I do?', a: ['On the sign-in page, choose Forgot password and follow the code sent to your phone or email.', 'If no code arrives, ask the school office to reset it for you.'] },
   { q: 'How do I change my photo or phone number?', a: ['Open your profile from the photo at the bottom of the menu.', 'Press the pencil at the top right, change the details and save.'], screen: 'Profile' },
-  { q: 'Something failed with a code like Ref: ABC123. What now?', a: ['Copy the code shown at the end of the message.', 'Press Report a problem below and paste it, so support can find what happened.'] },
+  { q: 'Something failed. What now?', a: ['Do what the message says: check the entry, check the internet, or wait a minute and try again.', 'If it keeps happening, press Report a problem below. The details of the last failure go with it, so support can find what happened.'] },
   { q: 'Can I use this on my phone?', a: ['Yes. Open the same address in the phone browser, or install the XULO app from the Play Store, and sign in with the same details.'] },
 ]
 

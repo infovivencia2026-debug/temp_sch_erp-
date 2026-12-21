@@ -149,7 +149,7 @@ function uploadFile(albumId: string, f: File, onPct: (p: number) => void): Promi
       let body: { id?: string; error?: string; message?: string } = {}
       try { body = JSON.parse(x.responseText) } catch { /* not JSON */ }
       if (x.status >= 200 && x.status < 300 && body.id) resolve({ id: body.id })
-      else reject(new Error(body.message || body.error || `Upload failed (${x.status})`))
+      else reject(new Error(body.message || body.error || 'That photo did not upload. Check the internet and try again.'))
     }
     x.onerror = () => reject(new Error('No connection'))
     x.send(f)

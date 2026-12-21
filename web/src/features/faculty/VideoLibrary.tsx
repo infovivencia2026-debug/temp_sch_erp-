@@ -100,16 +100,16 @@ function putPart(id: string, n: number, blob: Blob, onBytes: (sent: number) => v
     const alive = () => { clearTimeout(stall); stall = setTimeout(() => x.abort(), 60_000) }
     x.upload.onprogress = (e) => { alive(); onBytes(e.loaded) }
     x.onloadend = () => clearTimeout(stall)
-    x.onabort = () => reject(new Error(`part ${n}: the connection stopped moving`))
+    x.onabort = () => reject(new Error('the internet stopped part-way'))
     x.onload = () => {
       if (x.status >= 200 && x.status < 300) return resolve()
-      let msg = `part ${n} failed (${x.status})`
+      let msg = 'the server did not take part of the video'
       try { msg = JSON.parse(x.responseText).error ?? msg } catch { /* not JSON */ }
       const err = new Error(msg) as Error & { status?: number }
       err.status = x.status
       reject(err)
     }
-    x.onerror = () => reject(new Error(`part ${n}: the connection dropped`))
+    x.onerror = () => reject(new Error('the internet dropped part-way'))
     x.send(blob)
   })
 }

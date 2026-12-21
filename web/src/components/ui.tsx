@@ -3117,7 +3117,7 @@ export function FormNotice({ error, ok }: { error?: unknown; ok?: string }) {
        look") is shown; only a bare "forbidden" or a permission key is replaced. */
     const bare = /^forbidden\.?$/i.test(raw) || /^[a-z_]+(\.[a-z_]+)+$/.test(raw) || !raw.includes(' ')
     /* The server or the line failing says nothing a person can use: say what to do. */
-    const down = status >= 500 || /failed to fetch|network ?error|load failed|internal (server )?error|timed? ?out/i.test(raw)
+    const down = /failed to fetch|network ?error|load failed|internal (server )?error|timed? ?out/i.test(raw)
     const said = (refused && bare) || down ? '' : raw ? raw[0].toUpperCase() + raw.slice(1) + (/[.!?)]$/.test(raw) ? '' : '.') : ''
     const msg = said
       || (status === 401 ? 'Your session has ended. Sign in again.'
@@ -3125,8 +3125,8 @@ export function FormNotice({ error, ok }: { error?: unknown; ok?: string }) {
         : status === 429 ? 'Too many tries. Wait a minute, then try again.'
         : status === 413 ? 'That file is too big. Choose a smaller one.'
         : down && !status ? 'No answer from the server. Check the internet, then press the button again.'
-        : status >= 500 ? `The server could not finish this (${status}). Wait a minute, then press the button again.`
-        : status ? `That did not go through (${status}). Try again, or reload the page.`
+        : status >= 500 ? 'The server could not finish this. Wait a minute, then press the button again.'
+        : status ? 'That did not go through. Try again, or reload the page.'
         : 'Something went wrong. Try again, or reload the page.')
     /* A quiet line, not a pink slab: an icon in the colour, the words in the
        page's own ink, a thin rule on the left. */
@@ -3161,7 +3161,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
      (owner, 2026-10-28, Master timetable on a phone); now it says what to do. */
   const ended = (error instanceof ApiError && error.status === 401) || /^unauthorized.?$/i.test(raw)
   const msg = ended ? 'Your sign-in has ended. Sign in again to see this.'
-    : refused ? 'No access. Ask the school admin.'
+    : refused ? 'Your login cannot open this. Ask the school admin.'
+    : /failed to fetch|network ?error|load failed/i.test(raw) ? 'No answer from the server. Check the internet, then press Try again.'
     : raw || 'Something went wrong. Try again, or reload the page.'
   return (
     <Card className="empty-state px-4 py-10 text-center sm:p-10">

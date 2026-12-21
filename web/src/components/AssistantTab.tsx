@@ -970,7 +970,7 @@ export function AssistantTab() {
            read by whoever is looking at the panel, and replacing it with a
            status code throws away the only part that says what to do. */
         const detail = await res.json().catch(() => null)
-        throw new Error(detail?.error?.message ?? `The assistant returned ${res.status}.`)
+        throw new Error(detail?.error?.message ?? 'The assistant did not answer. Try again in a minute.')
       }
       const data = await res.json()
       if (data.conversation_id) {

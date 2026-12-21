@@ -462,7 +462,7 @@ export default function BulkImport({
                 },
               )
               if (!res.ok) {
-                let why = `The template could not be fetched (${res.status}).`
+                let why = 'The template did not download. Check the internet and try again.'
                 try {
                   const b = await res.json()
                   if (b?.error?.message) why = b.error.message
