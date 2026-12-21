@@ -6377,8 +6377,10 @@ html[data-layout='bento'] { --first-card-gap: 0px; }
     box-shadow: 0 10px 22px -8px hsl(var(--primary) / .28), 0 2px 6px rgb(0 0 0 / .06);
   }
   [data-connect] nav button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 16px -8px hsl(var(--primary) / .3);
+    z-index: 1;
+    transform: translateY(-3px);
+    background: color-mix(in srgb, hsl(var(--primary)) 9%, hsl(var(--card)));
+    box-shadow: 0 10px 20px -8px hsl(var(--primary) / .38), 0 2px 6px rgb(0 0 0 / .08);
   }
   [data-connect] .connect-lift:hover {
     transform: translateY(-3px);

@@ -49,7 +49,7 @@ function Row({ image, title, meta, right, onOpen, extra }: { image: string | nul
     </>
   )
   return (
-    <li className="border-b last:border-b-0">
+    <li>
       {onOpen ? (
         <button type="button" onClick={onOpen} className="group flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-primary/5 sm:flex-nowrap">
           {inner}<ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary motion-reduce:transition-none max-sm:hidden" aria-hidden />
