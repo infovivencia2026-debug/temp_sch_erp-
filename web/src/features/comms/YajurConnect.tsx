@@ -189,7 +189,7 @@ export default function YajurConnect() {
   /* The menu, grouped as the original app's (owner, 2026-12-12: "like Mail in
      our OS"): a sidebar on a wide screen, the same list in a drawer on a phone. */
   const rail = (
-    <nav aria-label="Yajur Connect" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
+    <nav aria-label="Yajur Connect" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3 pt-1.5">
       <button type="button" onClick={backToErp}
         className="mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3 border border-primary/40 bg-primary/10 text-[14px] font-semibold text-primary transition-colors hover:bg-primary/20">
         <ArrowLeft className="size-5 shrink-0" aria-hidden />Back to ERP

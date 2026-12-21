@@ -158,7 +158,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
         <Panel icon={MessageSquare} tint="bg-success/15 text-success" title="Recent Replies" action="Inbox" onClick={() => go('chats')}>
           {d.replies.length === 0
             ? <p className="px-[var(--card-pad)] pb-[var(--card-pad)] text-sm text-muted-foreground">No replies from parents yet.</p>
-            : <ul className="divide-y px-2 pb-2">
+            : <ul className="px-2 pb-2">
                 {d.replies.map((x) => (
                   <li key={x.id}>
                     <button type="button" onClick={() => go('chats', x.id)}
@@ -209,7 +209,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
                 <CalendarDays className="size-6" aria-hidden />No upcoming events
                 <button type="button" onClick={() => go('events')} className="inline-flex min-h-9 items-center gap-1 font-semibold text-foreground hover:text-primary">Add an event<ArrowRight className="size-3.5" aria-hidden /></button>
               </div>
-            : <ul className="divide-y px-2 pb-2">
+            : <ul className="px-2 pb-2">
                 {events.map((e) => (
                   <li key={e.id}>
                     <button type="button" onClick={() => go('events')} className="flex min-h-[56px] w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-primary/5">
