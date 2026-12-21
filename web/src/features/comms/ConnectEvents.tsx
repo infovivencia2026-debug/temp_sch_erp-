@@ -64,7 +64,7 @@ export default function ConnectEvents({ onSend }: { onSend: (prefill: { name: st
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((e) => (
-            <Card key={e.id} className="flex min-w-0 flex-col gap-1 p-4">
+            <Card key={e.id} className="flex min-w-0 flex-col gap-1 p-4 transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
               <div className="flex items-start justify-between gap-2">
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium">{untilLabel(e.on_date)}</span>
                 {e.source !== 'event' && (

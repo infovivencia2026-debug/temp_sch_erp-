@@ -51,8 +51,8 @@ function Row({ image, title, meta, right, onOpen, extra }: { image: string | nul
   return (
     <li className="border-b last:border-b-0">
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 sm:flex-nowrap">
-          {inner}<ChevronRight className="size-4 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden />
+        <button type="button" onClick={onOpen} className="group flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-primary/5 sm:flex-nowrap">
+          {inner}<ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary motion-reduce:transition-none max-sm:hidden" aria-hidden />
         </button>
       ) : <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">{inner}</div>}
       {extra}
@@ -62,8 +62,10 @@ function Row({ image, title, meta, right, onOpen, extra }: { image: string | nul
 
 function Progress({ c }: { c: ConnectCampaign }) {
   const failed = n(c, 'failed') + n(c, 'blocked')
-  const sent = Math.max(0, c.recipient_count - n(c, 'queued') - failed)
-  const total = Math.max(1, c.recipient_count)
+  // While a notice is still being queued its own total is not saved yet: count what is queued so far.
+  const people = Math.max(c.recipient_count, Object.values(c.counts).reduce((a, x) => a + (x ?? 0), 0))
+  const sent = Math.max(0, people - n(c, 'queued') - failed)
+  const total = Math.max(1, people)
   return (
     <div className="w-full sm:w-44">
       <div className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -71,7 +73,7 @@ function Progress({ c }: { c: ConnectCampaign }) {
         <span className="bg-destructive" style={{ width: `${(failed / total) * 100}%` }} />
       </div>
       <div className="mt-1 text-[12px] text-muted-foreground sm:text-right">
-        {sent} of {c.recipient_count} sent{failed > 0 && <> · <span className="text-destructive">{failed} failed</span></>}
+        {sent} of {people} sent{failed > 0 && <> · <span className="text-destructive">{failed} failed</span></>}
       </div>
     </div>
   )

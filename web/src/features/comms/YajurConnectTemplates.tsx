@@ -116,7 +116,7 @@ export function TemplatesTab({ onUse }: { onUse: (code: string) => void }) {
             const st = STATUS[t.status] ?? STATUS.UNKNOWN
             const vars = t.fields.length
             return (
-              <Card key={`${t.name}-${t.language}`} className="flex min-w-0 flex-col gap-2 p-4">
+              <Card key={`${t.name}-${t.language}`} className="flex min-w-0 flex-col gap-2 p-4 transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
                 <div className="flex items-center justify-between gap-2">
                   {t.category ? <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em]', t.category === 'MARKETING' ? 'bg-warning/15 text-warning' : 'bg-info/15 text-info')}>{t.category}</span> : <span />}
                   <Badge tone={st.tone}>{st.label}</Badge>
@@ -348,7 +348,7 @@ function Suggestions({ have, onPick, onClose }: { have: Set<string>; onPick: (s:
         {SUGGESTIONS.map((s) => {
           const exists = have.has(s.name)
           return (
-            <Card key={s.name} className="flex min-w-0 flex-col gap-2 p-4">
+            <Card key={s.name} className="flex min-w-0 flex-col gap-2 p-4 transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
               <div className="flex items-center justify-between gap-2">
                 <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em]', s.category === 'MARKETING' ? 'bg-warning/15 text-warning' : 'bg-info/15 text-info')}>{s.category}</span>
                 {exists && <Badge tone="neutral">Already on your account</Badge>}

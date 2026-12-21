@@ -200,8 +200,8 @@ export default function YajurConnect() {
           <Fragment key={m.key}>
             {(i === 0 || tabs[i - 1].group !== m.group) && <span className="px-3 pb-1 pt-3 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{m.group}</span>}
             <button type="button" aria-current={on ? 'page' : undefined} onClick={() => fromDrawer(() => goTab(m.key))}
-              className={cn('relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[14.5px] font-medium transition-colors',
-                on ? 'bg-primary/10 text-primary before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary' : 'text-foreground/85 hover:bg-muted')}>
+              className={cn('relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[14.5px] font-medium transition-colors [&>svg]:transition-transform hover:[&>svg]:scale-110 motion-reduce:hover:[&>svg]:scale-100',
+                on ? 'bg-primary/10 text-primary before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary' : 'text-foreground/85 hover:bg-primary/5 hover:text-primary')}>
               <m.icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
               <span className="min-w-0 flex-1 truncate">{m.label}</span>
               {m.key === 'chats' && unreadAll > 0 && <span className="grid min-w-[20px] place-items-center rounded-full bg-[#12b76a] px-1.5 text-[11px] font-bold leading-5 text-white">{unreadAll}</span>}
@@ -352,7 +352,7 @@ function Row({ c, active, onOpen }: { c: ConnectConversation; active: boolean; o
         type="button"
         onClick={onOpen}
         aria-current={active ? 'true' : undefined}
-        className={cn('flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left transition-colors hover:bg-muted/60', active && 'bg-primary/10 hover:bg-primary/10')}
+        className={cn('flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left transition-colors hover:bg-primary/5', active && 'bg-primary/10 hover:bg-primary/10')}
       >
         <PersonAvatar name={c.name} size={44} />
         <div className="min-w-0 flex-1">

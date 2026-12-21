@@ -3070,7 +3070,7 @@ body[data-scroll-lock] {
      The invented `[data-clickable]` attribute is gone with it. Nothing in this
      codebase has ever set it, so that half of the selector matched nothing and
      was never doing the work its name claimed. */
-  button:not(:disabled):active,
+  button:not(:disabled):not(.w-full:not(.btn)):active,
   [role='button']:not([aria-disabled='true']):active,
   a:active {
     transform: scale(0.97);
@@ -4782,6 +4782,12 @@ input[type='time']::-webkit-date-and-time-value {
        summary):active:not(:disabled):not([aria-busy='true']):not([aria-disabled='true']) {
   transform: scale(0.97);
   filter: brightness(0.94);
+}
+/* ROWS DO NOT SCALE, again (owner, 2026-12-21: a notice jumped inwards when
+   clicked): the rule above came later than the row exception and undid it. */
+:where([data-row], [role='menuitem'], [role='option'], .bento-sheet__row,
+       .card > :is(button, a):not(.btn), :is(button, a).w-full:not(.btn)):active:not(:disabled):not([aria-busy='true']):not([aria-disabled='true']) {
+  transform: none;
 }
 :where(button, [role='button'], .btn, [role='tab']):is(:disabled, [aria-busy='true'], [aria-disabled='true']) {
   transform: none;
