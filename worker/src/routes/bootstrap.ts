@@ -12,6 +12,7 @@ import { displayPreferencesBody } from './portal/life'
 import { attentionBody } from './admin/loose'
 import { rollupsTodayBody } from './growth/rollups'
 import { omitNull } from './growth/common'
+import { familyOnly } from '../services/scope_rows'
 
 /* GET /api/v1/bootstrap: the first screen's six calls in one response
    (shared/api/bootstrap.ts). Each part is built by the helper its own
@@ -60,18 +61,56 @@ export async function getBootstrap(env: Env, req: Request, router: Router, ectx?
     }
   }
 
-  const [s, catalog, display, working, attention, today] = await Promise.all([
+  const [s, catalog, display, working, attention, today, first] = await Promise.all([
     session,
     part('/catalog', getCatalog),
     part('/portal/preferences/display', displayPreferencesBody),
     part('/working-year', workingYearBody),
     part('/attention', (c) => attentionBody(c, '')),
     part('/rollups/today', (c) => rollupsTodayBody(c) as unknown as Promise<BootstrapResponse['today']>),
+    familyOnly(id) && id.roles.includes('parent') ? parentHome(c, router, part) : undefined,
   ])
   const body: BootstrapResponse = {
     session: s, catalog, display_preferences: display, working_year: working, attention,
     today: today ? (omitNull(today as unknown as Record<string, unknown>) as unknown as BootstrapResponse['today']) : null,
+    ...(first ? { first } : {}),
   }
   const res = json(body)
   return (tx as TenantSession | null)?.finish(res) ?? res
+}
+
+/* A PARENT'S HOME, IN THE SAME ANSWER (load test, 2026-12-21).
+   The home then asked for these one by one: fourteen requests, each finding
+   out again who the parent is and which children are theirs. That was two
+   thirds of the database's work, and the reason a rush of parents queued.
+   Each part is the endpoint's own handler behind its own gates; one that
+   fails is left out and the app asks for it the ordinary way. */
+const HOME = ['/portal/notifications', '/portal/child-profile', '/status/feed', '/communication/circulars', '/homework',
+  '/school-status', '/usage-alerts', '/platform-notices', '/me/sign-ins/today']
+const CHILD_HOME = ['summary', 'attendance', 'activities', 'child-profile', 'results']
+
+async function parentHome(c: Ctx, router: Router,
+  part: <T>(path: string, build: (c: Ctx) => Promise<T>) => Promise<T | null>): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {}
+  const add = async (path: string, query = '') => {
+    const body = await part(path, async () => {
+      const hit = router.match('GET', API + path)!
+      const url = new URL(API + path + query, c.url)
+      // Own url and params, the same request, identity and database.
+      const own = Object.create(c, { url: { value: url }, params: { value: hit.params } }) as Ctx
+      const res = await hit.route.handler(own)
+      if (!res.ok) throw new HttpError(res.status, 'left to its own request')
+      return res.json()
+    })
+    if (body !== null) out[API + path + query] = body
+    return body
+  }
+  await Promise.all([
+    ...HOME.map((p) => add(p)),
+    add('/portal/students').then((kids) => {
+      const child = (kids as { items?: { student_id?: string }[] } | null)?.items?.[0]?.student_id
+      return child ? Promise.all(CHILD_HOME.map((p) => add('/portal/' + p, '?student_id=' + child))) : null
+    }),
+  ])
+  return out
 }

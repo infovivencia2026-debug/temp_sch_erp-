@@ -56,8 +56,23 @@ export function scopeRows(c: { req: Request; db: D1Database; id: Identity }): Pr
   return p
 }
 
+/** A login that is only a parent or a student: it teaches nothing and heads nothing. */
+export const familyOnly = (id: Identity): boolean =>
+  !id.platformAdmin && id.roles.length > 0 && id.roles.every((r) => r === 'parent' || r === 'student')
+
 async function load(c: { db: D1Database; id: Identity }): Promise<ScopeRows> {
   const u = c.id.userId
+  /* A family is most of a school's logins and asked the four teacher questions
+     on every request; their answer is always "none" (load test, 2026-12-21). */
+  if (familyOnly(c.id)) {
+    const [campuses, students] = await c.db.batch([
+      c.db.prepare(`SELECT campus_id FROM user_roles WHERE user_id = ?`).bind(u),
+      c.db.prepare(STUDENT_SET_SQL).bind(u, todayIST()),
+    ])
+    const own = (campuses.results as { campus_id: string | null }[]).map((r) => r.campus_id)
+    return { campusIds: own.filter((x): x is string => x !== null).map(String), allCampuses: own.includes(null), departmentIds: [], sectionIds: [],
+      classTeacherOf: [], studentIds: (students.results as { id: string }[]).map((x) => String(x.id)), teaches: false }
+  }
   const [campuses, depts, sections, ct, teaches, students] = await c.db.batch([
     c.db.prepare(`SELECT campus_id FROM user_roles WHERE user_id = ?`).bind(u),
     c.db.prepare(`SELECT id FROM departments WHERE head_user_id = ?`).bind(u),

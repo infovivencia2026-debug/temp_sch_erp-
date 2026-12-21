@@ -66,6 +66,8 @@ export interface BootstrapResponse {
   attention: AttentionResponse | null
   /** GET /rollups/today (needs admin.reports.read). */
   today: RollupsTodayResponse | null
+  /** A parent's home: the answer of each GET the home makes, by its path and query. Parents only. */
+  first?: Record<string, unknown>
 }
 
 export interface BootstrapApi {

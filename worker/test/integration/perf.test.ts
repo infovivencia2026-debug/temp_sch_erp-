@@ -71,7 +71,9 @@ const cases: [string, Who, string, number, number][] = [
   // CONTROL facts (plan limits, provider invoices, feature trials, backups) one more.
   ['bootstrap, admin', 'admin', '/bootstrap', 54, 6],
   ['bootstrap, teacher', 'teacher', '/bootstrap', 30, 5],
-  ['bootstrap, parent', 'parent', '/bootstrap', 24, 5],
+  // A parent's bootstrap carries the whole home (2026-12-21): about 55 statements in one
+  // request in place of about 180 in fifteen.
+  ['bootstrap, parent', 'parent', '/bootstrap', 66, 12],
   ['bootstrap, student', 'student', '/bootstrap', 24, 5],
   ['portal notifications, parent', 'parent', '/portal/notifications', 21, 4],
   ['portal notifications, student', 'student', '/portal/notifications', 21, 4],

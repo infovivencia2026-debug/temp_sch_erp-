@@ -1,3 +1,4 @@
+import { familyOnly } from '../services/scope_rows'
 import type { Ctx, Router } from '../router'
 import { staffSignIn } from '../services/sign_in_name'
 import { clearDoneWork } from '../services/notification_done'
@@ -194,15 +195,17 @@ async function resolveScope(c: Ctx): Promise<Resolved> {
   }
   if (c.id.platformAdmin) { r.allStudents = r.allAttendance = r.anySection = true; return r }
   const u = c.id.userId
+  const none = { results: [] as { id: string }[] }
+  const family = familyOnly(c.id)
   const [sections, classTeacher, students] = await Promise.all([
-    c.db.prepare(`
+    family ? none : c.db.prepare(`
       SELECT section_id AS id FROM section_subject_teachers WHERE teacher_user_id = ?
       UNION SELECT section_id FROM timetable_entries WHERE teacher_user_id = ?
       UNION SELECT section_id AS id FROM section_class_teachers WHERE user_id = ?
       UNION SELECT DISTINCT te.section_id FROM timetable_entries te
               JOIN employees emp ON emp.user_id = te.teacher_user_id
              WHERE emp.department_id IN (SELECT id FROM departments WHERE head_user_id = ?)`).bind(u, u, u, u).all<{ id: string }>(),
-    c.db.prepare('SELECT section_id AS id FROM section_class_teachers WHERE user_id = ?').bind(u).all<{ id: string }>(),
+    family ? none : c.db.prepare('SELECT section_id AS id FROM section_class_teachers WHERE user_id = ?').bind(u).all<{ id: string }>(),
     c.db.prepare(`
       SELECT id FROM students WHERE user_id = ?
       UNION SELECT sg.student_id FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id
@@ -1047,7 +1050,8 @@ function registerMeGroup(r: Router) {
     const since = new Date(Date.now() - 36 * 3600_000).toISOString()
     const instId = c.id.institution?.id ?? null
     const rows = await c.env.CONTROL.prepare(
-      `SELECT created_at, last_seen_at, day_first_seen_at FROM sessions WHERE user_id = ? AND institution_id IS ? AND last_seen_at >= ?`)
+      // `+`: found by the person. The planner chose the school's index and read every session of the last 36 hours.
+      `SELECT created_at, last_seen_at, day_first_seen_at FROM sessions WHERE user_id = ? AND +institution_id IS ? AND last_seen_at >= ?`)
       .bind(c.id.userId, instId, since).all<{ created_at: string; last_seen_at: string; day_first_seen_at: string | null }>()
     /* First = the earliest of today's sign-ins and today's first request on a
        session signed in on an earlier day (stamped by auth/session.ts).

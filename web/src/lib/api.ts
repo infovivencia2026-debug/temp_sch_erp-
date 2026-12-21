@@ -105,10 +105,12 @@ function readAhead<T>(path: string): Promise<T> {
 
 function warmHome(b: BootstrapResponse): BootstrapResponse {
   const role = b?.catalog?.active_role
+  // A parent's home came in the same answer: each piece waits for the screen that asks for it.
+  for (const [path, body] of Object.entries(b?.first ?? {})) early.set(path, { p: Promise.resolve(body), at: Date.now() })
   /* A family's home is a chain: the children, then the first child's day.
      Asked for now, in parallel with the home chunk, instead of one after the
      other once the screen has mounted (measured: three round trips, ~4s). */
-  if (role === 'parent') {
+  if (role === 'parent' && !b.first?.['/api/v1/portal/students']) {
     readAhead<{ items?: { student_id: string }[] }>('/api/v1/portal/students').then((kids) => {
       const id = kids?.items?.[0]?.student_id
       if (!id) return

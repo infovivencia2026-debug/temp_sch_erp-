@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useIsRestoring, useQueryClient } from '@tanstack/react-query'
 import { wordsFor } from '@shared/live-areas'
 import { api } from '@/lib/api'
+import { useSession } from '@/lib/session'
 import { useLiveStream } from '@/lib/live-stream'
 
 /* Keeping every open screen current, without anybody pressing reload.
@@ -44,6 +45,10 @@ import { useLiveStream } from '@/lib/live-stream'
    ten seconds late and thirty. Coming back to a tab is still immediate, since
    the visibility handler asks straight away rather than waiting for a tick. */
 const EVERY = 30_000
+/* A family's phone asks once a minute. Families are most of a school's logins,
+   and thousands left open asked more than the database could answer; a message
+   or a notice still arrives at once through the stream (2026-12-21). */
+const EVERY_FAMILY = 60_000
 
 /* A tab open across a deploy is running yesterday's app.
 
@@ -129,6 +134,9 @@ export function useLiveUpdates() {
      every tick. */
   const seen = useRef<string | null>(null)
   const timer = useRef<number | null>(null)
+  const roles = useSession().user?.roles
+  const every = useRef(EVERY)
+  every.current = roles?.length && roles.every((r) => r === 'parent' || r === 'student') ? EVERY_FAMILY : EVERY
 
   useEffect(() => {
     if (restoring) return
@@ -218,11 +226,11 @@ export function useLiveUpdates() {
       timer.current = null
       if (stopped || document.hidden) return
       void check()
-      timer.current = window.setTimeout(tick, EVERY)
+      timer.current = window.setTimeout(tick, every.current)
     }
     const start = () => {
       if (stopped || document.hidden || timer.current !== null) return
-      timer.current = window.setTimeout(tick, EVERY)
+      timer.current = window.setTimeout(tick, every.current)
     }
     /* At once on load, not thirty seconds in: a change made elsewhere while
        this device was away shows on the first screen drawn (Yajur, 2026-10-27). */

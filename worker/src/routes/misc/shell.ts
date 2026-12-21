@@ -245,9 +245,10 @@ async function anyRow(c: Ctx, sql: string, ...args: unknown[]): Promise<boolean>
 async function setupIncomplete(c: Ctx): Promise<boolean> {
   if (c.id.platformAdmin || !c.id.institution) return false
   try {
-    const r = await c.db.prepare(`SELECT (SELECT count(*) FROM classes) AS classes, (SELECT count(*) FROM sections) AS sections,
-        (SELECT count(*) FROM subjects) AS subjects, (SELECT count(*) FROM class_subjects) AS cs,
-        (SELECT count(*) FROM employees WHERE status = 'active') AS staff, (SELECT count(*) FROM students WHERE status = 'active') AS students,
+    // Only "is there any": counting read the whole roll each time the app opened.
+    const r = await c.db.prepare(`SELECT EXISTS (SELECT 1 FROM classes) AS classes, EXISTS (SELECT 1 FROM sections) AS sections,
+        EXISTS (SELECT 1 FROM subjects) AS subjects, EXISTS (SELECT 1 FROM class_subjects) AS cs,
+        EXISTS (SELECT 1 FROM employees WHERE status = 'active') AS staff, EXISTS (SELECT 1 FROM students WHERE status = 'active') AS students,
         COALESCE((SELECT district IS NOT NULL AND state IS NOT NULL AND affiliation_board IS NOT NULL FROM institutions WHERE id = ?), 0) AS profile_done`)
       .bind(c.id.institution.id).first<{ classes: number; sections: number; subjects: number; cs: number; staff: number; students: number; profile_done: number }>()
     if (!r) return false
