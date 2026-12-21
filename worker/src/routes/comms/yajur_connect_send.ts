@@ -72,11 +72,11 @@ export function registerYajurConnectSend(r: Router): void {
     if (q.length < 2) return { items: [] }
     const digits = q.replace(/[^0-9]/g, ''), l = like(q)
     const rows = await c.db.prepare(`SELECT g.id AS guardian_id, g.full_name AS guardian_name, g.relation, g.phone, s.id AS student_id,
-          trim(s.first_name || ' ' || coalesce(s.last_name, '')) AS student_name,
+          trim(s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '')) AS student_name,
           (SELECT cl.name || ' ' || se.name FROM enrollments en JOIN classes cl ON cl.id = en.class_id JOIN sections se ON se.id = en.section_id
             WHERE en.student_id = s.id AND en.status = 'active' ORDER BY en.enrolled_on DESC LIMIT 1) AS class_section
         FROM guardians g LEFT JOIN student_guardians sg ON sg.guardian_id = g.id LEFT JOIN students s ON s.id = sg.student_id
-        WHERE trim(coalesce(g.phone, '')) <> '' AND (g.full_name LIKE ?1 ESCAPE '\\' OR s.first_name || ' ' || coalesce(s.last_name, '') LIKE ?1 ESCAPE '\\'
+        WHERE trim(coalesce(g.phone, '')) <> '' AND (g.full_name LIKE ?1 ESCAPE '\\' OR s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '') LIKE ?1 ESCAPE '\\'
           OR s.admission_no LIKE ?1 ESCAPE '\\' OR (?2 <> '' AND replace(replace(g.phone, ' ', ''), '-', '') LIKE ?2) OR g.id = ?3)
         ORDER BY g.full_name, s.first_name LIMIT 30`).bind(l, digits.length >= 4 ? `%${digits}%` : '', isUUID(q) ? q : '')
       .all<Omit<ConnectPerson, 'opted_out'>>()
@@ -91,7 +91,7 @@ export function registerYajurConnectSend(r: Router): void {
     const t = await templateOr400(c.db, String(b.template_code ?? ''))
     const values = cleanValues(t, b.values)
     const image = cleanImage(t, b.header_image_url)
-    const g = await c.db.prepare(`SELECT g.id, g.full_name, g.phone, s.id AS student_id, trim(s.first_name || ' ' || coalesce(s.last_name, '')) AS student_name,
+    const g = await c.db.prepare(`SELECT g.id, g.full_name, g.phone, s.id AS student_id, trim(s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '')) AS student_name,
           (SELECT cl.name || ' ' || se.name FROM enrollments en JOIN classes cl ON cl.id = en.class_id JOIN sections se ON se.id = en.section_id
             WHERE en.student_id = s.id AND en.status = 'active' ORDER BY en.enrolled_on DESC LIMIT 1) AS class
         FROM guardians g LEFT JOIN student_guardians sg ON sg.guardian_id = g.id AND (?2 IS NULL OR sg.student_id = ?2) LEFT JOIN students s ON s.id = sg.student_id

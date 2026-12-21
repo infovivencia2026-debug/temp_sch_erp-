@@ -128,7 +128,7 @@ export async function resolveAudience(db: D1Database, a: ConnectAudience): Promi
   if (a.scope === 'sections') { where.push(`en.section_id IN (${a.ids.map(() => '?').join(',')})`); args.push(...a.ids) }
   if (a.relation !== 'both') { where.push(`lower(g.relation) = ?`); args.push(a.relation) }
   const rows = await db.prepare(`SELECT g.id AS guardian_id, g.full_name AS parent_name, g.phone, s.id AS student_id,
-        trim(s.first_name || ' ' || coalesce(s.last_name, '')) AS student_name, cl.name || ' ' || se.name AS class
+        trim(s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '')) AS student_name, cl.name || ' ' || se.name AS class
       FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id JOIN students s ON s.id = sg.student_id
       JOIN enrollments en ON en.student_id = s.id JOIN classes cl ON cl.id = en.class_id JOIN sections se ON se.id = en.section_id
       WHERE ${where.join(' AND ')} ORDER BY cl.level, cl.name, se.name, s.first_name, g.full_name`).bind(...args)

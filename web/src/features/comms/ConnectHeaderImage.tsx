@@ -3,6 +3,7 @@ import { CloudUpload, X } from 'lucide-react'
 import { Button } from '@/components/ui'
 import type { UploadedFile } from '@/components/FilePicker'
 import { shrinkImage } from '@/lib/shrink-image'
+import { thumbImage } from '@/lib/thumb-image'
 
 /* The picture a WhatsApp template is sent with, laid out as in the original
    Connect app (owner, 2026-12-21). Choosing a picture uploads it at once and
@@ -24,6 +25,8 @@ export default function HeaderImage({ value, onChange }: { value: string; onChan
       if (file.size > MAX_BYTES) { setError('The picture is over 5 MB. Choose a smaller one.'); return }
       const body = new FormData()
       body.append('file', file)
+      const small = await thumbImage(file)
+      if (small) body.append('thumb', small, 'thumb.jpg')
       const res = await fetch('/api/v1/comms/yajur-connect/send/image', { method: 'POST', body, credentials: 'same-origin', signal: AbortSignal.timeout(180_000) })
       const j = await res.json().catch(() => null) as (UploadedFile & { message?: string }) | null
       if (!res.ok || !j?.url) { setError(j?.message || 'The upload was refused.'); return }

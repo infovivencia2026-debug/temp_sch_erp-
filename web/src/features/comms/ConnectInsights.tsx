@@ -113,7 +113,7 @@ function Body({ d }: { d: ConnectInsightsData }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Messages sent" value={n(d.sent)} detail={d.pending ? `${n(d.pending)} still waiting` : 'Reached WhatsApp'} period={period} />
+        <Tile label="Messages sent" value={n(d.sent)} detail={d.pending ? `${n(d.pending)} still waiting` : d.failed ? `${n(d.failed)} of them failed` : 'None failed'} period={period} />
         <Tile label="Delivered" value={d.sent ? `${d.delivered_pct}%` : '-'} detail={d.sent ? `${n(d.delivered)} of ${n(d.sent)} sent` : 'No messages sent'} period={period} />
         <Tile label="Read rate" value={d.sent ? `${d.read_pct}%` : '-'} detail={d.sent ? `${n(d.read)} of ${n(d.sent)} read` : 'No messages sent'} period={period} />
         <Tile label="Parent replies" value={n(d.replies)} detail={busy ? `Most arrive ${busy.label}` : 'No replies yet'} period={period} />
@@ -169,7 +169,7 @@ function Body({ d }: { d: ConnectInsightsData }) {
         </Card>
 
         <Card className="min-w-0">
-          <Head title="Conversations & cost" note={d.price_paise ? `Meta charges for each template message delivered (₹${rupees(d.price_paise)} a message).` : 'Parent chats with a message either way in this period.'} />
+          <Head title="Conversations & cost" note={d.price_paise ? `Meta charges for each template message delivered (₹${rupees(d.price_paise)} a message).` : 'One parent on one day counts as one conversation.'} />
           <div className="grid grid-cols-2 gap-3 p-[var(--card-pad)]">
             <div className="min-w-0 rounded-2xl bg-muted/50 px-4 py-3"><div className="text-2xl font-bold tabular-nums">{n(d.conversations)}</div><div className="text-sm text-muted-foreground">Conversations</div><div className="text-[12px] text-muted-foreground">{d.parent_started != null && `${n(d.parent_started)} with a parent message`}</div></div>
             {!!d.price_paise && <div className="min-w-0 rounded-2xl bg-muted/50 px-4 py-3"><div className="text-2xl font-bold tabular-nums">{`₹${rupees(d.estimated_cost_paise)}`}</div><div className="text-sm text-muted-foreground">Estimated spend</div><div className="text-[12px] text-muted-foreground">{`${n(d.delivered)} delivered`}</div></div>}

@@ -105,11 +105,11 @@ html.dark .gm .gm-avatar { color: #062e6f; }
 .gm .gm-workspace { flex: 1; display: flex; min-height: 0; padding-bottom: 12px; }
 .gm .gm-sidebar { width: 240px; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; overflow-y: auto; }
 .gm .gm-back {
-  height: 36px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--gm-border); background: var(--gm-surface); color: var(--gm-text2);
-  font: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; align-self: flex-start;
+  height: 36px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--gm-accent); background: var(--gm-active); color: var(--gm-active-text);
+  font: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; align-self: flex-start;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-@media (hover: hover) { .gm .gm-back:hover { background: var(--gm-hover); border-color: #c7d0dd; color: var(--gm-text); } }
+@media (hover: hover) { .gm .gm-back:hover { background: var(--gm-selected); } }
 .gm .gm-compose {
   flex-shrink: 0; height: 56px; padding: 0 24px 0 18px; border-radius: 16px; border: 0; background: var(--gm-compose); color: var(--gm-active-text);
   font: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; align-self: flex-start;

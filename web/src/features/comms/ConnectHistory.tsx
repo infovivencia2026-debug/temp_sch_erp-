@@ -25,10 +25,15 @@ const dt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeri
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 type Tab = 'all' | 'sent' | 'scheduled'
 
+/** Our own pictures come in a small copy for lists and a screen-sized one for reading. */
+const sized = (url: string, size: 'thumb' | 'view') => (url.includes('/api/v1/') ? `${url}${url.includes('?') ? '&' : '?'}size=${size}` : url)
+/** "Grade 1, Grade 2, Grade 3 +10 more", as the original app shortens a long list. */
+const shortAudience = (label: string) => { const p = label.split(', '); return p.length > 3 ? `${p.slice(0, 3).join(', ')} +${p.length - 3} more` : label }
+
 /* The notice's picture, like the original app's row thumbnail; the message icon when there is none or its link has expired. */
 function Thumb({ image }: { image: string | null }) {
   const [broken, setBroken] = useState(false)
-  if (image && !broken) return <img src={image} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="size-11 shrink-0 rounded-md border object-cover" />
+  if (image && !broken) return <img src={sized(image, 'thumb')} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="size-11 shrink-0 rounded-md border object-cover" />
   return <span className="grid size-11 shrink-0 place-items-center rounded-md bg-muted"><MessageSquareText className="size-5 text-muted-foreground" aria-hidden /></span>
 }
 
@@ -136,7 +141,7 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
                   return (
                     <Row key={c.id} image={c.header_image_url} onOpen={() => setOpen(c.id)}
                       title={`${c.name}${c.name.includes(day(c.created_at)) ? '' : ` · ${day(c.created_at)}`}`}
-                      meta={[c.template_name ?? c.template_code, c.audience_label, dt(c.created_at)]}
+                      meta={[c.template_name ?? c.template_code, shortAudience(c.audience_label), dt(c.created_at)]}
                       right={<><Badge tone={waiting ? 'neutral' : 'success'}>{waiting ? `Sending, ${waiting} left` : 'Sent'}</Badge><Progress c={c} /></>} />
                   )
                 } })) : []),
@@ -158,8 +163,10 @@ function scheduleState(s: ConnectSchedule): { label: string; tone: 'info' | 'neu
 }
 
 function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const d = useQuery({ queryKey: ['connect', 'campaign', id], queryFn: () => api.call('GET /comms/yajur-connect/campaigns/{id}', { params: { id } }), refetchInterval: 15_000 })
+  const d = useQuery({ queryKey: ['connect', 'campaign', id], queryFn: () => api.call('GET /comms/yajur-connect/campaigns/{id}', { params: { id } }), refetchInterval: (x) => (x.state.data?.campaign.counts.queued ? 15_000 : false) })
   const c = d.data?.campaign
+  const [shown, setShown] = useState(50)
+  const people = d.data?.recipients ?? []
   return (
     <Dialog onClose={onClose} title={c?.name ?? 'Notice'} description={c ? `${formatDateTime(c.created_at)}${c.created_by_name ? ' · ' + c.created_by_name : ''}` : undefined} size="lg">
       {d.isLoading ? <Loading /> : d.error ? <ErrorState error={d.error} /> : c && (
@@ -167,12 +174,12 @@ function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
             <dt className="text-muted-foreground">Template</dt><dd className="min-w-0 truncate">{c.template_name ?? c.template_code}</dd>
             <dt className="text-muted-foreground">Audience</dt><dd className="min-w-0">{c.audience_label}</dd>
-            <dt className="text-muted-foreground">Queued</dt><dd>{c.recipient_count}{c.opted_out ? `, ${c.opted_out} opted out and left out` : ''}</dd>
-            {c.header_image_url && <><dt className="text-muted-foreground">Picture</dt><dd className="min-w-0"><img src={c.header_image_url} alt="" loading="lazy" decoding="async" className="h-14 w-14 rounded border object-cover" /></dd></>}
+            <dt className="text-muted-foreground">Sent to</dt><dd>{c.recipient_count}{c.opted_out ? `, ${c.opted_out} opted out and left out` : ''}</dd>
           </dl>
+          {c.header_image_url && <a href={c.header_image_url} target="_blank" rel="noreferrer" title="Open the picture" className="block w-fit"><img src={sized(c.header_image_url, 'view')} alt="Notice picture" decoding="async" className="h-72 max-w-full rounded-md border bg-muted object-contain" /></a>}
           <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3">{c.rendered}</p>
-          <Table head={['Parent', 'Student', 'Number', 'Status']} empty={d.data!.recipients.length === 0} emptyLabel="No messages were queued." noExport>
-            {d.data!.recipients.map((r) => (
+          <Table head={['Parent', 'Student', 'Number', 'Status']} empty={people.length === 0} emptyLabel="No messages were queued." noExport>
+            {people.slice(0, shown).map((r) => (
               <tr key={r.id}>
                 <Td label="Parent" className="max-w-[200px] truncate">{r.parent_name ?? ''}</Td>
                 <Td label="Student" className="max-w-[220px] truncate">{r.student_name ?? ''}{r.class ? `, ${r.class}` : ''}</Td>
@@ -184,6 +191,7 @@ function CampaignDetail({ id, onClose }: { id: string; onClose: () => void }) {
               </tr>
             ))}
           </Table>
+          {people.length > shown && <Button variant="secondary" onClick={() => setShown(shown + 100)}>{`Show more (${people.length - shown} left)`}</Button>}
         </div>
       )}
     </Dialog>

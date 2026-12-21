@@ -15,7 +15,7 @@ interface HistoryNotice {
 }
 
 const view = (r: HistoryNotice): ConnectCampaign => ({
-  id: r.id, name: r.name, template_code: r.template, template_name: r.template, values: {}, rendered: r.body,
+  id: r.id, name: r.name, template_code: r.template, template_name: r.template.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase()), values: {}, rendered: r.body,
   // A copied notice's picture is our own saved file, served by the media route under the notice's id.
   header_image_url: r.header_image_url?.startsWith('r2:') ? `/api/v1/comms/yajur-connect/media/${r.id}` : r.header_image_url,
   audience: { scope: 'school', ids: [], relation: 'both' }, audience_label: r.audience_label, recipient_count: r.recipient_count, opted_out: 0,
@@ -27,6 +27,14 @@ const view = (r: HistoryNotice): ConnectCampaign => ({
 export const MIRROR_TEMPLATE = `CASE WHEN m.media_name LIKE 'tpl:%' AND json_valid(substr(m.media_name, 5)) THEN json_extract(substr(m.media_name, 5), '$.n') END`
 /** Messages the other app sent after the one-time copy. Ten minutes on, as our copy of a message is stamped a little later than its log row, and the last notice would show twice. */
 export const MIRRORED = `m.direction = 'out' AND m.message_log_id IS NULL AND m.wa_id LIKE 'wamid.%' AND m.at > coalesce((SELECT strftime('%Y-%m-%dT%H:%M:%fZ', max(queued_at), '+10 minutes') FROM wa_history_log), '')`
+
+/* In one shape: the ERP's own rows, the copied history, and what the other app
+   has sent since that copy (its messages arrive in wa_messages). */
+export const WA_LOG = `(SELECT id, recipient, template_code, status, error, body, source_kind, queued_at, sent_at, student_id, NULL AS h_name, NULL AS h_relation, NULL AS h_student
+    FROM message_log WHERE channel = 'whatsapp'
+  UNION ALL SELECT id, recipient, template, status, error, body, 'wa_campaign', queued_at, queued_at, NULL, name, relation, student_name FROM wa_history_log
+  UNION ALL SELECT m.id, '+' || c.phone, ${MIRROR_TEMPLATE}, coalesce(m.status, 'sent'), NULL, m.text, CASE WHEN m.kind = 'template' THEN 'wa_campaign' ELSE 'wa_connect' END, m.at, m.at, NULL, NULL, NULL, NULL
+    FROM wa_messages m JOIN wa_conversations c ON c.id = m.conversation_id WHERE ${MIRRORED})`
 
 const GAP_MS = 10 * 60_000, MIN_SIZE = 5
 interface Minute { template: string; minute: string; n: number; failed: number; first_id: string; has_media: number }
@@ -68,7 +76,7 @@ export async function historyNotice(db: D1Database, id: string): Promise<Connect
     if (!campaign) throw new HttpError(404, 'that campaign does not exist')
     // The notice's own messages: this template from its first minute on, up to its count.
     const rows = await db.prepare(`SELECT m.id, '+' || c.phone AS recipient, coalesce(g.full_name, c.profile_name) AS name,
-          trim(s.first_name || ' ' || coalesce(s.last_name, '')) AS student, m.status, m.at
+          trim(s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '')) AS student, m.status, m.at
         FROM wa_messages m JOIN wa_conversations c ON c.id = m.conversation_id LEFT JOIN guardians g ON g.id = c.guardian_id LEFT JOIN students s ON s.id = c.student_id
         WHERE m.kind = 'template' AND ${MIRRORED} AND ${MIRROR_TEMPLATE} = ? AND m.at >= ? ORDER BY m.at LIMIT ?`).bind(m[2], m[1], Math.min(5000, campaign.recipient_count))
       .all<{ id: string; recipient: string; name: string | null; student: string | null; status: string | null; at: string }>()

@@ -20,10 +20,10 @@ export function registerYajurConnectPeople(r: Router, perm: string): void {
     if (classId && !isUUID(classId)) throw badRequest('invalid class id')
     const status = sp.get('status') || ''
     if (status && !STATUSES.includes(status as ConnectPeopleStatus)) throw badRequest('unknown status')
-    const digits = q.replace(/[^0-9]/g, '')
+    const digits = q.replace(/[^0-9]/g, '').replace(/^91(?=\d{10}$)/, '')
 
     // Three numbered placeholders, three binds.
-    const rows = await c.db.prepare(`SELECT s.id AS student_id, trim(s.first_name || ' ' || coalesce(s.last_name, '')) AS student_name, s.admission_no,
+    const rows = await c.db.prepare(`SELECT s.id AS student_id, trim(s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '')) AS student_name, s.admission_no,
           en.class_id, cl.name AS class_name, se.name AS section_name,
           g.id AS guardian_id, g.full_name AS guardian_name, g.relation, g.phone
         FROM students s
@@ -31,7 +31,7 @@ export function registerYajurConnectPeople(r: Router, perm: string): void {
         LEFT JOIN classes cl ON cl.id = en.class_id LEFT JOIN sections se ON se.id = en.section_id
         LEFT JOIN student_guardians sg ON sg.student_id = s.id LEFT JOIN guardians g ON g.id = sg.guardian_id
         WHERE s.status = 'active' AND (?3 = '' OR en.class_id = ?3)
-          AND (?1 = '%%' OR s.first_name || ' ' || coalesce(s.last_name, '') LIKE ?1 ESCAPE '\\' OR s.admission_no LIKE ?1 ESCAPE '\\'
+          AND (?1 = '%%' OR s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '') LIKE ?1 ESCAPE '\\' OR s.admission_no LIKE ?1 ESCAPE '\\'
             OR g.full_name LIKE ?1 ESCAPE '\\' OR (?2 <> '' AND replace(replace(g.phone, ' ', ''), '-', '') LIKE ?2))
         ORDER BY cl.level, cl.name, se.name, s.first_name, s.last_name, sg.is_primary DESC, g.full_name
         LIMIT ${CAP + 1}`).bind(like(q), digits.length >= 4 ? `%${digits}%` : '', classId)
@@ -42,7 +42,7 @@ export function registerYajurConnectPeople(r: Router, perm: string): void {
     const items = rows.results.slice(0, CAP).map((p) => {
       const phone = p.phone?.trim() ?? ''
       const st: ConnectPeopleStatus = !normalisePhone(phone) ? 'no_number' : opts.has(normaliseRecipient(phone)) ? 'opted_out' : 'has_number'
-      return { ...p, phone: phone || null, status: st }
+      return { ...p, phone: normalisePhone(phone) || phone || null, status: st }
     }).filter((p) => !status || p.status === status)
     const classes = (await c.db.prepare(`SELECT id, name FROM classes ORDER BY level, name`).all<{ id: string; name: string }>()).results
     return ok({ items, classes, truncated })

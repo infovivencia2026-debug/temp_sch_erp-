@@ -54,6 +54,12 @@ export function registerWaHeaderImage(r: Router, perm: string): void {
     const key = uploadKey(inst, fileId, ext)
     const name = (part.name || 'picture').slice(0, 200)
     await putObject(c.env, key, bytes, type)
+    // The browser's small copy, for lists; the picture itself is what WhatsApp fetches.
+    const small = form.get('thumb') as unknown as File | string | null
+    if (small && typeof small !== 'string' && small.size > 0 && small.size <= 100_000) {
+      const b = await small.arrayBuffer()
+      if (sniff(new Uint8Array(b, 0, Math.min(8, b.byteLength))) === 'image/jpeg') await putObject(c.env, `${key}.thumb.jpg`, b, 'image/jpeg')
+    }
     try {
       await c.db.prepare(`INSERT INTO files (id, institution_id, object_key, original_name, content_type, size_bytes, checksum_sha256, purpose, uploaded_by, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -81,6 +87,10 @@ export async function servePublicWaImage(env: Env, req: Request, p: string): Pro
   const f = await tenantDb(env, school).prepare(`SELECT object_key, content_type FROM files WHERE id = ? AND purpose = ? AND deleted_at IS NULL`)
     .bind(file, PURPOSE).first<{ object_key: string; content_type: string }>()
   if (!f || TYPES[f.content_type] !== '.' + ext) return goNotFound()
+  if (new URL(req.url).searchParams.get('size') === 'thumb') {
+    const small = await getObject(env, `${f.object_key}.thumb.jpg`)
+    if (small) return serveObject(req, small, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; sandbox" })
+  }
   const obj = await getObject(env, f.object_key, req.headers.has('range') ? req.headers : undefined)
   if (!obj) return goNotFound()
   return serveObject(req, obj, {

@@ -16,7 +16,7 @@ import { loadGuard, permits } from '../admin/msg_guard'
 import { MessagingError, kickDispatch, openSecretEnv, queueMessage, scopeOf } from '../../services/messaging'
 import { CONNECT_SOURCE, queueChatText, recordOutbound } from '../../services/wa_connect'
 import { cleanImage, connectLabel } from '../../services/wa_send'
-import { keepFile, metaFile, waAuth } from '../../services/wa_media'
+import { keepFile, metaFile, savedPicture, waAuth } from '../../services/wa_media'
 import { registerYajurConnectSend } from './yajur_connect_send'
 import { registerYajurConnectLog } from './yajur_connect_log'
 import { registerYajurConnectOverview } from './yajur_connect_overview'
@@ -40,7 +40,7 @@ interface ConvRow {
 }
 
 const CONV_SELECT = `SELECT c.*, g.full_name AS guardian_name,
-    trim(s.first_name || ' ' || coalesce(s.last_name, '')) AS student_name, u.full_name AS assigned_name,
+    trim(s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '')) AS student_name, u.full_name AS assigned_name,
     (SELECT m.direction FROM wa_messages m WHERE m.conversation_id = c.id AND m.kind <> 'reaction' ORDER BY m.at DESC LIMIT 1) AS lm_dir,
     (SELECT m.kind FROM wa_messages m WHERE m.conversation_id = c.id AND m.kind <> 'reaction' ORDER BY m.at DESC LIMIT 1) AS lm_kind,
     (SELECT m.media_name FROM wa_messages m WHERE m.conversation_id = c.id AND m.kind <> 'reaction' ORDER BY m.at DESC LIMIT 1) AS lm_media,
@@ -127,7 +127,7 @@ async function templates(c: Ctx): Promise<ConnectTemplate[]> {
 async function contactOf(c: Ctx, conv: ConvRow): Promise<ConnectContact> {
   const g = conv.guardian_id ? await c.db.prepare(`SELECT id, full_name, relation, phone, email FROM guardians WHERE id = ?`).bind(conv.guardian_id)
     .first<{ id: string; full_name: string; relation: string; phone: string | null; email: string | null }>() : null
-  const s = conv.student_id ? await c.db.prepare(`SELECT st.id, trim(st.first_name || ' ' || coalesce(st.last_name, '')) AS name, st.admission_no,
+  const s = conv.student_id ? await c.db.prepare(`SELECT st.id, trim(st.first_name || ' ' || coalesce(nullif(trim(st.middle_name), '') || ' ', '') || coalesce(st.last_name, '')) AS name, st.admission_no,
         (SELECT cl.name || ' ' || se.name FROM enrollments en JOIN classes cl ON cl.id = en.class_id JOIN sections se ON se.id = en.section_id
           WHERE en.student_id = st.id AND en.status = 'active' ORDER BY en.enrolled_on DESC LIMIT 1) AS class_section
       FROM students st WHERE st.id = ?`).bind(conv.student_id).first<{ id: string; name: string; admission_no: string; class_section: string | null }>() : null
@@ -199,7 +199,7 @@ export function registerYajurConnect(r: Router): void {
     else if (who === 'others') { where.push('c.assigned_to IS NOT NULL AND c.assigned_to <> ?'); args.push(c.id.userId) }
     if (q) {
       const digits = q.replace(/[^0-9]/g, '')
-      where.push(`(g.full_name LIKE ? ESCAPE '\\' OR s.first_name || ' ' || coalesce(s.last_name, '') LIKE ? ESCAPE '\\' OR c.profile_name LIKE ? ESCAPE '\\'
+      where.push(`(g.full_name LIKE ? ESCAPE '\\' OR s.first_name || ' ' || coalesce(nullif(trim(s.middle_name), '') || ' ', '') || coalesce(s.last_name, '') LIKE ? ESCAPE '\\' OR c.profile_name LIKE ? ESCAPE '\\'
         OR c.labels LIKE ? ESCAPE '\\' OR c.last_preview LIKE ? ESCAPE '\\'${digits.length >= 3 ? ' OR c.phone LIKE ?' : ''}
         OR EXISTS (SELECT 1 FROM wa_messages m WHERE m.conversation_id = c.id AND m.text LIKE ? ESCAPE '\\'))`)
       const l = like(q)
@@ -324,7 +324,7 @@ export function registerYajurConnect(r: Router): void {
     const head = { 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }
     // Our own saved copy (services/wa_media.ts).
     if (m.media_id.startsWith('r2:')) {
-      const o = await c.env.FILES_WRITE.get(m.media_id.slice(3))
+      const o = await savedPicture(c.env, m.media_id.slice(3), c.url.searchParams.get('size'))
       if (!o) throw new HttpError(410, 'this file is no longer available')
       return new Response(o.body, { headers: { ...head, 'content-type': o.httpMetadata?.contentType || m.media_mime || 'application/octet-stream' } })
     }

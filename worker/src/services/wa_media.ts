@@ -39,6 +39,15 @@ export async function metaFile(auth: { token: string; v: string }, mediaId: stri
   }
 }
 
+/** A saved picture, or its small copy when one was made: 'thumb' for a list, 'view' for reading on screen. */
+export async function savedPicture(env: Env, key: string, size: string | null): Promise<R2ObjectBody | null> {
+  if (size === 'thumb' || size === 'view') {
+    const small = await env.FILES_WRITE.get(`${key}.${size}.jpg`)
+    if (small) return small
+  }
+  return env.FILES_WRITE.get(key)
+}
+
 export const mediaKey = (inst: string, msgId: string) => `wa-media/${inst}/${msgId}`
 
 /** Save one message's file into the bucket and point the message at it. */

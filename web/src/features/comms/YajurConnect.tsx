@@ -191,7 +191,7 @@ export default function YajurConnect() {
   const rail = (
     <nav aria-label="Yajur Connect" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
       <button type="button" onClick={backToErp}
-        className="mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+        className="mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3 border border-primary/40 bg-primary/10 text-[14px] font-semibold text-primary transition-colors hover:bg-primary/20">
         <ArrowLeft className="size-5 shrink-0" aria-hidden />Back to ERP
       </button>
       {tabs.map((m, i) => {

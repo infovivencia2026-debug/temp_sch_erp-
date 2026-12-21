@@ -81,6 +81,25 @@ describe('communication.yajur_connect sending', () => {
     expect((await api('admin', 'GET', '/comms/yajur-connect/insights?days=5')).status).toBe(400)
   })
 
+  it("overview and insights count the earlier app's messages, failed ones in Sent", async () => {
+    const i0 = (await api('admin', 'GET', '/comms/yajur-connect/insights?days=30')).body
+    const o0 = (await api('admin', 'GET', '/comms/yajur-connect/overview')).body
+    const at = new Date().toISOString()
+    await db().prepare(`INSERT INTO wa_history_notices (id, institution_id, name, template, body, audience_label, recipient_count, failed, created_at) VALUES ('cmp_t1', ?, 'Old notice', 'old_tpl', 'Hi', 'All parents', 2, 1, ?)`).bind(IDS.school, at).run()
+    for (const [id, status] of [['h1', 'read'], ['h2', 'failed']]) {
+      await db().prepare(`INSERT INTO wa_history_log (id, institution_id, notice_id, recipient, template, body, status, queued_at) VALUES (?, ?, 'cmp_t1', ?, 'old_tpl', 'Hi', ?, ?)`).bind(id, IDS.school, '+91900000099' + id.slice(1), status, at).run()
+    }
+    const i1 = (await api('admin', 'GET', '/comms/yajur-connect/insights?days=30')).body
+    const o1 = (await api('admin', 'GET', '/comms/yajur-connect/overview')).body
+    expect([i1.sent - i0.sent, i1.read - i0.read, i1.failed - i0.failed, i1.conversations - i0.conversations]).toEqual([2, 1, 1, 2])
+    expect(i1.top_templates).toContainEqual({ code: 'old_tpl', name: 'Old tpl', sent: 2, read: 1, read_pct: 50 })
+    expect(i1.by_class.reduce((n: number, x: { sent: number }) => n + x.sent, 0)).toBe(i1.sent)
+    expect([o1.notices - o0.notices, o1.delivery.failed - o0.delivery.failed]).toEqual([1, 1])
+    expect(o1.campaigns.map((x: { id: string }) => x.id)).toContain('cmp_t1')
+    await db().prepare(`DELETE FROM wa_history_log`).run()
+    await db().prepare(`DELETE FROM wa_history_notices`).run()
+  })
+
   let campaignId = ''
   it('a broadcast is queued per recipient with its own values and saved as a snapshot', async () => {
     const r = await api('admin', 'POST', '/comms/yajur-connect/campaigns', body({ header_image_url: 'https://cdn.test/sports.jpg', audience: { scope: 'classes', ids: [IDS.klass], relation: 'father' } }))

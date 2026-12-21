@@ -12,7 +12,6 @@ import { useSession } from '@/lib/session'
 import { Badge, ErrorState, Loading } from '@/components/ui'
 import { PersonAvatar } from '@/components/ChatScreen'
 import { cn, formatDate, formatDateTime } from '@/lib/utils'
-import { STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
 
 export type ConnectTab = 'chats' | 'send' | 'campaigns' | 'log' | 'templates' | 'people' | 'workbooks' | 'events'
 
@@ -121,9 +120,9 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
   if (q.isLoading) return <Loading />
   if (q.error || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   const d = q.data, dl = d.delivery
-  // message_log keeps one status per message, so a read message was also sent and delivered.
-  const sent = dl.sent + dl.delivered + dl.read, delivered = dl.delivered + dl.read, read = dl.read
-  const total = sent + dl.failed + dl.pending
+  // message_log keeps one status per message, so a read message was also sent and delivered. Sent counts every message tried, as the original app does.
+  const sent = dl.sent + dl.delivered + dl.read + dl.failed, delivered = dl.delivered + dl.read, read = dl.read
+  const total = sent + dl.pending
   const lastNotice = d.campaigns[0]
   const name = session.user?.full_name ?? ''
   const events = (ev.data?.items ?? []).slice(0, 3)
@@ -228,7 +227,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
             ? <p className="px-[var(--card-pad)] pb-[var(--card-pad)] text-sm text-muted-foreground">No notices sent yet.</p>
             : <ul className="space-y-2 px-[var(--card-pad)] pb-[var(--card-pad)]">
                 {d.campaigns.map((w) => {
-                  const keys = (Object.keys(STATUS_LABEL) as ConnectRecipientStatus[]).filter((k) => w.counts[k])
+                  const missed = (w.counts.failed ?? 0) + (w.counts.blocked ?? 0) + (w.counts.queued ?? 0)
                   return (
                     <li key={w.id}>
                       <button type="button" onClick={() => go('campaigns')}
@@ -241,7 +240,7 @@ export default function ConnectOverview({ go }: { go: (tab: ConnectTab, chatId?:
                           </span>
                         </span>
                         <span className="flex flex-wrap gap-1">
-                          {keys.map((k) => <Badge key={k} tone={STATUS_TONE[k]}>{`${STATUS_LABEL[k]} ${w.counts[k]}`}</Badge>)}
+                          <Badge tone="success">{`${n(Math.max(0, w.recipient_count - missed))}/${n(w.recipient_count)} sent`}</Badge>
                         </span>
                       </button>
                     </li>

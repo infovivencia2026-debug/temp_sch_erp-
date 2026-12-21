@@ -171,9 +171,8 @@ async function listAll(c: Ctx): Promise<{ items: TplItem[]; live: boolean; reaso
   if (acc) {
     try {
       const meta = await metaList(acc)
-      const seen = new Set<string>()
-      const items = meta.map((t) => { seen.add(s(t.name)); return fromMeta(t, byName.get(s(t.name)), usedBy.get(s(t.name)) ?? [], anyByName.get(s(t.name))) })
-      for (const r of connect) if (!seen.has((r.wa_template_name ?? '').trim())) items.push(fromLocal(r, usedBy.get((r.wa_template_name ?? '').trim()) ?? []))
+      // Only what WhatsApp has, as the original app lists them: a local row WhatsApp does not know cannot be sent.
+      const items = meta.map((t) => fromMeta(t, byName.get(s(t.name)), usedBy.get(s(t.name)) ?? [], anyByName.get(s(t.name))))
       return { items: sortItems(items), live: true, reason: '', can_write }
     } catch (e) {
       return { items: sortItems(connect.map((r) => fromLocal(r, usedBy.get((r.wa_template_name ?? '').trim()) ?? []))), live: false, reason: (e as Error).message, can_write }

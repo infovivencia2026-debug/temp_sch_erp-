@@ -6,6 +6,7 @@ import type { ConnectBroadcastBody, ConnectCampaign, ConnectSendTemplate } from 
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorState, FormNotice, Input, Loading, Select } from '@/components/ui'
 import FilePicker from '@/components/FilePicker'
 import { shrinkImage } from '@/lib/shrink-image'
+import { thumbImage } from '@/lib/thumb-image'
 import { CheckBeforeSending, MERGE_FIELDS, SchoolName, TEST_WHO, fieldLabel, fill, missing } from './YajurConnectSend'
 
 /* DAILY WORKBOOKS, laid out like the original Connect app (owner, 2026-12-12):
@@ -44,6 +45,9 @@ function workbookValues(t: ConnectSendTemplate, date: string, section: string): 
     if (/date|day/i.test(f)) v[f] = dayLabel(date)
     else if (/class|section|grade/i.test(f)) v[f] = section
   }
+  // A one-message template, such as the school notice: say what the photo is.
+  const open = t.fields.filter((f) => !MERGE_FIELDS.includes(f) && !v[f])
+  if (open.length === 1) v[open[0]] = `${section} workbook for ${dayLabel(date)}.`
   return v
 }
 
@@ -51,7 +55,10 @@ function workbookValues(t: ConnectSendTemplate, date: string, section: string): 
 const key = (v: string) => v.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/\b(grade|class|std)\b|grade|class/g, '').replace(/[^a-z0-9]/g, '')
 async function upload(file: File): Promise<Photo> {
   const body = new FormData()
-  body.append('file', await shrinkImage(file))
+  const picture = await shrinkImage(file)
+  body.append('file', picture)
+  const small = await thumbImage(picture)
+  if (small) body.append('thumb', small, 'thumb.jpg')
   body.append('purpose', 'attachment')
   const res = await fetch('/api/v1/comms/yajur-connect/send/image', { method: 'POST', body, credentials: 'same-origin' })
   if (res.status !== 201) {
@@ -80,7 +87,7 @@ export default function ConnectWorkbooks() {
   // The school's workbook template: named for it, with a picture header first; the dropdown can change it.
   const auto = useMemo(() => {
     const hits = list.filter((x) => WORKBOOK.test(x.code) || WORKBOOK.test(x.name))
-    return hits.find((x) => x.has_image_header) ?? hits[0] ?? withPicture[0]
+    return hits.find((x) => x.has_image_header) ?? hits[0] ?? withPicture.find((x) => /school_notice_image$/.test(x.code)) ?? withPicture[0]
   }, [list, withPicture])
   const t = list.find((x) => x.code === code) ?? auto
   const sections = useMemo<Section[]>(() => (audiences.data?.classes ?? []).flatMap((c) => c.sections.map((s) => ({ id: s.id, label: `${c.name} ${s.name}`, parents: s.parents }))), [audiences.data])
