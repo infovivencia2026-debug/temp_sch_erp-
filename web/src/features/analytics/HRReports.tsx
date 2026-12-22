@@ -5,7 +5,7 @@ import {
   Table, Td, Badge, Loading, ErrorState, Button,
   RangePicker, rangeQuery, useRange, type RangeOption, rangeLabel,
 } from '@/components/ui'
-import { CsvButton, pct, goodPct } from './shared'
+import { pct, goodPct } from './shared'
 import { Printer } from 'lucide-react'
 import { useSession } from '@/lib/session'
 import { printHtml } from '@/features/finance/receipt-print'
@@ -126,7 +126,6 @@ export default function HRReports() {
           <CardHeader
             title="Establishment"
             description="By department. Teaching and non-teaching follow the school's own designation categories."
-            action={<CsvButton href={HEADCOUNT} />}
           />
           {headcount.isLoading ? (
             <Loading />
@@ -168,7 +167,6 @@ export default function HRReports() {
             <CardHeader
               title="Joiners and leavers"
               description="Month by month over the period shown."
-              action={<CsvButton href={`${MOVEMENT}?${q}`} />}
             />
             {movement.isLoading ? (
               <Table loading head={['Month', 'Joiners', 'Leavers', 'Net']}>{null}</Table>
@@ -199,7 +197,6 @@ export default function HRReports() {
             <CardHeader
               title="Teaching load distribution"
               description="Load spread. Details in Staff allocation."
-              action={<CsvButton href={WORKLOAD} />}
             />
             {workload.isLoading ? (
               <Table loading head={['Weekly load', 'Teachers', 'Share']}>{null}</Table>
@@ -226,7 +223,6 @@ export default function HRReports() {
           <CardHeader
             title="Attendance and leave"
             description="Excludes holidays and week-offs."
-            action={<CsvButton href={`${ATTENDANCE}?${q}`} />}
           />
           {attendance.isLoading ? (
             <Loading />
@@ -268,7 +264,6 @@ export default function HRReports() {
           <CardHeader
             title="Renewals falling due"
             description="Upcoming expiries. Lapsed first."
-            action={<CsvButton href={EXPIRIES} />}
           />
           {expiries.isLoading ? (
             <Table loading head={['Code', 'Name', 'Department', 'Renewal', 'Detail', 'Expires', 'Days left']}>{null}</Table>

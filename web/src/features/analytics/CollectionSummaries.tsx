@@ -167,7 +167,6 @@ export default function CollectionSummaries() {
             <CardHeader
               title="By fee head"
               description="Apportioned: a receipt pays an invoice, not a head, so each allocation is split across that invoice's lines."
-              action={<CsvButton href={`${BASE}/by-head?${q}`} />}
             />
             {heads.isLoading ? (
               <Table loading head={['Fee head', { label: 'Collected', align: 'right' }]}>{null}</Table>
@@ -192,7 +191,6 @@ export default function CollectionSummaries() {
             <CardHeader
               title="By collector"
               description="Cash shown separately"
-              action={<CsvButton href={`${BASE}/by-collector?${q}`} />}
             />
             {collectors.isLoading ? (
               <Table loading head={[ 'Collected by', { label: 'Receipts', align: 'right' }, { label: 'Cash', align: 'right' }, { label: 'Total', align: 'right' }, 'Receipt range', ]}>{null}</Table>

@@ -219,7 +219,6 @@ export default function FeeOverview() {
             <CardHeader
               title="Ageing of what is outstanding"
               description="How long the money has been owed. Every unpaid invoice, including arrears carried in from earlier years, so this total is larger than the year's outstanding above."
-              action={<CsvButton href={AGEING} />}
             />
             {ageing.isLoading ? (
               <Table loading head={['Bucket', 'Invoices', 'Students', { label: 'Amount', align: 'right' }]}>{null}</Table>
@@ -248,7 +247,6 @@ export default function FeeOverview() {
             <CardHeader
               title="Concession burden"
               description="By reason. Percentage awards are counted."
-              action={<CsvButton href={CONCESSIONS} />}
             />
             {concessions.isLoading ? (
               <Table loading head={['Reason', 'Students', 'Awards', 'Pending', { label: 'Absolute', align: 'right' }, '% awards']}>{null}</Table>

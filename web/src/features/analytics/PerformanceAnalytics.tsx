@@ -4,7 +4,7 @@ import {
   PageHead, PageBody, Card, CardHeader, CellGrid, Stat,
   Table, Td, Badge, ErrorState, PrintButton,
 } from '@/components/ui'
-import { CsvButton, pct, goodPct, impossiblePct, RefusedPctNotice } from './shared'
+import { pct, goodPct, impossiblePct, RefusedPctNotice } from './shared'
 
 /**
  * Performance analytics — how classes and children move across exams.
@@ -104,7 +104,6 @@ export default function PerformanceAnalytics() {
           <CardHeader
             title="Class performance across exams"
             description="Each class, exam by exam, oldest first."
-            action={<CsvButton href={TREND} />}
           />
           {trend.isLoading ? (
             <Table loading head={['Exam', 'Date', 'Class', 'Students', 'Average', 'Pass rate']}>{null}</Table>
@@ -136,7 +135,6 @@ export default function PerformanceAnalytics() {
             <CardHeader
               title="Subject strength and weakness"
               description="Weakest first, the order the question is asked in."
-              action={<CsvButton href={SUBJECTS} />}
             />
             {subjects.isLoading ? (
               <Table loading head={['Subject', 'Papers', 'Average', 'Pass rate', 'Failing']}>{null}</Table>
@@ -166,7 +164,6 @@ export default function PerformanceAnalytics() {
             <CardHeader
               title="Spread of results"
               description="Banded by percentage, so it compares across grading scales."
-              action={<CsvButton href={DISTRIBUTION} />}
             />
             {bands.isLoading ? (
               <Table loading head={['Band', 'Students', 'Entries', 'Share']}>{null}</Table>
@@ -194,7 +191,6 @@ export default function PerformanceAnalytics() {
           <CardHeader
             title="Falling behind"
             description="Below average or failing a subject."
-            action={<CsvButton href={AT_RISK} />}
           />
           {atRisk.isLoading ? (
             <Table loading head={[ 'Admission No', 'Student', 'Class', 'Subjects', 'Failing', 'Average', 'Attendance', ]}>{null}</Table>
