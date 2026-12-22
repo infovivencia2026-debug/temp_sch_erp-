@@ -48,7 +48,7 @@ export function MoreActions({ children, label = 'More' }: { children: ReactNode;
 
   return (
     <>
-      <div ref={trigger} className="inline-block">
+      <div ref={trigger} data-more-trigger="" className="inline-block">
         <Button variant="secondary" ariaExpanded={open} onClick={() => setOpen((o) => !o)}>
           {label}
           <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />

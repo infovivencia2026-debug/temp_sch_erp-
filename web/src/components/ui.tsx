@@ -156,9 +156,7 @@ export function PageHead({
         {/* The page's own actions (Export, Print, filters) stay in the work
             space under the bar, never beside the bell (owner, 2026-10-30). */}
         {actions && (
-          <div data-page-head="" data-page-actions="" className={cn('flex flex-wrap items-end justify-end gap-3 px-[var(--page-gutter)] pb-4 pt-3', WIDTH[width])}>
-            <InPageActions.Provider value={true}>{actions}</InPageActions.Provider>
-          </div>
+          <PageActions className={cn('flex flex-wrap items-end justify-end gap-3 px-[var(--page-gutter)] pb-4 pt-3', WIDTH[width])} head>{actions}</PageActions>
         )}
       </>
     )
@@ -229,8 +227,76 @@ export function PageHead({
               text is still there to move somewhere it earns its place: a hint
               on an empty state, or beside the control it is about. */}
         </div>
-        {actions && <div data-page-actions="" className="flex flex-wrap items-center gap-2"><InPageActions.Provider value={true}>{actions}</InPageActions.Provider></div>}
+        {actions && <PageActions className="flex flex-wrap items-center gap-2">{actions}</PageActions>}
       </div>
+    </div>
+  )
+}
+
+/* SIDE BUTTONS UNDER "MORE", ON EVERY SCREEN (owner, 2026-12-22: "many
+   screens have many options like print export import, in the phone app it
+   looks clumsy, check all screens"). The header's buttons are sorted as they
+   are drawn: the main (filled) button, and anything you pick or type in
+   (a month, a search, a toggle), stay; plain buttons such as Export, Import,
+   Print and Reload go under one More once there are two or more of them on a
+   phone, or three or more on a computer. Opening More lays them out as rows
+   under the header; they stay mounted while shut, so a dialog one of them
+   opened is not closed by hiding it. Screens that draw their own More
+   (components/MoreActions.tsx) are left alone. */
+function PageActions({ className, head, children }: { className: string; head?: boolean; children: ReactNode }) {
+  const box = useRef<HTMLDivElement | null>(null)
+  const [many, setMany] = useState(false)
+  const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const sort = () => {
+      const phone = window.matchMedia('(max-width: 639px)').matches
+      let n = 0
+      const own = !!el.querySelector('[data-more-trigger]')
+      for (const k of Array.from(el.children) as HTMLElement[]) {
+        if (k.hasAttribute('data-auto-more')) continue
+        const keep = own
+          || !!k.querySelector('input, select, textarea, [role=switch], [role=tablist], [aria-pressed], [data-variant=primary]')
+          || (k.matches('input, select, [role=switch], [aria-pressed], [data-variant=primary]'))
+          || !k.querySelector('button, a') && !k.matches('button, a')
+        if (keep) k.removeAttribute('data-side'); else { k.setAttribute('data-side', ''); n++ }
+      }
+      const want = n >= (phone ? 2 : 3)
+      setMany(want)
+      if (!want) for (const k of Array.from(el.querySelectorAll(':scope > [data-side]'))) k.removeAttribute('data-side')
+    }
+    sort()
+    const mo = new MutationObserver(() => requestAnimationFrame(sort))
+    mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'data-variant'] })
+    const mq = window.matchMedia('(max-width: 639px)')
+    mq.addEventListener('change', sort)
+    return () => { mo.disconnect(); mq.removeEventListener('change', sort) }
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    const shut = (e: PointerEvent) => {
+      const t = e.target as Element
+      if (box.current?.contains(t) && !t.closest?.('[data-side] button:not([aria-haspopup]), [data-side] a')) return
+      if (t.closest?.('[data-anchored-panel], [role=dialog]')) return
+      setTimeout(() => setOpen(false), 0)
+    }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerup', shut)
+    document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerup', shut); document.removeEventListener('keydown', key) }
+  }, [open])
+  return (
+    <div ref={box} data-page-actions="" {...(head ? { 'data-page-head': '' } : {})} data-many={many ? '' : undefined} data-open={open ? '' : undefined} className={className}>
+      <InPageActions.Provider value={true}>{children}</InPageActions.Provider>
+      {many && (
+        <div data-auto-more="" className="contents">
+          <Button variant="secondary" ariaExpanded={open} onClick={() => setOpen((o) => !o)}>
+            More
+            <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

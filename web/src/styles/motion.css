@@ -497,3 +497,15 @@ html[data-reduce-motion] .btn[aria-busy='true']::after { animation: none; }
 .ui-dialog [data-rubber] { scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / .35) transparent; }
 .ui-dialog [data-rubber]::-webkit-scrollbar { width: 6px; }
 .ui-dialog [data-rubber]::-webkit-scrollbar-button { display: none; }
+
+/* Side buttons under the automatic More (ui.tsx PageActions): shut, they are
+   hidden; open, they lie as flat full-width rows under the header. */
+[data-page-actions][data-many]:not([data-open]) > [data-side] { display: none !important; }
+[data-page-actions][data-many][data-open] > [data-side] { order: 3; flex-basis: 100%; }
+[data-page-actions][data-many][data-open] > [data-side] .btn,
+[data-page-actions][data-many][data-open] > .btn[data-side],
+[data-page-actions][data-many][data-open] > [data-side] > a {
+  display: flex; width: 100%; min-height: 44px; justify-content: flex-start; gap: 10px; align-items: center;
+  border: 0; border-radius: 10px; background: hsl(var(--card)); box-shadow: none; text-align: start;
+}
+@media (hover: hover) { [data-page-actions][data-many][data-open] > [data-side] .btn:hover { background: hsl(var(--accent)); } }
