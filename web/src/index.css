@@ -5917,8 +5917,10 @@ html, html[data-typeface='system'], html[data-typeface='grotesk'], html[data-typ
 .home-hero .tint-grid > div::before,.home-hero .tint-grid > div::after{display:none!important}
 .dark .home-hero .tint-grid > div{background:color-mix(in oklab,hsl(var(--card)) 82%,transparent)!important}
 
-/* The assistant button floats bottom-right: keep the chat send button clear of it (owner, 2026-11-09). */
-[data-chat-form] { padding-inline-end: 60px; }
+/* While a chat is open the floating assistant steps aside, so the typing box
+   runs the full width up to Send, as in WhatsApp (owner, 2026-12-22). It used to
+   keep a 60px gap for the button (2026-11-09). Phones never show it. */
+body:has([data-chat-form]) [data-assistant-orb] { display: none !important; }
 
 /* The assistant's face bounces when touched (owner, 2026-11-09). Two names so
    every tap restarts the bounce. */
