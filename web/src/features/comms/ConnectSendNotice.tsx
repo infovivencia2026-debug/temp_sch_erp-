@@ -2,8 +2,9 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Clock } from 'lucide-react'
 import { api } from '@/lib/api'
-import type { ConnectAudience, ConnectBroadcastBody, ConnectRelation, ConnectRepeat, ConnectSendTemplate } from '@shared/api/feature_yajur_connect'
-import { Badge, Button, Card, Checkbox, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea } from '@/components/ui'
+import { saveExcel } from '@/lib/sheet'
+import type { ConnectCampaignDetail, ConnectAudience, ConnectBroadcastBody, ConnectRelation, ConnectRepeat, ConnectSendTemplate } from '@shared/api/feature_yajur_connect'
+import { Badge, Button, Card, Checkbox, Dialog, ErrorState, Field, FormNotice, Input, Loading, Select, Textarea } from '@/components/ui'
 import EarlierMessages from './EarlierMessages'
 import HeaderImage from './ConnectHeaderImage'
 import { cn } from '@/lib/utils'
@@ -72,6 +73,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const [runAt, setRunAt] = useState('')
   const [repeat, setRepeat] = useState<ConnectRepeat>('once')
   const [done, setDone] = useState('')
+  const [sentId, setSentId] = useState('')
   const [frozen, setFrozen] = useState<Frozen | null>(null)
   const [later, setLater] = useState(false)
   const busy = useRef(false)
@@ -97,7 +99,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
   const reset = (msg: string) => { setDone(msg); setName(''); setValues({}); setImage(''); setRunAt('') }
   const queue = useMutation({
     mutationFn: (b: ConnectBroadcastBody) => api.call('POST /comms/yajur-connect/campaigns', { body: b }),
-    onSuccess: (c) => { reset(`Sending to ${c.recipient_count}. Follow it under Campaigns.`); qc.invalidateQueries({ queryKey: ['connect', 'campaigns'] }) },
+    onSuccess: (c) => { reset(`Sending to ${c.recipient_count}. Follow it in Notice history.`); setSentId(c.id); qc.invalidateQueries({ queryKey: ['connect', 'campaigns'] }) },
   })
   const schedule = useMutation({
     mutationFn: (f: Frozen) => api.call('POST /comms/yajur-connect/schedules', { body: { ...f.body, repeat: f.repeat, run_at: new Date(f.runAt).toISOString() } }),
@@ -292,6 +294,7 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
         </div>
       </div>
       <FormNotice error={queue.error ?? schedule.error} ok={done || undefined} />
+      {sentId && <SendResult id={sentId} onClose={() => setSentId('')} />}
 
       {frozen && p && t && (
         <CheckBeforeSending onClose={() => { if (!busy.current) setFrozen(null) }} pending={pending}
@@ -302,4 +305,78 @@ export default function SendNotice({ templates, initialCode = '' }: { templates:
       )}
     </div>
   )
+}
+
+/* After Send (owner, 2026-12-22: "after sending we will get popup sent to and
+   failed to? NUMBER"): how many went and how many failed, with each failed
+   parent's number and WhatsApp's reason. Refreshes while any are waiting. */
+function SendResult({ id, onClose }: { id: string; onClose: () => void }) {
+  const d = useQuery({
+    queryKey: ['connect', 'campaign', id],
+    queryFn: () => api.call('GET /comms/yajur-connect/campaigns/{id}', { params: { id } }),
+    refetchInterval: (x) => (!x.state.data || x.state.data.campaign.counts.queued ? 5_000 : false),
+    refetchIntervalInBackground: true,
+  })
+  const c = d.data?.campaign
+  const k = (s: 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'blocked') => c?.counts[s] ?? 0
+  const failed = (d.data?.recipients ?? []).filter((r) => r.status === 'failed' || r.status === 'blocked')
+  const waiting = k('queued')
+  const sent = k('sent') + k('delivered') + k('read')
+  // Opens only once every message has gone or failed (owner: "popup show only after message is sent").
+  if (!c || waiting) return null
+  return (
+    <Dialog onClose={onClose} title={c ? c.name : 'Sending'} description="Sending finished."
+      footer={<>{d.data && <Button variant="secondary" onClick={() => saveReport(d.data!)}>Download Excel</Button>}<Button onClick={onClose}>Close</Button></>}>
+      {(
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="rounded-xl bg-success/10 p-3"><div className="text-[24px] font-bold text-success">{sent}</div><div className="text-[13px]">Sent</div></div>
+            <div className="rounded-xl bg-destructive/10 p-3"><div className="text-[24px] font-bold text-destructive">{failed.length || k('failed') + k('blocked')}</div><div className="text-[13px]">Failed</div></div>
+                      </div>
+          {failed.length > 0 && (
+            <div>
+              <div className="mb-1 text-[13px] font-semibold">Failed numbers</div>
+              <ul className="max-h-[40dvh] space-y-1 overflow-y-auto">
+                {failed.map((r) => (
+                  <li key={r.id} className="rounded-lg border px-3 py-2 text-[14px]">
+                    <div className="flex flex-wrap justify-between gap-x-3"><span className="font-medium">{r.parent_name ?? 'Parent'}{r.student_name ? ` · ${r.student_name}` : ''}</span><span className="tabular-nums">{r.recipient}</span></div>
+                    {r.error && <div className="mt-0.5 break-words text-[13px] text-muted-foreground">{plainReason(r.error)}</div>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+/* WhatsApp's reason in plain words, never a code (owner, 2026-12-22: "reason can be
+   simple english rather than any code"). Covers every reason seen in Yajur's log. */
+const REASONS: [RegExp, string][] = [
+  [/131026|undeliverable|isn.t on whatsapp|not on whatsapp|can.t receive/i, 'This number is not on WhatsApp or cannot receive messages.'],
+  [/131047|24 hours|re-engagement/i, 'The parent has not messaged the school in 24 hours, so only a template can go.'],
+  [/131049|131048|frequency|marketing|spam|rate limit/i, 'WhatsApp held it back: this parent got too many messages recently.'],
+  [/131050|stopped|opted out|unsubscribe/i, 'The parent has stopped messages from the school.'],
+  [/131053|upload the media|media/i, 'The picture could not be sent. Try a smaller JPG or PNG.'],
+  [/allowlist|test number/i, 'Sending was paused: only test numbers were allowed.'],
+  [/experiment/i, 'WhatsApp did not deliver it to this number (WhatsApp trial on that phone).'],
+  [/parameters|fields didn.t match|expects a value|132000|132018|mismatch/i, 'The message did not match the approved template. Check the boxes and send again.'],
+  [/no such approved template|132001|language/i, 'This template is not approved on WhatsApp yet.'],
+  [/fetch failed|network|timeout/i, 'Could not reach WhatsApp. Send again.'],
+  [/invalid request|required field/i, 'A detail in the message was missing or wrong. Check the boxes and send again.'],
+]
+export function plainReason(e: string) {
+  for (const [re, words] of REASONS) if (re.test(e)) return words
+  return 'WhatsApp could not send it. Try again later.'
+}
+const STATUS_WORD: Record<string, string> = { queued: 'Waiting', sent: 'Sent', delivered: 'Sent', read: 'Sent', failed: 'Failed', blocked: 'Failed' }
+/* One row per parent: who, number, Sent or Failed and the reason, failed first (owner, 2026-12-22). */
+export function saveReport(d: ConnectCampaignDetail) {
+  const when = (v: string) => (v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
+  saveExcel(`${d.campaign.name} report`, [
+    ['Parent', 'Student', 'Class', 'Number', 'Status', 'Reason', 'Time'],
+    ...[...d.recipients].sort((x, y) => Number(y.status === 'failed' || y.status === 'blocked') - Number(x.status === 'failed' || x.status === 'blocked')).map((r) => [r.parent_name ?? '', r.student_name ?? '', r.class ?? '', r.recipient, STATUS_WORD[r.status] ?? r.status, r.error ? plainReason(r.error) : '', when(r.at)]),
+  ])
 }

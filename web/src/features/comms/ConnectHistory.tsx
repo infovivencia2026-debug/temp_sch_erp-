@@ -10,6 +10,7 @@ import { formatDateTime } from '@/lib/utils'
 import { SearchBox } from '@/components/rows'
 import { fieldLabel, STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
 import { TitleActions } from './connect-title'
+import { plainReason, saveReport } from './ConnectSendNotice'
 
 /* Notice history, as the original Connect app lays it out (owner, 2026-12-12):
    All / Sent / Scheduled, a search, New, "N campaigns" and one row card per
@@ -181,6 +182,7 @@ function CampaignDetail({ id, listed, onClose }: { id: string; listed?: ConnectC
           </dl>
           {c.header_image_url && <a href={c.header_image_url} target="_blank" rel="noreferrer" title="Open the picture" className="block w-fit"><img src={sized(c.header_image_url, 'view')} alt="Notice picture" decoding="async" className="h-72 max-w-full rounded-md border bg-muted object-contain" /></a>}
           <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3">{c.rendered.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => `[${fieldLabel(k)}]`)}</p>
+          {d.data && <Button variant="secondary" size="sm" onClick={() => saveReport(d.data!)}>Download Excel (sent, failed, reason)</Button>}
           {d.error ? <ErrorState error={d.error} /> : d.isLoading ? <Loading /> : <Table head={['Parent', 'Student', 'Number', 'Status']} empty={people.length === 0} emptyLabel="No messages were queued." noExport>
             {people.slice(0, shown).map((r) => (
               <tr key={r.id}>
@@ -189,7 +191,7 @@ function CampaignDetail({ id, listed, onClose }: { id: string; listed?: ConnectC
                 <Td label="Number" className="whitespace-nowrap tabular-nums">{r.recipient}</Td>
                 <Td label="Status">
                   <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
-                  {r.error && (r.status === 'failed' || r.status === 'blocked') && <div className="mt-1 max-w-[260px] break-words text-[12px] text-muted-foreground">{r.error}</div>}
+                  {r.error && (r.status === 'failed' || r.status === 'blocked') && <div className="mt-1 max-w-[260px] break-words text-[12px] text-muted-foreground">{plainReason(r.error)}</div>}
                 </Td>
               </tr>
             ))}
