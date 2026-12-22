@@ -9,7 +9,8 @@
    maxlength is left alone. */
 
 const SAYS_MOBILE = /\b(mobile|phone|whatsapp|contact no|contact number)\b/i
-const NOT_MOBILE = /\b(phones|landline|search|find|filter|e-?mail)\b/i
+/* A search box that also takes a phone ("Name, parent or phone") is not a mobile box. */
+const NOT_MOBILE = /\b(phones|landline|search|find|filter|e-?mail|name|or)\b|,/i
 
 function nameOf(el: HTMLInputElement): string {
   const label = el.labels?.[0]?.textContent ?? ''
