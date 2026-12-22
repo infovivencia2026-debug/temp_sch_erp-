@@ -988,7 +988,7 @@ export function ChatThread({
             {allowAttachments && (
               <button
                 type="button"
-                className={`chat-icon ${COMPOSER_BTN} hover:bg-black/5`}
+                className={`chat-icon order-last ${COMPOSER_BTN} hover:bg-black/5`}
                 title="Attach a photo or file"
                 aria-label="Attach a photo or file"
                 onClick={() => fileInput.current?.click()}
@@ -1002,7 +1002,7 @@ export function ChatThread({
               value={draft}
               rows={1}
               placeholder={placeholder}
-              className={`chat-composer ${COMPOSER_INPUT} !bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-0 outline-none ${allowAttachments ? '!pl-1' : ''}`}
+              className={`chat-composer ${COMPOSER_INPUT} !bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-0 outline-none ${allowAttachments ? '!pr-1' : ''}`}
               onChange={(e) => {
                 setDraft(e.target.value)
                 // "I am typing to you", throttled in sendTyping; only while
