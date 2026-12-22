@@ -256,8 +256,11 @@ export default function AbsenceFollowup({ embedded = false }: { embedded?: boole
 
   /* The day on screen as a sheet: before the calls (no remarks) or after. */
   const dayRows = (withRemarks: boolean) => sheetRows(sections, onDate, withRemarks)
+  /* The four sheet buttons and the call log under one button (owner,
+     2026-12-22: "many options like print export import, on the phone it
+     looks clumsy"). */
   const sheetRow = total > 0 && (
-    <div className="flex flex-wrap items-end gap-3">
+    <MoreActions label="Export or print">
       <Button variant="secondary" onClick={() => void downloadSheet(onDate, sectionId, false)}>
         <Download className="h-4 w-4" />
         Export list
@@ -274,7 +277,8 @@ export default function AbsenceFollowup({ embedded = false }: { embedded?: boole
         <Printer className="h-4 w-4" />
         Print with remarks
       </Button>
-    </div>
+      <div className="border-t p-2">{exportRow}</div>
+    </MoreActions>
   )
 
   const content = (
