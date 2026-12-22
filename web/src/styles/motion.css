@@ -491,3 +491,9 @@ html[data-reduce-motion] .btn[aria-busy='true']::after { animation: none; }
 }
 @media (hover: hover) { :root .btn.btn[data-variant='primary'][data-tone='danger']:not(:disabled):hover { background: hsl(var(--sys-danger-fill) / .88); } }
 [data-more-panel] .btn > svg { width: 18px; height: 18px; }
+
+/* No grey scroll track with arrows inside a popup (owner, 2026-12-22 "see
+   this"): a thin bar on nothing, as phone apps and Gmail draw it. */
+.ui-dialog [data-rubber] { scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / .35) transparent; }
+.ui-dialog [data-rubber]::-webkit-scrollbar { width: 6px; }
+.ui-dialog [data-rubber]::-webkit-scrollbar-button { display: none; }
