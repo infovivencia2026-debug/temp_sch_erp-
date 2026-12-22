@@ -30,7 +30,26 @@ interface ParentRow { message_id: string | null; references_list: string | null;
 /* Formatting a person writes in Mail: bold, italic, underline, links, lists
    and line breaks only. Every other tag goes, every attribute but a link's
    http(s)/mailto href goes. */
-const KEEP = new Set(['b', 'strong', 'i', 'em', 'u', 'a', 'br', 'p', 'div', 'ul', 'ol', 'li', 'blockquote', 'font'])
+const KEEP = new Set(['b', 'strong', 'i', 'em', 'u', 'a', 'br', 'p', 'div', 'ul', 'ol', 'li', 'blockquote', 'font', 'table', 'tbody', 'tr', 'td', 'img', 'span'])
+/* The school's designed signature (owner, 2026-12-22: "why email signature is not
+   coming in mails"): its table, pictures and inline styles were stripped here, so
+   only plain lines arrived. Layout tags keep a style made of plain CSS (no url(),
+   no expression, no import) and a few sizing attributes; a picture only an
+   https address. */
+const attr = (attrs: string, n: string) => { const x = new RegExp(`\\b${n}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(attrs); return (x?.[2] ?? x?.[3] ?? x?.[4] ?? '').trim() }
+const safeStyle = (s: string) => (s && s.length < 600 && !/url\s*\(|expression|javascript:|@import|behavior|[<>\\]/i.test(s) ? s.replace(/"/g, "'") : '')
+const LAYOUT_ATTRS: Record<string, string[]> = { table: ['cellpadding', 'cellspacing', 'border', 'width'], td: ['width', 'valign', 'align', 'colspan'], img: ['width', 'height'] }
+function layoutTag(t: string, attrs: string): string {
+  const out: string[] = []
+  for (const n of LAYOUT_ATTRS[t] ?? []) { const v = attr(attrs, n); if (/^[\w%.-]{1,12}$/.test(v)) out.push(`${n}="${v}"`) }
+  if (t === 'img') {
+    const src = attr(attrs, 'src'); if (!/^https:\/\/[^\s"'<>]+$/i.test(src)) return ''
+    out.unshift(`src="${src}"`)
+    const alt = attr(attrs, 'alt').replace(/["<>]/g, ''); if (alt) out.push(`alt="${alt}"`)
+  }
+  const st = safeStyle(attr(attrs, 'style')); if (st) out.push(`style="${st}"`)
+  return `<${t}${out.length ? ' ' + out.join(' ') : ''}>`
+}
 export function cleanHtml(html: string): string {
   return html
     .replace(/<(script|style|iframe|object|embed|template)[\s\S]*?<\/\1\s*>/gi, '')
@@ -42,8 +61,10 @@ export function cleanHtml(html: string): string {
       if (t === 'a') {
         const href = /href\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs)
         const v = (href?.[2] ?? href?.[3] ?? href?.[4] ?? '').trim()
-        return /^(https?:|mailto:)/i.test(v) ? `<a href="${v.replace(/"/g, '&quot;')}">` : '<a>'
+        const st = safeStyle(attr(attrs, 'style'))
+        return /^(https?:|mailto:)/i.test(v) ? `<a href="${v.replace(/"/g, '&quot;')}"${st ? ` style="${st}"` : ''}>` : '<a>'
       }
+      if (t === 'table' || t === 'tbody' || t === 'tr' || t === 'td' || t === 'img' || t === 'span') return layoutTag(t, attrs)
       if (t === 'font') {
         // Font, size and colour from the formatting row, each from a fixed set.
         const v = (n: string) => { const x = new RegExp(`${n}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(attrs); return (x?.[2] ?? x?.[3] ?? x?.[4] ?? '').trim() }
@@ -54,8 +75,8 @@ export function cleanHtml(html: string): string {
         return out.length ? `<font ${out.join(' ')}>` : '<font>'
       }
       if (t === 'div' || t === 'p') {
-        const al = /text-align\s*:\s*(left|center|right|justify)/i.exec(attrs)?.[1]?.toLowerCase()
-        return al ? `<${t} style="text-align:${al}">` : `<${t}>`
+        const st = safeStyle(attr(attrs, 'style'))
+        return st ? `<${t} style="${st}">` : `<${t}>`
       }
       return t === 'br' ? '<br>' : `<${t}>`
     })
