@@ -373,10 +373,18 @@ export function plainReason(e: string) {
 }
 const STATUS_WORD: Record<string, string> = { queued: 'Waiting', sent: 'Sent', delivered: 'Sent', read: 'Sent', failed: 'Failed', blocked: 'Failed' }
 /* One row per parent: who, number, Sent or Failed and the reason, failed first (owner, 2026-12-22). */
-export function saveReport(d: ConnectCampaignDetail) {
+export function saveReport(d: ConnectCampaignDetail) { saveReports([d], `${d.campaign.name} report`) }
+/* Many notices in one sheet, a Notice and Date column first (owner, 2026-12-22: "select many notices and download together"). */
+export function saveReports(list: ConnectCampaignDetail[], file: string) {
+  const many = list.length > 1
+  const isFail = (s: string) => s === 'failed' || s === 'blocked'
   const when = (v: string) => (v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
-  saveExcel(`${d.campaign.name} report`, [
-    ['Parent', 'Student', 'Class', 'Number', 'Status', 'Reason', 'Time'],
-    ...[...d.recipients].sort((x, y) => Number(y.status === 'failed' || y.status === 'blocked') - Number(x.status === 'failed' || x.status === 'blocked')).map((r) => [r.parent_name ?? '', r.student_name ?? '', r.class ?? '', r.recipient, STATUS_WORD[r.status] ?? r.status, r.error ? plainReason(r.error) : '', when(r.at)]),
+  const head = ['Parent', 'Student', 'Class', 'Number', 'Status', 'Reason', 'Time']
+  saveExcel(file, [
+    many ? ['Notice', 'Date', ...head] : head,
+    ...list.flatMap((d) => [...d.recipients].sort((x, y) => Number(isFail(y.status)) - Number(isFail(x.status))).map((r) => {
+      const row = [r.parent_name ?? '', r.student_name ?? '', r.class ?? '', r.recipient, STATUS_WORD[r.status] ?? r.status, r.error ? plainReason(r.error) : '', when(r.at)]
+      return many ? [d.campaign.name, when(d.campaign.created_at), ...row] : row
+    })),
   ])
 }

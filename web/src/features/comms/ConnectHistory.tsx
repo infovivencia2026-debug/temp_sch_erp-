@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronRight, MessageSquareText, Send } from 'lucide-react'
+import { Check, ChevronRight, MessageSquareText, Send } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { ConnectCampaign, ConnectRecipientStatus, ConnectRepeat, ConnectSchedule } from '@shared/api/feature_yajur_connect'
@@ -10,7 +10,7 @@ import { formatDateTime } from '@/lib/utils'
 import { SearchBox } from '@/components/rows'
 import { fieldLabel, STATUS_LABEL, STATUS_TONE } from './YajurConnectSend'
 import { TitleActions } from './connect-title'
-import { plainReason, saveReport } from './ConnectSendNotice'
+import { plainReason, saveReport, saveReports } from './ConnectSendNotice'
 
 /* Notice history, as the original Connect app lays it out (owner, 2026-12-12):
    All / Sent / Scheduled, a search, New, "N campaigns" and one row card per
@@ -38,9 +38,10 @@ function Thumb({ image }: { image: string | null }) {
   return <span className="grid size-11 shrink-0 place-items-center rounded-md bg-muted"><MessageSquareText className="size-5 text-muted-foreground" aria-hidden /></span>
 }
 
-function Row({ image, title, meta, right, onOpen, extra }: { image: string | null; title: string; meta: string[]; right: ReactNode; onOpen?: () => void; extra?: ReactNode }) {
+function Row({ image, title, meta, right, onOpen, extra, picked }: { image: string | null; title: string; meta: string[]; right: ReactNode; onOpen?: () => void; extra?: ReactNode; picked?: boolean }) {
   const inner = (
     <>
+      {picked !== undefined && <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-md border-2 ${picked ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}`}>{picked && <Check className="size-4" />}</span>}
       <Thumb image={image} />
       <div className="min-w-0 flex-1">
         <div className="break-words font-medium">{title}</div>
@@ -52,7 +53,7 @@ function Row({ image, title, meta, right, onOpen, extra }: { image: string | nul
   return (
     <li>
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="group flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-primary/5 sm:flex-nowrap">
+        <button type="button" onClick={onOpen} aria-pressed={picked} className="group flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-primary/5 sm:flex-nowrap">
           {inner}<ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary motion-reduce:transition-none max-sm:hidden" aria-hidden />
         </button>
       ) : <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">{inner}</div>}
@@ -85,6 +86,10 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
   const [tab, setTab] = useState<Tab>('all')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const [saving, setSaving] = useState('')
+  const [saveErr, setSaveErr] = useState<unknown>(null)
   const camps = useQuery({ queryKey: ['connect', 'campaigns'], queryFn: () => api.call('GET /comms/yajur-connect/campaigns'), refetchInterval: 30_000 })
   const scheds = useQuery({ queryKey: ['connect', 'schedules'], queryFn: () => api.call('GET /comms/yajur-connect/schedules'), refetchInterval: 60_000 })
   const done = () => qc.invalidateQueries({ queryKey: ['connect', 'schedules'] })
@@ -98,6 +103,21 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
   const sent = (camps.data?.items ?? []).filter((c) => hit(c.name, c.template_name, c.template_code, c.audience_label, c.rendered))
   const sched = (scheds.data?.items ?? []).filter((x) => hit(x.name, x.template_code, x.audience_label))
   const count = (tab !== 'scheduled' ? sent.length : 0) + (tab !== 'sent' ? sched.length : 0)
+  const pick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+  const stopPicking = () => { setPicking(false); setPicked([]) }
+  const download = async () => {
+    if (!picked.length || saving) return
+    setSaveErr(null)
+    try {
+      const list = []
+      for (const [i, id] of picked.entries()) {
+        setSaving(`Getting ${i + 1} of ${picked.length}…`)
+        list.push(await qc.fetchQuery({ queryKey: ['connect', 'campaign', id], queryFn: () => api.call('GET /comms/yajur-connect/campaigns/{id}', { params: { id } }) }))
+      }
+      saveReports(list, `Notices report ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`)
+      stopPicking()
+    } catch (e) { setSaveErr(e) } finally { setSaving('') }
+  }
   const loading = camps.isLoading || scheds.isLoading
   const err = camps.error ?? scheds.error
 
@@ -111,19 +131,27 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
           <SearchBox value={q} onChange={setQ} placeholder="Search name, description or template" className="min-w-0 flex-1 sm:w-80" />
+          {tab !== 'scheduled' && !picking && <Button variant="secondary" onClick={() => setPicking(true)}>Select to download</Button>}
           {onNew && <TitleActions><Button onClick={onNew}><Send className="me-1.5 inline size-4 align-[-0.15em]" aria-hidden />New</Button></TitleActions>}
         </div>
       </div>
       {loading ? <Loading /> : err ? <ErrorState error={err} /> : (
         <>
-          <p className="text-[13px] text-muted-foreground">{count} {count === 1 ? 'campaign' : 'campaigns'}</p>
+          {picking ? (
+            <div className="sticky top-0 z-[2] flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 shadow-sm">
+              <span className="me-auto text-[14px] font-medium">{picked.length ? `${picked.length} selected` : 'Tap the notices to download'}</span>
+              <Button variant="ghost" size="sm" onClick={() => setPicked(picked.length === sent.length ? [] : sent.map((c) => c.id))}>{picked.length === sent.length ? 'Clear all' : `Select all ${sent.length}`}</Button>
+              <Button variant="ghost" size="sm" onClick={stopPicking}>Cancel</Button>
+              <Button size="sm" disabled={!picked.length || !!saving} onClick={download}>{saving || 'Download Excel'}</Button>
+            </div>
+          ) : <p className="text-[13px] text-muted-foreground">{count} {count === 1 ? 'campaign' : 'campaigns'}</p>}
           {count === 0 ? (
             <Card><EmptyState title={term ? 'Nothing matches.' : tab === 'scheduled' ? 'Nothing scheduled.' : 'No notices sent yet.'} body="A notice sent or scheduled from Send a notice is kept here." /></Card>
           ) : (
             <Card>
               <ul>
                 {[
-                  ...(tab !== 'sent' ? sched.map((x) => ({ at: x.next_run_at ? '9999' : x.last_run_at ?? '', el: () => {
+                  ...(tab !== 'sent' && !picking ? sched.map((x) => ({ at: x.next_run_at ? '9999' : x.last_run_at ?? '', el: () => {
                   const st = scheduleState(x)
                   return (
                     <Row key={`s${x.id}`} image={x.header_image_url} title={x.name}
@@ -142,7 +170,7 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
                   ...(tab !== 'scheduled' ? sent.map((c) => ({ at: c.created_at, el: () => {
                   const waiting = n(c, 'queued')
                   return (
-                    <Row key={c.id} image={c.header_image_url} onOpen={() => setOpen(c.id)}
+                    <Row key={c.id} image={c.header_image_url} onOpen={() => (picking ? pick(c.id) : setOpen(c.id))} picked={picking ? picked.includes(c.id) : undefined}
                       title={`${c.name}${c.name.includes(day(c.created_at)) ? '' : ` · ${day(c.created_at)}`}`}
                       meta={[c.template_name ?? c.template_code, shortAudience(c.audience_label), dt(c.created_at)]}
                       right={<><Badge tone={waiting ? 'neutral' : 'success'}>{waiting ? `Sending, ${waiting} left` : 'Sent'}</Badge><Progress c={c} /></>} />
@@ -154,7 +182,7 @@ export default function ConnectHistory({ onNew }: { onNew?: () => void }) {
           )}
         </>
       )}
-      <FormNotice error={toggle.error ?? remove.error} />
+      <FormNotice error={toggle.error ?? remove.error ?? saveErr} />
       {open && <CampaignDetail id={open} listed={camps.data?.items.find((x) => x.id === open)} onClose={() => setOpen(null)} />}
     </div>
   )
