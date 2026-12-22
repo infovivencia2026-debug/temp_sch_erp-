@@ -3968,9 +3968,7 @@ export function Dialog({
             {/* On a phone the actions take a row of their own under the title:
                 three buttons beside it left the title one letter wide. */}
             {actions && <div className="order-last -ml-2 flex w-full flex-wrap items-center gap-1 pt-1 sm:order-none sm:ml-0 sm:w-auto sm:shrink-0 sm:justify-end sm:pt-0.5">{actions}</div>}
-            {/* On the corner itself, half outside the box (owner, 2026-12-21).
-                A phone's sheet and a full window have nothing outside them,
-                so there it stays in the corner. */}
+            {/* A plain x inside the corner (motion.css, "A popup is one plain sheet"). */}
             <GlassIconButton label="Close" onClick={close} className={cn('-mr-1', !full && 'dialog-x')}>
               <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </GlassIconButton>

@@ -470,16 +470,18 @@ html[data-reduce-motion] .btn[aria-busy='true']::after { animation: none; }
 @media (hover: hover) { [data-more-panel] .btn:hover, [data-more-panel] a:hover { background: hsl(var(--accent)); } }
 @media (pointer: coarse) { [data-more-panel] .btn, [data-more-panel] a { min-height: 48px; } }
 
-/* A POPUP IS ONE PLAIN SHEET (owner, 2026-12-21: "why popups are like this
-   lines and cross should be right top corner not inside"): no edge line, no
-   rules between title, body and buttons; the cross sits on the corner. */
+/* A POPUP IS ONE PLAIN SHEET (owner, 2026-12-21/22: no edge line, no rules;
+   "see how each website or app uses"): the cross is a plain grey x inside the
+   top right corner, no circle or border, as Gmail, Google and iPhone draw it.
+   On a phone a yes-or-no question has no cross at all, as phone apps do:
+   Cancel and a tap outside close it. Sheets keep their grab bar. */
 .ui-dialog { outline: none !important; }
-@media (min-width: 640px) {
-  .glass-btn.dialog-x {
-    position: absolute; top: -14px; right: -14px; z-index: 2; width: 36px; height: 36px; margin: 0;
-    background: hsl(var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
+.glass-btn.dialog-x {
+  background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  color: hsl(var(--muted-foreground)); width: 36px; height: 36px; margin: -4px -8px 0 0;
 }
+@media (hover: hover) { .glass-btn.dialog-x:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); } }
+@media (max-width: 639px) { [data-ask] .glass-btn.dialog-x { display: none; } }
 
 /* A filled Delete or Remove is red. The shell paints every filled button in
    the school's colour, and that rule was winning over the button's own red. */
