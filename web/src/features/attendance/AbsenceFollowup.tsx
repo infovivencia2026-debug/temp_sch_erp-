@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, CheckCircle2, Download, Phone, Printer } from 'lucide-react'
 import { api } from '@/lib/api'
+import { MoreActions } from '@/components/MoreActions'
 import { printDocument } from '@/lib/print'
 import { saveFile } from '@/lib/save-file'
 import {
@@ -341,7 +342,7 @@ export default function AbsenceFollowup({ embedded = false }: { embedded?: boole
         <>
           {/* Full-width stacked on a phone; the desktop row (sm+) is unchanged. */}
           <div className="mb-3 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">{controls}{sheetRow}</div>
-          <div className="mb-3">{exportRow}</div>
+          {!sheetRow && <div className="mb-3">{exportRow}</div>}
           {content}
         </>
       ) : (
@@ -351,7 +352,7 @@ export default function AbsenceFollowup({ embedded = false }: { embedded?: boole
           <PageHead eyebrow="Attendance" title="Absentee follow-up" />
           <PageBody>
             <div className="mb-3 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">{controls}{sheetRow}</div>
-            <div className="mb-3">{exportRow}</div>
+            {!sheetRow && <div className="mb-3">{exportRow}</div>}
             {content}
           </PageBody>
         </>
