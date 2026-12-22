@@ -254,17 +254,25 @@ function PageActions({ className, head, children }: { className: string; head?: 
       const phone = window.matchMedia('(max-width: 639px)').matches
       let n = 0
       const own = !!el.querySelector('[data-more-trigger]')
-      for (const k of Array.from(el.children) as HTMLElement[]) {
-        if (k.hasAttribute('data-auto-more')) continue
-        const keep = own
-          || !!k.querySelector('input, select, textarea, [role=switch], [role=tablist], [aria-pressed], [data-variant=primary]')
-          || (k.matches('input, select, [role=switch], [aria-pressed], [data-variant=primary]'))
-          || !k.querySelector('button, a') && !k.matches('button, a')
-        if (keep) k.removeAttribute('data-side'); else { k.setAttribute('data-side', ''); n++ }
+      /* A screen often wraps its header in one more row (a year picker,
+         Export by class and Print in one div): that row is opened up and
+         its own buttons sorted, so the depth of the markup does not matter. */
+      const visit = (parent: Element) => {
+        for (const k of Array.from(parent.children) as HTMLElement[]) {
+          if (k.hasAttribute('data-auto-more')) continue
+          const wrapper = /^(DIV|SPAN)$/.test(k.tagName) && !k.getAttribute('role') && k.children.length >= 2 && !!k.querySelector('button, a')
+          if (wrapper && !own) { k.removeAttribute('data-side'); visit(k); continue }
+          const keep = own
+            || !!k.querySelector('input, select, textarea, [role=switch], [role=tablist], [aria-pressed], [data-variant=primary]')
+            || (k.matches('input, select, [role=switch], [aria-pressed], [data-variant=primary]'))
+            || !k.querySelector('button, a') && !k.matches('button, a')
+          if (keep) k.removeAttribute('data-side'); else { k.setAttribute('data-side', ''); n++ }
+        }
       }
+      visit(el)
       const want = n >= (phone ? 2 : 3)
       setMany(want)
-      if (!want) for (const k of Array.from(el.querySelectorAll(':scope > [data-side]'))) k.removeAttribute('data-side')
+      if (!want) for (const k of Array.from(el.querySelectorAll('[data-side]'))) k.removeAttribute('data-side')
     }
     sort()
     const mo = new MutationObserver(() => requestAnimationFrame(sort))
