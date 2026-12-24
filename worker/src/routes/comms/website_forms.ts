@@ -314,6 +314,10 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
     }
     if (problems.length) return withCors(goError(400, 'validation_failed', problems.join('. ') + '.', { details: problems }))
 
+    /* Same answers sent again within 10 minutes (Submit tapped many times,
+       owner 2026-12-24) are kept once; the visitor still sees the thanks. */
+    const dup = !inc.files.length && !(inc.meta._replaces ?? '').trim() && !!(await t.db.prepare(`SELECT 1 FROM website_form_responses WHERE form_id = ? AND data = ? AND created_at > ? LIMIT 1`)
+      .bind(f.id, JSON.stringify(data), new Date(Date.now() - 600000).toISOString()).first())
     const inst = t.inst.id, ts = new Date().toISOString(), respId = uuid()
     const stmts: D1PreparedStatement[] = []
     const stored: { key: string; file_id: string; name: string; size: number }[] = []
@@ -387,7 +391,7 @@ export async function handlePublicWebsiteForms(env: Env, req: Request, path: str
           WHERE user_id = ?1 AND kind = 'website_form' AND dismissed_at IS NULL AND id <> ?2 AND (title = ?4 OR title LIKE '%' || ?5)`)
         .bind(h.id, nid, ts, one, many))
     }
-    await t.db.batch(stmts)
+    if (!dup) await t.db.batch(stmts)
 
     const thanks = f.thanks_message || 'Thank you. Your response has been received.'
     // A plain HTML form with no script: send the visitor back, or show the thanks.
