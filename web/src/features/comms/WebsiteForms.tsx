@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlignLeft, ArrowDown, ArrowUp, Calendar, CheckSquare, ChevronDown, CircleDot, ChevronRight, Copy, ExternalLink, FileText, Hash, Inbox,
+  AlignLeft, ArrowDown, ArrowUp, Calendar, CheckSquare, ChevronDown, CircleDot, ChevronRight, Check, Copy, ExternalLink, FileText, Hash, Inbox,
   Link2, Mail, Paperclip, Phone, Plus, Trash2, Type, X, FolderOpen, BellDot, CalendarClock, Pencil,
 } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -437,11 +437,14 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
     if (!name) return
     saveShortcuts.mutate([...shortcuts, { id: '', name, ids: [] }], { onSuccess: () => { setNaming(false); setNewName('') } })
   }
+  /* Moved inside the open response: the toast sits behind the dialog, so say it there (owner, 2026-12-24). */
+  const [movedNote, setMovedNote] = useState<{ id: string; name: string } | null>(null)
+  useEffect(() => { if (!movedNote) return; const t = setTimeout(() => setMovedNote(null), 3500); return () => clearTimeout(t) }, [movedNote])
   const moveTo = (sid: string, ids: string[]) => {
     const target = shortcuts.find((x) => x.id === sid)
     if (!target || !ids.length) return
     const list = shortcuts.map((x) => (x.id === sid ? { ...x, ids: [...new Set([...x.ids, ...ids])] } : { ...x, ids: x.ids.filter((i) => !ids.includes(i)) }))
-    saveShortcuts.mutate(list, { onSuccess: () => { setPicked(new Set()); toast.ok(`Moved to ${target.name}`) } })
+    saveShortcuts.mutate(list, { onSuccess: () => { setPicked(new Set()); toast.ok(`Moved to ${target.name}`); if (ids.length === 1) setMovedNote({ id: ids[0], name: target.name }) } })
   }
   const removeFromView = () => {
     if (!view) return
@@ -751,6 +754,7 @@ function Responses({ form, slot }: { form: Form; slot: HTMLDivElement | null }) 
             footer={<>
               <ConfirmButton tone="danger" confirmLabel="Delete" question="Delete this response and its files?" onConfirm={() => del.mutate(open.id)}><Trash2 className="size-4" aria-hidden />Delete</ConfirmButton>
               <span className="flex-1" />
+              {movedNote?.id === open.id && <span role="status" className="inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold text-[var(--sys-green-ink)]"><Check className="size-[18px]" aria-hidden />Moved to {movedNote.name}</span>}
               {shortcuts.length > 0 && (
                 <div className="w-full sm:w-44"><Select value={shortcuts.find((x) => x.ids.includes(open.id))?.id ?? ''} placeholder="Move to"
                   onChange={(v) => v && moveTo(v, [open.id])} options={shortcuts.map((x) => ({ value: x.id, label: x.name }))} /></div>
