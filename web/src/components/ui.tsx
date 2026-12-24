@@ -2950,10 +2950,13 @@ export function Input({
   const [typed, setTyped] = useState('')
   if (type === 'date' && !disabled) {
     return (
-      <div ref={dateRef} className={cn('relative', className)}>
+      /* h-fit self-start: in a stretched toolbar row the box stayed 40px but this
+         wrapper grew, so the chevron sat low and missed (owner 2026-12-24). */
+      <div ref={dateRef} className={cn('relative h-fit self-start', className)}>
         <input
           type="text"
           inputMode="numeric"
+          onClick={() => setCal(true)}
           value={typing ? typed : toDMY(value)}
           onChange={(e) => { const t = e.target.value; setTyping(true); setTyped(t); const v = fromDMY(t); if (v) onChange(v) }}
           onFocus={() => { setTyping(true); setTyped(toDMY(value)) }}

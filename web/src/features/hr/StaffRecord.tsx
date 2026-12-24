@@ -367,7 +367,6 @@ export default function StaffRecord({ employeeID, onClose }: {
      A PATCH for the whole staff record has existed since employees became
      editable at all; nothing on this screen called it, so a phone number
      changed at the desk still needed the older bulk form somewhere else. */
-  const [editing, setEditing] = useState(false)
   const [viewingPhoto, setViewingPhoto] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   /* The printable overview, opened in the same viewer the report cards print
@@ -423,7 +422,6 @@ export default function StaffRecord({ employeeID, onClose }: {
 
   const designations = useQuery({
     queryKey: ['designations'],
-    enabled: editing,
     queryFn: () => api.get<List<{ id: string; name: string }>>(
       '/api/v1/hr-growth/designations'),
   }).data?.items ?? []
@@ -442,7 +440,6 @@ export default function StaffRecord({ employeeID, onClose }: {
       return api.patch(`/api/v1/setup/employees/${employeeID}`, changed)
     },
     onSuccess: () => {
-      setEditing(false)
       setDraft({})
       detail.refetch()
       // The directory list is a separate query; without this a status change
@@ -554,16 +551,11 @@ export default function StaffRecord({ employeeID, onClose }: {
       render: () => (
         <>
           <Card>
-            <CardHeader
-              title="Details"
-              action={
-                <Button size="sm" variant={editing ? 'secondary' : 'primary'}
-                  onClick={() => { setEditing(!editing); setDraft({}) }}>
-                  {editing ? 'Cancel' : 'Edit'}
-                </Button>
-              }
-            />
-            {editing ? (
+            {/* Every detail in its box at once, no Edit button (owner 2026-12-24:
+                "without clicking any edit make all that details visible").
+                Save and Cancel show once something is changed. */}
+            <CardHeader title="Details" />
+            {(
               <div className="space-y-4 p-4">
                 <FormGrid>
                   {([
@@ -640,70 +632,26 @@ export default function StaffRecord({ employeeID, onClose }: {
                     />
                   </FormField>
                 </FormGrid>
+                {/* Kept from the old read-only view: the department and the fields added below. */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {([['Department', d.department], ...Object.entries(d.custom_fields ?? {})] as [string, string | undefined][]).map(([k, v]) => (
+                    <div key={k} className="rounded-lg border px-3 py-2">
+                      <p className="eyebrow text-muted-foreground">{k}</p>
+                      <p className={cn('mt-0.5 break-words text-[14px]', !v && 'text-muted-foreground')}>{v || 'Not recorded'}</p>
+                    </div>
+                  ))}
+                </div>
                 <FormNotice error={saveDetails.error} />
-                <div className="flex items-center gap-2">
+                {Object.keys(draft).length > 0 && <div className="flex items-center gap-2">
                   <Button disabled={saveDetails.isPending}
                     onClick={() => saveDetails.mutate()}>
                     {saveDetails.isPending ? 'Saving...' : 'Save changes'}
                   </Button>
-                  <Button variant="secondary" onClick={() => setEditing(false)}>
+                  <Button variant="secondary" onClick={() => setDraft({})}>
                     Cancel
                   </Button>
-                </div>
+                </div>}
               </div>
-            ) : (
-            <div className="grid gap-px bg-border lg:grid-cols-[minmax(0,34%)_minmax(0,1fr)]">
-              {/* CONTACT ON THE LEFT, EMPLOYMENT ON THE RIGHT: a number to
-                  ring, or where this person sits in the school, are two
-                  groups, not one list. */}
-              <div className="bg-background p-5">
-                <p className="eyebrow mb-3 text-muted-foreground">Contact</p>
-                <div className="space-y-3">
-                  {([
-                    ['Phone', d.phone],
-                    ['Personal email', d.email],
-                    ['School email', d.school_email],
-                    ['Emergency contact', d.emergency_contact_name],
-                    ['Their phone', d.emergency_contact_phone],
-                  ] as [string, string | undefined][]).map(([k, v]) => (
-                    <div key={k}>
-                      <p className="eyebrow text-muted-foreground">{k}</p>
-                      <p className={cn('break-words text-[14px]', !v && 'text-muted-foreground')}>
-                        {v || 'Not recorded'}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-background p-5">
-                <p className="eyebrow mb-3 text-muted-foreground">Employment</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {([
-                    ['Designation', d.designation],
-                    ['Department', d.department],
-                    ['Employment', d.employment_type],
-                    ['Date of birth', d.date_of_birth ? formatDate(d.date_of_birth) : undefined],
-                    ['Joined', d.joined_on ? formatDate(d.joined_on) : undefined],
-                    ['Confirmed', d.confirmed_on ? formatDate(d.confirmed_on) : undefined],
-                    ['Relieved', d.relieved_on ? formatDate(d.relieved_on) : undefined],
-                    ['Qualification', d.qualification],
-                    ['Experience', d.experience_years ? `${d.experience_years} years` : undefined],
-                    ...Object.entries(d.custom_fields ?? {}),
-                  ] as [string, string | undefined][])
-                    /* Relieved and Confirmed show only when there is one. */
-                    .filter(([k, v]) => v || !['Relieved', 'Confirmed'].includes(k))
-                    .map(([k, v]) => (
-                      <div key={k} className="rounded-lg border px-3 py-2">
-                        <p className="eyebrow text-muted-foreground">{k}</p>
-                        <p className={cn('mt-0.5 text-[14px]', !v && 'text-muted-foreground')}>
-                          {v || 'Not recorded'}
-                        </p>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            </div>
             )}
             <div className="flex flex-wrap items-end gap-2 border-t p-4">
               <div className="w-52 max-w-full">
